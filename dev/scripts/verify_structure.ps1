@@ -6,6 +6,18 @@ $required = @(
   "games\retro_rpg\characters\companions\ejemplo_npc_acompanante.md",
   "games\retro_rpg\quests\side_quests\ejemplo_mision_el_paripe.md",
   "games\retro_rpg\mechanics\legal_system\ejemplo_constitucion_ambigua.md",
+  "games\retro_rpg\docs\decisions\arquitectura_ia_simulacion.md",
+  "games\retro_rpg\docs\roadmaps\roadmap_mvp_simulacion_ia.md",
+  "roadmaps\INDEX.md",
+  "roadmaps\roadmap_general.md",
+  "roadmaps\roadmap_ia_generativa_web_android.md",
+  "games\retro_rpg\godot-projects\real-politics\project.godot",
+  "games\retro_rpg\godot-projects\real-politics\export_presets.cfg",
+  "games\retro_rpg\godot-projects\real-politics\scenes\main.tscn",
+  "games\retro_rpg\godot-projects\real-politics\scripts\core\character_profile.gd",
+  "games\retro_rpg\godot-projects\real-politics\scripts\ai\agent_decision_cycle.gd",
+  "games\retro_rpg\godot-projects\real-politics\scripts\ai\director_agent.gd",
+  "dev\godot.md",
   "README.md"
 )
 $ok = $true
