@@ -1,0 +1,7 @@
+bin/*
+!bin/.gdignore
+_build/*
+!_build/.gdignore
+*.obj
+*.pdb
+.sconsign.dblite

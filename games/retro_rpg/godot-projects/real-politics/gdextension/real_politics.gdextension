@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "real_politics_library_init"
+compatibility_minimum = "4.8"
+reloadable = true
+
+[libraries]
+
+windows.debug.x86_64 = "res://gdextension/bin/windows/real_politics_native.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://gdextension/bin/windows/real_politics_native.windows.template_release.x86_64.dll"
+linux.debug.x86_64 = "res://gdextension/bin/linux/libreal_politics_native.linux.template_debug.x86_64.so"
+linux.release.x86_64 = "res://gdextension/bin/linux/libreal_politics_native.linux.template_release.x86_64.so"
+android.debug.arm64 = "res://gdextension/bin/android/real_politics_native.android.template_debug.arm64.so"
+android.release.arm64 = "res://gdextension/bin/android/real_politics_native.android.template_release.arm64.so"

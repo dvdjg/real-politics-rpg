@@ -72,7 +72,13 @@ func _run_smoke_demo() -> void:
 	var memory_ids: Array = decision_result.get("retrieved_memory_ids", [])
 	var prompt_chars := JSON.stringify(decision_result.get("prompt", {})).length()
 	var director_actions: Array = director_result.get("actions", [])
-	_result_label.text = "Perfil de prueba: %s · %s\nCiclo de decisión: acción=%s · backend=%s · recuerdos recuperados=%d · prompt=%d caracteres\nAmo del Calabozo: actúa=%s · acciones validadas=%d · backend=%s\nDatos exportables verificados con una decisión y un pulso del director." % [
+	var native_status := "no disponible"
+	if ClassDB.class_exists("NativeCore"):
+		var native_core: Object = ClassDB.instantiate("NativeCore")
+		if native_core != null:
+			var backends: PackedStringArray = native_core.call("get_llm_backend_candidates")
+			native_status = "%s · %s · backends=%s" % [str(native_core.call("ping")), str(native_core.call("get_platform_name")), ", ".join(backends)]
+	_result_label.text = "Perfil de prueba: %s · %s\nCiclo de decisión: acción=%s · backend=%s · recuerdos recuperados=%d · prompt=%d caracteres\nAmo del Calabozo: actúa=%s · acciones validadas=%d · backend=%s\nNúcleo C++: %s\nDatos exportables verificados con una decisión y un pulso del director." % [
 		profile.display_name,
 		profile.public_role,
 		action,
@@ -82,14 +88,16 @@ func _run_smoke_demo() -> void:
 		str(director_result.get("acted", false)),
 		director_actions.size(),
 		str(director_result.get("backend", "")),
+		native_status,
 	]
-	print("GODOT_SMOKE_OK action=%s backend=%s memories=%d prompt_chars=%d director_acted=%s director_actions=%d" % [
+	print("GODOT_SMOKE_OK action=%s backend=%s memories=%d prompt_chars=%d director_acted=%s director_actions=%d native=%s" % [
 		action,
 		backend,
 		memory_ids.size(),
 		prompt_chars,
 		str(director_result.get("acted", false)),
 		director_actions.size(),
+		native_status,
 	])
 
 func _build_sample_profile() -> CharacterProfile:
