@@ -1,0 +1,87 @@
+---
+id: "roadmap_mvp_simulacion_ia"
+title: "Roadmap del MVP — simulación con IA y multiplataforma low-spec"
+status: "draft"
+---
+
+# Roadmap del MVP — simulación con IA y multiplataforma low-spec
+
+## Visión
+
+CRPG cenital con simulación fuerte de dinámicas humanas (conversaciones, relaciones, emociones y comportamientos sociales) para PC low-spec, consolas portátiles chinas de 8 GB o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador. La arquitectura de IA se decide en [[arquitectura_ia_simulacion|Arquitectura de IA para la simulación de dinámicas humanas]].
+
+El objetivo técnico ya no es la Amiga de 16 bits: [[roadmap_crpg_amiga|Roadmap CRPG Amiga]] se conserva como referencia de la visión original de simulación ligera y cenital.
+
+## MVP: qué se quiere simular como mínimo
+
+- 10-20 NPCs con perfil estructurado (pasado, personalidad, necesidades, metas, frustraciones, relaciones, plan diario y memoria episódica) cargados desde el lore del repositorio.
+- Un distrito o mapa de prueba con lugares y affordances básicas.
+- Conversación 1 a 1 y en grupos pequeños (3-4 personajes), con respuestas coherentes con personalidad y memoria, y opción de modo sin LLM por reglas.
+- Relaciones y emociones que evolucionan por acciones y conversaciones; necesidades que decaen con el tiempo y planes que se rompen.
+- Amo del Calabozo supervisando resúmenes por pulso, detectando estancamiento e inyectando eventos o ajustes limitados.
+- Exportación y arranque en Web y Android (más PC de escritorio en cuanto se añada su preset), con presupuesto de rendimiento medido en hardware objetivo antes de ampliar contenido.
+
+Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte final, multijugador y modelo de negocio.
+
+## Stack elegido
+
+- Motor: Godot 4.8 stable con renderer Mobile para PC, Steam Deck y Android; override `gl_compatibility` para web.
+- Proyecto: `games/retro_rpg/godot-projects/real-politics/`.
+- Entorno y comandos: `dev/godot.md` ([[dev/godot|dev/godot.md]]).
+- IA: híbrido estructurado + LLM + director; en el MVP el backend LLM es un stub con fallback por reglas y se integra después.
+- Exportación: preset Web sin hilos para máxima compatibilidad y preset Android debug arm64-v8a.
+
+## Fases
+
+### Fase 0 — Toolchain y export (completada como humo técnico)
+
+- Godot 4.8 stable instalado en `E:\Programa\bin\Godot`.
+- Plantillas de exportación 4.8.stable instaladas en `%APPDATA%\Godot\export_templates\4.8.stable`.
+- SDK de Android configurado (JDK 21, `platforms/android-36`, `build-tools/36.0.0` y `36.1.0`), keystore de depuración configurado.
+- Export Web release y Android debug generados y verificados estáticamente; smoke test headless de la escena principal correcto.
+
+### Fase 1 — Base de simulación estructurada
+
+- Completar el orquestador de mundo: tick de simulación, paso de tiempo, carga de NPCs desde Markdown a `CharacterProfile`, guardado/carga y relación bidireccional.
+- Convertir una selección de NPCs existentes del vault en datos de prueba.
+- Añadir UI mínima de juego/depuración que muestre estado, necesidades y relaciones.
+
+### Fase 2 — Agente social mínimo y benchmark
+
+- Probar un NPC con estado emocional simple, memoria y reglas en el proyecto Godot.
+- Integrar un backend local de prueba (Ollama primero, después GDExtension si procede) y medir RAM, tiempo de carga y latencia por decisión en Steam Deck y Android de gama alta.
+- Comparar calidad y coste del modo reglas frente al modo LLM y fijar umbrales de cuándo se llama al modelo.
+
+### Fase 3 — Ampliación del MVP
+
+- Poblar el MVP con 10-20 NPCs y conversaciones 1 a 1 y en grupo pequeño.
+- Activar la evolución de relaciones, emociones y memoria entre sesiones.
+- Conectar el Amo del Calabozo a un backend y validar que no rompe hechos consolidados y que respeta el límite de 2 acciones por tick.
+
+### Fase 4 — Endurecimiento multiplataforma
+
+- Añadir preset y pruebas de PC de escritorio; revisar Steam Deck, Android de gama alta y navegador.
+- Medir FPS, RAM pico, tamaño de descarga y arranque en cada plataforma; optimizar carga de recursos y prompts.
+- Resolver firma release Android, PWA y publicación web.
+
+## Criterios de éxito del MVP
+
+- Los exports de Web y Android se generan sin errores y la escena principal arranca en ambos.
+- El núcleo estructurado simula 20 NPCs sin LLM con un coste de tick que no comprometa los objetivos de FPS en hardware objetivo (objetivo a fijar tras la primera medición).
+- Una conversación 1 a 1 responde en personaje, recupera al menos un recuerdo relevante y modifica una relación de forma visible.
+- El Amo del Calabozo detecta un hilo estancado en una prueba controlada y propone una intervención válida sin superar las 2 acciones por tick.
+- El uso de memoria y la latencia con modelo local caben en 8 GB de RAM y resultan jugables en Snapdragon 8 Gen 2 y Steam Deck (valores concretos a determinar en la Fase 2).
+
+## Primeros pasos concretos
+
+1. **Definir el MVP**: alcance acotado arriba; pendiente validar número exacto de NPCs y si el MVP se juega con LLM real o solo con reglas.
+2. **Elegir stack multiplataforma**: Godot 4.8 Mobile + web `gl_compatibility`; decidido.
+3. **Probar un agente social mínimo**: ya existe el esqueleto `CharacterProfile` + `AgentDecisionCycle` + `DirectorAgent`; falta conectarlo a un mundo con tick y a un modelo real.
+4. **Definir arquitectura de IA**: documentada en [[arquitectura_ia_simulacion|Arquitectura de IA para la simulación de dinámicas humanas]]; pendiente benchmark y elección de backend.
+5. **Crear la estructura base del proyecto**: proyecto Godot creado con recursos de dominio, ciclo de decisión, director, escena de humo y presets de exportación; pendiente mundo, UI y carga de datos.
+
+## Riesgos y decisiones abiertas
+
+- El coste de inferencia local en 8 GB y en navegador puede obligar a un modo híbrido con backend remoto para el director o para web.
+- La calidad narrativa del Amo del Calabozo depende del modelo elegido; el modo sin LLM debe seguir siendo jugable.
+- Mantener coherencia entre el lore Markdown y los recursos del juego exige un conversor y validaciones para no duplicar fuentes de verdad.

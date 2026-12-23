@@ -22,6 +22,9 @@ control de masas, redes clientelares, corrupción.
 - Mapas modulares y streaming de tiles.
 - UI minimalista y texto denso.
 
+## Relación con el objetivo actual
+El objetivo vigente (PC low-spec, Steam Deck, Android y navegador con Godot 4.8 y simulación con IA de dinámicas humanas) se detalla en [[roadmap_mvp_simulacion_ia]] y [[arquitectura_ia_simulacion]]. Este documento se conserva como referencia de la visión original de simulación ligera y cenital.
+
 ## Próximos pasos
 - Decidir rol del protagonista.
 - Prototipo de movimiento cenital y construcción.

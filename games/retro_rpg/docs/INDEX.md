@@ -2,6 +2,7 @@
 
 Archivos en esta carpeta y subcarpetas:
 
+- [[decisions/arquitectura_ia_simulacion.md]]
 - [[decisions/convencion_npcs.md]]
 - [[decisions/metodologia_personajes_desde_dual.md]]
 - [[ideas_to_evaluate/accidentes_incompetencia_institucional.md]]
@@ -36,6 +37,7 @@ Archivos en esta carpeta y subcarpetas:
 - [[possibilities/enfoque_narrativo.md]]
 - [[roadmaps/roadmap_crpg_amiga.md]]
 - [[roadmaps/roadmap_desastres_socialismo.md]]
+- [[roadmaps/roadmap_mvp_simulacion_ia.md]]
 - [[roadmaps/roadmap_narrativo_capitulos.md]]
 - [[roadmaps/roadmap_npcs.md]]
 - [[roadmaps/roadmap_principios_leyes.md]]

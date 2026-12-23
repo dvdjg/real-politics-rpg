@@ -1,8 +1,6 @@
 # AGENTS.md — Punto de inicio para la IA
 
-Este repositorio es la base de datos viva, lorebook y motor de diseño de uno o varios CRPGs
-(perspectiva cenital) que combinan narrativa densa, simulación de gestión/city-builder y
-crítica política al estatismo, corporativismo y clientelismo.
+Este repositorio es la base de datos viva, lorebook y motor de diseño de uno o varios CRPGs (perspectiva cenital) que combinan narrativa densa, simulación de gestión/city-builder, simulación con IA de dinámicas humanas y crítica política al estatismo, corporativismo y clientelismo.
 
 ## Estructura multi-juego
 
@@ -12,6 +10,16 @@ crítica política al estatismo, corporativismo y clientelismo.
 - Cada juego tiene su propia carpeta; no mezclar contenido entre juegos.
 
 Juego actual: `games/retro_rpg/`.
+
+Proyecto Godot actual: `games/retro_rpg/godot-projects/real-politics/`.
+
+## Objetivo de plataforma y simulación con IA
+
+- Plataformas objetivo: PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador.
+- Motor: Godot 4.8 stable (`E:\Programa\bin\Godot`), renderer Mobile para PC/Steam Deck/Android y override `gl_compatibility` para web. Las salidas de exportación viven en `builds/`, ignorada por Git y con `.gdignore` para que Godot no la escanee.
+- Simulación con IA: arquitectura híbrida de capas (datos estructurados + capa cognitiva con LLM opcional + Amo del Calabozo como meta-agente). Los recursos de dominio están en `scripts/core/` y la capa de IA en `scripts/ai/`. Ver `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
+- El backend LLM está desacoplado en `LLMBackend` y por defecto hay fallback por reglas. El Amo del Calabozo solo propone acciones validadas (máximo 2 por tick) y el host las aplica.
+- Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`.
 
 ## Carpetas de un juego
 
@@ -30,7 +38,8 @@ games/<slug>/
 ├── world/                # Lore global (factions, institutions, history_timeline, characters)
 ├── characters/           # NPCs (companions, elites, citizens)
 ├── quests/               # Misiones (main_story, side_quests, dynamic_events)
-└── templates/            # Plantillas YAML/Markdown
+├── templates/            # Plantillas YAML/Markdown
+└── godot-projects/       # Proyectos jugables Godot (real-politics/)
 ```
 
 ## Convenciones de contenido
@@ -50,6 +59,7 @@ games/<slug>/
 ## Dónde apuntar cosas durante el desarrollo
 
 - Roadmaps/planes → `docs/roadmaps/`
+- Roadmaps generales y transversales del repositorio (nuevas iniciativas, IA generativa en apps web/Android) → `roadmaps/` en la raíz; mantener `roadmaps/INDEX.md` y enlazarlos desde `roadmaps/roadmap_general.md`
 - Ideas a evaluar → `docs/ideas_to_evaluate/`
 - Posibilidades/ramas → `docs/possibilities/`
 - Tramas consolidadas → `docs/plots_consolidated/`
@@ -146,13 +156,18 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 10. Los documentos deben enlazarse estilo Obsidian (`[[...]]`) para navegabilidad.
 11. Usar `world/characters/relaciones_dinamicas.md` como mapa central de relaciones.
 12. Mantener el índice actualizado: `games/retro_rpg/INDEX.md` y `dev/INDEX.md`.
+13. Usar `E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe` para importar, ejecutar en headless y exportar; no quitar `builds/.gdignore` ni mezclar salidas de exportación con fuentes.
+14. Mantener `export_presets.cfg` y comprobar que Web y Android siguen exportando tras cambios en scripts o escenas.
+15. Si cambia la arquitectura de IA o el alcance del MVP, actualizar `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
+16. Crear en `roadmaps/` (raíz) los roadmaps generales o transversales que surjan y registrarlos en `roadmaps/INDEX.md`; los roadmaps específicos del juego permanecen en `games/<slug>/docs/roadmaps/`.
 
 ## Herramientas
 
 - Obsidian como editor visual del vault (abrir `games/<slug>`).
 - Plugins: Obsidian Git, Dataview, Excalidraw/Canvas, Text Generator/Smart Connections.
 - Git para control de versiones.
+- Godot 4.8 en `E:\Programa\bin\Godot`; entorno y comandos en `dev/godot.md`.
 
 ## Índice de documentación
 
-Ver `games/retro_rpg/INDEX.md` para el índice completo del juego y `dev/INDEX.md` para desarrollo.
+Ver `games/retro_rpg/INDEX.md` para el índice completo del juego, `dev/INDEX.md` para desarrollo y `roadmaps/INDEX.md` para los roadmaps generales del repositorio.

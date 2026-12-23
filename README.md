@@ -1,8 +1,16 @@
 # retro-rpg — Arquitectura Narrativa y Ecosistema de Lore
 
-Base de datos viva, lorebook y motor de diseño de un CRPG en perspectiva cenital que combina
-narrativa densa, simulación de gestión/city-builder y crítica política al estatismo, corporativismo
-y clientelismo.
+Base de datos viva, lorebook y motor de diseño de un CRPG en perspectiva cenital que combina narrativa densa, simulación de gestión/city-builder y crítica política al estatismo, corporativismo y clientelismo.
+
+El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador, con simulación fuerte de dinámicas humanas mediante IA (conversaciones, relaciones, emociones y comportamientos sociales).
+
+## Motor y simulación con IA
+
+- Godot 4.8 stable en `E:\Programa\bin\Godot`; proyecto en `games/retro_rpg/godot-projects/real-politics/`.
+- Renderer Mobile para PC, Steam Deck y Android; override `gl_compatibility` para web.
+- Arquitectura híbrida estructurado + LLM + Amo del Calabozo: ver `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md`.
+- MVP y fases: ver `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
+- Entorno, comandos y pruebas de exportación: ver `dev/godot.md`.
 
 ## Estructura multi-juego
 
@@ -19,7 +27,13 @@ misiones, plantillas). Los archivos de desarrollo, scripts y tooling viven en `d
 │       ├── world/
 │       ├── characters/
 │       ├── quests/
-│       └── templates/
+│       ├── templates/
+│       └── godot-projects/
+│           └── real-politics/   # proyecto Godot 4.8 (renderer Mobile)
+├── roadmaps/
+│   ├── INDEX.md
+│   ├── roadmap_general.md
+│   └── roadmap_ia_generativa_web_android.md
 └── dev/
     └── scripts/
 ```
@@ -52,4 +66,4 @@ consultar metadatos (facción, ideología, memoria subjetiva, impacto city-build
 
 ## Índice de documentación
 
-Ver `games/retro_rpg/INDEX.md` para el índice completo del juego y `dev/INDEX.md` para desarrollo.
+Ver `games/retro_rpg/INDEX.md` para el índice completo del juego, `dev/INDEX.md` para desarrollo y `roadmaps/INDEX.md` para los roadmaps generales y transversales del repositorio (incluido el de IA generativa en aplicaciones web y Android).
