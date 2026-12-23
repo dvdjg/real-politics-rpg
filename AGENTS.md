@@ -15,11 +15,12 @@ Proyecto Godot actual: `games/retro_rpg/godot-projects/real-politics/`.
 
 ## Objetivo de plataforma y simulación con IA
 
-- Plataformas objetivo: PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador.
+- Plataformas objetivo: PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador. Foco actual de desarrollo: Android (con dispositivo real vía ADB) y PC low-spec/Steam Deck; la opción navegador se replantea más adelante.
 - Motor: Godot 4.8 stable (`E:\Programa\bin\Godot`), renderer Mobile para PC/Steam Deck/Android y override `gl_compatibility` para web. Las salidas de exportación viven en `builds/`, ignorada por Git y con `.gdignore` para que Godot no la escanee.
 - Simulación con IA: arquitectura híbrida de capas (datos estructurados + capa cognitiva con LLM opcional + Amo del Calabozo como meta-agente). Los recursos de dominio están en `scripts/core/` y la capa de IA en `scripts/ai/`. Ver `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - El backend LLM está desacoplado en `LLMBackend` y por defecto hay fallback por reglas. El Amo del Calabozo solo propone acciones validadas (máximo 2 por tick) y el host las aplica.
-- Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`.
+- Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`. Entorno Android (Android Studio, NDK, ADB y conexión de dispositivos reales): ver `dev/android.md`.
+- Motor de IA local propuesto para Android y Steam Deck (llama.cpp + GGUF, backends Hexagon/OpenCL/CPU y Vulkan/CPU): ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 
 ## Carpetas de un juego
 

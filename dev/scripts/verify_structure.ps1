@@ -11,12 +11,14 @@ $required = @(
   "roadmaps\INDEX.md",
   "roadmaps\roadmap_general.md",
   "roadmaps\roadmap_ia_generativa_web_android.md",
+  "roadmaps\roadmap_motor_ia_local_android_steamdeck.md",
   "games\retro_rpg\godot-projects\real-politics\project.godot",
   "games\retro_rpg\godot-projects\real-politics\export_presets.cfg",
   "games\retro_rpg\godot-projects\real-politics\scenes\main.tscn",
   "games\retro_rpg\godot-projects\real-politics\scripts\core\character_profile.gd",
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\agent_decision_cycle.gd",
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\director_agent.gd",
+  "dev\android.md",
   "dev\godot.md",
   "README.md"
 )

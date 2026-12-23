@@ -11,6 +11,10 @@ fecha_referencia: "2026-12"
 
 Añadir IA generativa a las aplicaciones web y Android usando modelos pequeños que se ejecutan localmente en el dispositivo cuando sea posible, con aceleración por GPU mediante WebGPU, y con degradación controlada a WASM o a un backend en la nube cuando no haya GPU o memoria suficiente.
 
+## Nota de priorización (diciembre de 2026)
+
+El foco actual de desarrollo pasa a **Android y PC low-spec/Steam Deck**; la vía de navegador (WebGPU/WebLLM/Transformers.js) queda pospuesta y se replanteará más adelante. Este documento se conserva como referencia técnica para cuando se retome. El plan del motor local compartido para Android y Steam Deck está en [[roadmap_motor_ia_local_android_steamdeck|roadmap_motor_ia_local_android_steamdeck]].
+
 ## Estado de la técnica (diciembre de 2026)
 
 A día de hoy es posible ejecutar modelos generativos pequeños en el propio navegador con aceleración por hardware (GPU) mediante **WebGPU**. WebGPU está estable en Chrome/Edge desde hace años, en Safari 26+ y con soporte creciente en Firefox. En Android (Chrome 121+ en muchos dispositivos con Android 12+) también funciona en buena parte de los móviles modernos.

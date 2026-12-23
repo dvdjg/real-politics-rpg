@@ -134,6 +134,7 @@ Las compensaciones de rendimiento que deben respetarse son: filtrar acciones ant
 
 - Definir si el MVP usa backend remoto simulado o un modelo local concreto y medir su huella en 8 GB.
 - Elegir la vía de integración local (GDExtension tipo llama.cpp/NobodyWho u Ollama en prototipo) y el formato de embeddings.
+- El plan del motor local compartido para Android y Steam Deck (llama.cpp + GGUF, backends Hexagon/OpenCL/CPU y Vulkan/CPU, e integración mediante wrapper nativo/GDExtension) está en `roadmaps/roadmap_motor_ia_local_android_steamdeck.md` ([[roadmap_motor_ia_local_android_steamdeck|roadmap_motor_ia_local_android_steamdeck]]).
 - Definir el formato de guardado y el conversor de fichas Markdown del vault a `CharacterProfile` `.tres`/JSON.
 - Ajustar cadencias del director y umbrales de estancamiento con pruebas de juego reales.
 
