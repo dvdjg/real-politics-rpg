@@ -12,8 +12,10 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 - MVP y fases: ver `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - Entorno, comandos y pruebas de exportación: ver `dev/godot.md`.
 - Entorno Android (Android Studio, NDK, ADB y dispositivos reales): ver `dev/android.md`.
-- Núcleo C++ y GDExtension (PC actual + compilación Android preparada): ver `dev/cpp.md`; el proyecto nativo vive en `games/retro_rpg/godot-projects/real-politics/gdextension/`.
+- Núcleo C++20 y GDExtension (PC actual + compilación Android preparada): ver `dev/cpp.md`; el proyecto nativo vive en `games/retro_rpg/godot-projects/real-politics/gdextension/` y el wrapper de `llama.cpp` ya está enlazado en Windows.
 - MCP de Godot MCP, Godot AI y Blender MCP: ver `dev/mcp.md` y `opencode.json`.
+- Skills locales del repo: `.opencode/skills/npc-memory-contract` y `.opencode/skills/blender-to-godot-glb`.
+- Estado actual, entorno, comandos y traspaso para otro hilo: ver `dev/HANDOFF.md`.
 - Motor de IA local para PC/Steam Deck con compatibilidad Android: ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 
 ## Estructura multi-juego
@@ -34,11 +36,16 @@ misiones, plantillas). Los archivos de desarrollo, scripts y tooling viven en `d
 │       ├── templates/
 │       └── godot-projects/
 │           └── real-politics/   # proyecto Godot 4.8 (renderer Mobile)
+├── .opencode/
+│   └── skills/
+│       ├── npc-memory-contract/
+│       └── blender-to-godot-glb/
 ├── roadmaps/
 │   ├── INDEX.md
 │   ├── roadmap_general.md
 │   └── roadmap_ia_generativa_web_android.md
 └── dev/
+    ├── HANDOFF.md
     └── scripts/
 ```
 
@@ -70,4 +77,4 @@ consultar metadatos (facción, ideología, memoria subjetiva, impacto city-build
 
 ## Índice de documentación
 
-Ver `games/retro_rpg/INDEX.md` para el índice completo del juego, `dev/INDEX.md` para desarrollo y `roadmaps/INDEX.md` para los roadmaps generales y transversales del repositorio (incluido el de IA generativa en aplicaciones web y Android).
+Ver `games/retro_rpg/INDEX.md` para el índice completo del juego, `dev/INDEX.md` para desarrollo, `dev/HANDOFF.md` para el traspaso de hilo/entorno y `roadmaps/INDEX.md` para los roadmaps generales y transversales del repositorio (incluido el de IA generativa en aplicaciones web y Android).

@@ -60,7 +60,7 @@ La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam
 ## Herramientas instaladas y pendientes
 
 - Instalado: Android Studio `2026.2.3.7`, SDK Android (`platforms;android-36`, build-tools 36.1.0), NDK `29.0.14206865`, platform-tools/ADB 37.0.3, Google USB Driver, JDK 21; `adb` en PATH y variables `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT`. Detalle y conexión de dispositivo real en [[dev/android|dev/android.md]].
-- Instalado para C++: Visual Studio Community 2026 (MSVC 14.51), CMake 3.31.4, SCons 4.10.1, Ninja 1.13.2, `godot-cpp` 10.0.1-stable (submódulo, API 4.8) y `llama.cpp` (submódulo). GDExtension base `NativeCore` compilada y cargada en Windows debug; `.so` Android debug arm64 compilada con NDK r29. Detalle en [[dev/cpp|dev/cpp.md]].
+- Instalado para C++: Visual Studio Community 2026 (MSVC 14.51), CMake 3.31.4, SCons 4.10.1, Ninja 1.13.2, `godot-cpp` 10.0.1-stable (submódulo, API 4.8) y `llama.cpp` (submódulo). GDExtension base `NativeCore` compilada con C++20 y cargada en Windows debug/release; `.so` Android debug arm64 compilada con NDK r29. `llama.cpp` compilado en Windows como librerías estáticas `/MT` y enlazado a `NativeLlamaBackend` + `NativeLLMBackend`, aún sin modelo/benchmark. Detalle en [[dev/cpp|dev/cpp.md]] y [[dev/HANDOFF|dev/HANDOFF.md]].
 - Pendiente para Hexagon: Docker Desktop en Windows (las imágenes de toolchain Snapdragon se ejecutan con Docker), o bien Hexagon SDK 6.7 y compilación cruzada manual. QNN/QAIRT no descargado (requiere cuenta en Qualcomm Software Center).
 - Pendiente de dispositivo: no hay ningún Android conectado a `adb`; falta probar la APK y la inferencia en un Snapdragon 8 Gen 2 real.
 
@@ -74,8 +74,8 @@ La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam
 
 ### Fase 1 — POC de llama.cpp en PC y Steam Deck
 
-- Construir wrapper nativo y llama.cpp para Windows y Linux (CPU/Vulkan) con un modelo GGUF de 0.5B–1.5B.
-- Integrarlo en el proyecto Godot mediante GDExtension y validar generación asíncrona, cancelación y JSON.
+- Construir wrapper nativo y llama.cpp para Windows (CPU) y Linux (CPU/Vulkan) con un modelo GGUF de 0.5B–1.5B. En Windows ya están el wrapper `NativeLlamaBackend` y llama.cpp estático enlazados; falta Linux y el modelo.
+- Integrarlo al proyecto Godot mediante GDExtension y validar generación asíncrona, cancelación y JSON (el adaptador `NativeLLMBackend` existe; `generate` es síncrono y aún no se ha probado con modelo).
 - Medir tokens/s, tiempo hasta primer token, RAM pico y consumo en PC low-spec y Steam Deck.
 
 ### Fase 2 — POC Android CPU/OpenCL

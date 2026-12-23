@@ -8,7 +8,9 @@ status: "reference"
 
 ## Decisión de lenguaje
 
-C++ será el lenguaje principal del núcleo nativo (simulación y, más adelante, inferencia llama.cpp) expuesto a Godot mediante una GDExtension. GDScript se mantiene como pegamento para escenas, UI, recursos actuales y pruebas de humo, y se irá migrando la lógica pesada a C++ de forma incremental. La extensión base ya está creada y se compila con C++17 contra `godot-cpp` con API de Godot 4.8.
+C++ será el lenguaje principal del núcleo nativo (simulación e inferencia llama.cpp) expuesto a Godot mediante una GDExtension. GDScript se mantiene como pegamento para escenas, UI, recursos actuales y pruebas de humo, y se irá migrando la lógica pesada a C++ de forma incremental. La extensión base y el wrapper de llama.cpp están creados y se compilan con **C++20** contra `godot-cpp` con API de Godot 4.8.
+
+MSVC `14.51` es la versión del toolset (VS 2026); no implica por sí solo C++23. Se comprobó en este compilador: `/std:c++20` funciona (`_MSVC_LANG=202002`), `/std:c++23` no existe (warning D9002) y `/std:c++latest` pone `_MSVC_LANG=202400`. El proyecto fija C++20 en `SConstruct` y `native_core.cpp` lo verifica con `static_assert`.
 
 ## Instalado y configurado (2026-12-23)
 
@@ -23,20 +25,26 @@ C++ será el lenguaje principal del núcleo nativo (simulación y, más adelante
 
 ## Estructura de la extensión
 
-- `gdextension/SConstruct`: compila la librería nativa con `godot-cpp`; acepta `platform`, `arch`, `target` y `api_version=4.8`.
-- `gdextension/src/register_types.h/.cpp`: inicialización de la extensión y registro de clases.
+- `gdextension/SConstruct`: compila la librería nativa con `godot-cpp`; acepta `platform`, `arch`, `target` y `api_version=4.8`; elimina el `/std:c++17` heredado y fija C++20 (`/std:c++20` en MSVC, `-std=c++20` en Clang/GCC). En Windows enlaza las librerías estáticas de llama.cpp (`llama`, `ggml`, `ggml-cpu`, `ggml-base`, `advapi32`) desde `_build/llama-windows`; en otras plataformas excluye temporalmente `native_llama_backend.cpp` hasta compilar llama.cpp para ellas.
+- `gdextension/src/register_types.h/.cpp`: inicialización de la extensión y registro de clases (`NativeCore`; `NativeLlamaBackend` cuando `REAL_POLITICS_WITH_LLAMA` está definido).
 - `gdextension/src/native_core.h/.cpp`: clase `NativeCore` (`RefCounted`) con `ping()`, `get_platform_name()`, `get_build_info()` y `get_llm_backend_candidates()`; devuelve backends `vulkan,cpu` en PC y `hexagon,opencl,cpu` en Android.
+- `gdextension/src/native_llama_backend.h/.cpp`: wrapper `NativeLlamaBackend` sobre llama.cpp (`is_compiled`, `is_model_loaded`, `get_backend_info`, `load_model`, `unload_model`, `generate`, `get_model_path`, `get_context_size`, `get_last_error`). Usa la API extendida de batch (`llama_batch_ext_init`, `llama_process`), sampler greedy o top-k/top-p/temperatura/distribución, y limpieza de memoria por generación; es síncrono en el hilo que lo llama (POC).
+- `scripts/ai/native_llm_backend.gd`: adaptador GDScript `NativeLLMBackend` que extiende `LLMBackend`, instancia `NativeLlamaBackend` si está disponible, llama a `generate` para `request_decision`/`request_director_actions` y extrae el objeto JSON de la respuesta; devuelve `ok=false` si no hay modelo.
 - `gdextension/real_politics.gdextension`: entrada `real_politics_library_init`, compatibilidad mínima 4.8 y rutas de librerías Windows, Linux y Android.
+- `gdextension/scripts/build_llama_windows.ps1`: script reproducible de configuración/compilación de llama.cpp para Windows (CMake + Ninja + MSVC, Release estático con runtime `/MT`).
 - `gdextension/deps/.gdignore`: Godot no escanea dependencias ni terceros; `gdextension/_build/.gdignore` y `gdextension/bin/.gdignore` evitan que Godot importe artefactos de compilación.
-- Las salidas (`gdextension/bin/`, objetos y `.sconsign.dblite`) están ignoradas por Git; no se versionan binarios.
+- Las salidas (`gdextension/bin/`, `gdextension/_build/`, objetos y `.sconsign.dblite`) están ignoradas por Git; no se versionan binarios ni modelos `.gguf`.
 
 ## Comandos de compilación
+
+Orden: (1) compilar llama.cpp Windows; (2) compilar la extensión; (3) verificar en Godot.
 
 PowerShell:
 
 ```powershell
 $gd = "E:\Programa\AI\real-politics-rpg\games\retro_rpg\godot-projects\real-politics\gdextension"
 Set-Location $gd
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_llama_windows.ps1 -Jobs 8
 python -m SCons platform=windows target=template_debug arch=x86_64 -j8
 python -m SCons platform=windows target=template_release arch=x86_64 -j8
 $env:ANDROID_HOME = "C:\Users\David\AppData\Local\Android\Sdk"
@@ -48,10 +56,13 @@ GNU-BASH / Git Bash:
 
 ```bash
 cd /e/Programa/AI/real-politics-rpg/games/retro_rpg/godot-projects/real-politics/gdextension
+powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build_llama_windows.ps1 -Jobs 8
 python -m SCons platform=windows target=template_debug arch=x86_64 -j8
 python -m SCons platform=windows target=template_release arch=x86_64 -j8
 ANDROID_HOME="/c/Users/David/AppData/Local/Android/Sdk" ANDROID_SDK_ROOT="/c/Users/David/AppData/Local/Android/Sdk" python -m SCons platform=android arch=arm64 target=template_debug ndk_version=29.0.14206865 -j8
 ```
+
+Notas de build: `build_llama_windows.ps1` configura llama.cpp `Release`, `BUILD_SHARED_LIBS=OFF`, sin tests/ejemplos/tools/server/common/mtmd, `GGML_NATIVE=OFF`, `GGML_BACKEND_DL=OFF`, `GGML_CPU_REPACK=ON` y **`CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`** (`/MT`). Esto es obligatorio para que coincida con `godot-cpp` (`use_static_cpp` por defecto) y evite errores LNK2038/LNK4098 al enlazar. En este equipo CMake seleccionó AVX2 automáticamente para `ggml-cpu`; si se necesita CPU sin AVX2, reconfigurar con los flags `GGML_AVX2=OFF`/equivalentes. El build Android no incluye todavía `native_llama_backend.cpp` (se filtra en SConstruct al no ser Windows); `NativeCore` sí.
 
 Verificación de carga nativa:
 
@@ -59,20 +70,23 @@ Verificación de carga nativa:
 & "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --headless --path "E:\Programa\AI\real-politics-rpg\games\retro_rpg\godot-projects\real-politics" --quit-after 3
 ```
 
-Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backends=vulkan, cpu`.
+Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backends=vulkan, cpu llama=enlazado=true · modelo_cargado=false native_adapter=true`.
 
 ## Evidencia verificada
 
-- Extensión Windows debug compilada y cargada por Godot 4.8 (`NativeCore` disponible; el smoke test headless muestra `native=native-cpp-ok · windows · backends=vulkan, cpu`).
-- Extensión Windows release generada (`real_politics_native.windows.template_release.x86_64.dll`) en la primera compilación; pendiente de recompilar/verificar release tras mover las dependencias.
-- Extensión Android debug compilada para `arm64` con NDK r29: `gdextension/bin/android/real_politics_native.android.template_debug.arm64.so` es un ELF aarch64 válido; pendiente de empaquetar en APK con Gradle y de compilar release Android.
+- Extensión Windows debug y release compiladas con C++20 y enlazadas con llama.cpp (`bin/windows/real_politics_native.windows.template_debug.x86_64.dll` ~5,9 MB y release ~5,5 MB; artefactos ignorados por Git).
+- `NativeCore` carga en Godot 4.8; el smoke test headless muestra `native=native-cpp-ok · windows · backends=vulkan, cpu` y `llama=enlazado=true · modelo_cargado=false` y `native_adapter=true` (el adaptador `NativeLLMBackend` se instancia y no está disponible sin modelo). Aún no se ha descargado ningún GGUF ni ejecutado inferencia real.
+- Extensión Android debug compilada para `arm64` con NDK r29 y C++20: `gdextension/bin/android/real_politics_native.android.template_debug.arm64.so` es un ELF aarch64 válido; pendiente empaquetar en APK con Gradle y compilar release Android.
+- llama.cpp `1.2.0-dev` (commit `bbc3aab`) compilado en Windows como librerías estáticas `llama.lib`, `ggml.lib`, `ggml-cpu.lib`, `ggml-base.lib` en `gdextension/_build/llama-windows/` (ignoradas por Git).
 
 ## llama.cpp
 
-El código fuente está en `gdextension/deps/llama.cpp`; queda pendiente compilarlo y enlazarlo al wrapper C++. La ruta prevista es CMake + Ninja + MSVC en Windows para PC y CPU, y reutilizar el mismo código en Steam Deck (Linux/Vulkan) y Android (OpenCL/Hexagon). Ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
+- Librerías compiladas en `_build/llama-windows` con el script anterior y enlazadas al wrapper C++ `NativeLlamaBackend`; el adaptador GDScript es `NativeLLMBackend`.
+- API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)` y `generate(prompt, max_tokens=128, temperature=0.0, seed=1234)`. Es síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía); el `AgentDecisionCycle` sigue usando fallback por reglas hasta que se configure un modelo.
+- Próximo paso: descargar un GGUF Q4 pequeño (0.5B–1.5B) a una carpeta ignorada (p. ej. `games/.../real-politics/builds/models/`), probar `NativeLLMBackend.configure(...)` y medir tokens/s y RAM en PC/Steam Deck. Para Steam Deck/Linux y Android hay que compilar llama.cpp para esas plataformas (OpenCL/Hexagon en Android) y activar su enlace en `SConstruct`.
 
 ## Notas de compatibilidad
 
-- El mismo código C++ se compila para Windows, Linux y Android; solo cambian las rutas de salida y la selección de backend en tiempo de ejecución.
+- El mismo código C++20 se compila para Windows, Linux y Android; solo cambian las rutas de salida y la selección de backend en tiempo de ejecución. Hoy el wrapper de llama.cpp se enlaza solo en Windows; en Android se compila `NativeCore` y queda preparado el mismo código para cuando se añadan las librerías llama.cpp Android.
 - Para meter la extensión y sus `.so` en el APK Android hay que usar Gradle Build en el preset Android e instalar la plantilla de build Android de Godot cuando se añada la integración nativa a la exportación.
 - El proyecto sigue usando renderer Mobile y mantiene el preset Android debug operativo; el foco actual de gameplay es la versión PC, sin romper la compilación Android.

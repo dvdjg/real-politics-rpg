@@ -1,0 +1,89 @@
+---
+id: "dev_handoff"
+title: "Handoff — estado actual y arranque en otro hilo/entorno"
+status: "reference"
+---
+
+# Handoff — estado actual y arranque en otro hilo/entorno
+
+## Lectura mínima al retomar
+
+Leer en este orden: `AGENTS.md`, `README.md`, este `dev/HANDOFF.md`, `dev/cpp.md`, `dev/mcp.md`, `dev/godot.md`, `dev/android.md`, y los roadmaps `roadmaps/roadmap_general.md` y `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`. Para el diseño de simulación, `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md` y `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
+
+## Estado en una frase (2026-12-24)
+
+Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo compilación/export Android preparados; núcleo nativo en **C++20** vía GDExtension; `llama.cpp` compilado en Windows y enlazado al wrapper C++/GDExtension detrás de `LLMBackend`; MCP de Godot, Godot AI y Blender configurados y verificados por handshake; dos skills locales creadas. Pendiente principal: probar inferencia con un GGUF real, cerrar el pipeline de simulación/mundo y reiniciar las apps para activar addons/MCP en la interfaz.
+
+## Qué funciona y evidencia
+
+### Godot y exportación
+
+- Proyecto: `games/retro_rpg/godot-projects/real-politics/`; Godot `4.8.stable.official.6b1d9928d` en `E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe`.
+- Renderer Mobile; override web `gl_compatibility`; `import_etc2_astc=true`; escena principal `scenes/main.tscn`.
+- Smoke test headless (verificado):
+  `GODOT_SMOKE_OK action=talk backend=rule_based memories=1 prompt_chars=2037 director_acted=true director_actions=0 native=native-cpp-ok · windows · backends=vulkan, cpu llama=enlazado=true · modelo_cargado=false native_adapter=true`.
+- Exports de humo realizados anteriormente: Web release (`builds/web/`) y Android debug (`builds/android/real-politics-debug.apk`, ~27,6 MB, firmado debug, `com.realpolitics.rpg`); están ignorados por Git. No se ha ejecutado APK en dispositivo real ni Web en navegador.
+
+### C++20 y GDExtension
+
+- Toolchain: Visual Studio Community 2026 `18.6.11806.211`, MSVC `14.51.36231` (cl `19.51.36243`), CMake `3.31.4`, SCons `4.10.1`, Ninja `1.13.2`, Python `3.13.1`.
+- Estándar fijado a **C++20** en `gdextension/SConstruct` (elimina `/std:c++17` de godot-cpp y aplica `/std:c++20` en MSVC, `-std=c++20` en Clang/GCC) y comprobado con `static_assert` en `gdextension/src/native_core.cpp`. MSVC 14.51 no acepta `/std:c++23` (warning D9002); `/std:c++latest` da `_MSVC_LANG=202400`.
+- Submódulos: `gdextension/deps/godot-cpp` 10.0.1-stable (`7d69bf2`, API 4.8) y `gdextension/deps/llama.cpp` (`bbc3aab`, 1.2.0-dev/ggml 1.3.0). `git submodule update --init --recursive` tras clonar.
+- Clases nativas: `NativeCore` (`ping`, plataforma, backends candidatos) y `NativeLlamaBackend` (`is_compiled`, `is_model_loaded`, `get_backend_info`, `load_model`, `unload_model`, `generate`, `get_model_path`, `get_context_size`, `get_last_error`).
+- Adaptador GDScript: `scripts/ai/native_llm_backend.gd` (`NativeLLMBackend extends LLMBackend`), instancia `NativeLlamaBackend`, convierte prompt Dictionary a JSON, extrae el objeto JSON de la respuesta y expone `request_decision`/`request_director_actions`. Sin modelo devuelve `ok=false` y el ciclo cae a reglas.
+- llama.cpp Windows compilado en `_build/llama-windows/` como librerías estáticas (`llama.lib`, `ggml.lib`, `ggml-cpu.lib`, `ggml-base.lib`) con **runtime `/MT`** (`CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`) para coincidir con godot-cpp (`use_static_cpp`). Script reproducible: `gdextension/scripts/build_llama_windows.ps1`.
+- Extensión Windows debug (~5,9 MB) y release (~5,5 MB) enlazadas con llama.cpp; debug carga en Godot (`NativeLlamaBackend` registrado). Android debug `arm64` `.so` (~133 KB) compilada con NDK r29 y C++20; en Android `NativeLlamaBackend` se excluye temporalmente (SConstruct filtra el `.cpp` fuera de Windows), por lo que solo está `NativeCore`.
+- No se ha descargado ningún modelo GGUF ni ejecutado generación real; no hay benchmark de tokens/s/RAM todavía.
+
+### MCP
+
+- Configuración del proyecto: `opencode.json` (esquema v2 `mcp.servers`) con:
+  - `godot`: `npx -y @keeveeg/godot-mcp@1.1.0-a`, `cwd` al proyecto Godot, timeout 60 s; addon `addons/godot_mcp` v1.1.0; 386 herramientas verificadas.
+  - `godot-ai`: `uvx.exe --link-mode copy --from godot-ai==4.6.2 godot-ai attach --port 8642 --ws-port 9500`, `protocol: legacy`; addon `addons/godot_ai` v4.6.2; 47 herramientas verificadas.
+  - `blender`: `uvx.exe --from mcp-for-blender==2.7.0 mcp-for-blender`, `BLENDER_HOST=localhost`, `BLENDER_PORT=9876`; 14 herramientas verificadas; addon Blender `blender_mcp.py` instalado y habilitado en preferencias de usuario.
+- `opencode mcp list` mostró los tres conectados; handshake MCP directo validó los recuentos de herramientas. Detalle en `dev/mcp.md`.
+- **Pendiente al retomar**: reiniciar OpenCode para que esta sesión cargue las herramientas MCP; reiniciar Godot y Blender porque estaban abiertos antes de instalar los addons (el servidor MCP conecta, pero las herramientas de escena necesitan el plugin cargado). No se cerraron ventanas del usuario.
+
+### Skills locales
+
+- `.opencode/skills/npc-memory-contract/SKILL.md`: contrato JSON de agente/director, límites, mutaciones, fallback, fuentes de verdad, flujo de cambio y checklist.
+- `.opencode/skills/blender-to-godot-glb/SKILL.md`: convención propuesta (`COL_*`, `MAT_*`, `GEO_*`, 1 m = 1 unidad, Z-up a glTF +Y Up), materiales PBR, export GLB/GLTF, validación en Godot, seguridad de `execute_blender_code`.
+- OpenCode carga skills de `.opencode/skills/<name>/SKILL.md` por descripción; si se añaden más, reiniciar o recargar según corresponda.
+- Revisión de `arjun988/blender-skills` (94 skills, MIT, 9.2k estrellas): **no instalar el pack completo**. Candidatos seleccionados para revisar/evaluar más adelante: `godot-export`, `export-pipeline`, `materials`, `asset-optimization` (y `lod-pipeline`/`scene-assembly` si el mapa lo necesita). Dependen de ejecutar Python en BlenderMCP y presuponen el addon/servidor activo; copiar solo si se necesita y revisando licencia/telemetría.
+- `hybridindie/godot-mcp` (208 herramientas, 3 skills) es una alternativa real a evaluar frente a nuestros dos MCP de Godot; no instalar un tercero sin comparar duplicidades/conflictos. `markshenouda/opencode-blender` es muy inmaduro (2 estrellas, 1 commit) y usa el servidor oficial de Blender Lab en puerto 9191; no mezclar con `mcp-for-blender`.
+
+## Entorno local y cambios fuera del repo
+
+- SDK Android: `C:\Users\David\AppData\Local\Android\Sdk`; Android Studio `2026.2.3.7`; NDK `29.0.14206865`; platform-tools `37.0.3`; plataforma `android-36`; build-tools `35.0.0`, `36.0.0`, `36.1.0`; Google USB Driver 13; JDK `C:\Program Files\Java\jdk-21`.
+- Variables de usuario: `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT`; PATH incluye `platform-tools`, Scripts de Python de usuario y prioriza WinGet Links.
+- Blender `5.3.1` en `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`; addon MCP en `%APPDATA%\Blender Foundation\Blender\5.3\scripts\addons\blender_mcp.py`; preferencias guardadas.
+- uv: usar `C:\Users\David\AppData\Local\Microsoft\WinGet\Links\uvx.exe` (0.14.0) o terminal nueva con PATH actualizado. En `C:\Python313\Scripts` quedan ejecutables antiguos `uv.exe 0.6.17`/`uvx 1.0.3` sin permiso de renombrado para el usuario; no usarlos. `opencode.json` ya usa ruta absoluta de WinGet Links.
+- Plantillas Godot: `%APPDATA%\Godot\export_templates\4.8.stable\`. Editor Settings de Godot: SDK Android, JDK, keystore debug; credenciales no documentadas.
+- OpenCode: esta sesión se lanzó antes de varios cambios de PATH/uv/MCP; un proceso nuevo debería heredar el PATH actualizado. No hay secretos en `opencode.json`.
+- Otros cambios locales: `scons`/`ninja` instalados con pip; `uv 0.14.0` instalado/actualizado vía WinGet; `uvx` antiguo quedó en `C:\Python313\Scripts` (ver nota anterior); addons MCP copiados al proyecto y fijados en Git; Blender addon fuera de Git.
+
+## Cómo reproducir builds C++ en otro entorno
+
+1. Instalar Visual Studio 2026 con C++ (MSVC 14.51+), CMake, Python 3.13, Node/npm, Git; instalar `scons` y `ninja` (`python -m pip install scons ninja`); instalar `uv` oficial y asegurar `uvx` en PATH.
+2. Clonar repo con submódulos: `git submodule update --init --recursive` (godot-cpp y llama.cpp).
+3. Compilar llama.cpp Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File gdextension/scripts/build_llama_windows.ps1 -Jobs 8` (requiere `vcvars64.bat` de VS y Ninja; deja `_build/llama-windows`).
+4. Compilar extensión Windows/Android con los comandos de `dev/cpp.md`; verificar smoke con Godot headless.
+5. Usar `dev/android.md` para conectar dispositivo real; `dev/godot.md` para importar/exportar.
+
+## Pendientes y próximos pasos
+
+1. **Reiniciar apps**: OpenCode (cargar MCP), Godot editor (plugins MCP/Godot AI) y Blender (addon MCP). Probar una operación real de escena en Godot y una de colecciones/materiales/export en Blender.
+2. **Probar llama.cpp real**: descargar un GGUF Q4 pequeño (0.5B–1.5B) en una ruta ignorada (p. ej. `games/.../real-politics/builds/models/` o `models/`), configurar `NativeLLMBackend.configure(path, 2048, 192, 0.0)` y llamar a `AgentDecisionCycle` con ese backend; medir tokens/s, latencia, RAM y comparar con fallback por reglas. El wrapper `generate` es síncrono; antes de integrarlo en gameplay real habrá que envolverlo en worker/hilo o hacerlo asíncrono con cancelación.
+3. **Steam Deck/Linux y Android**: compilar llama.cpp para Linux (Vulkan/CPU) y Android (empezar CPU/OpenCL, luego Hexagon con Docker/Snapdragon toolchain); extender SConstruct para enlazar `native_llama_backend.cpp` en esas plataformas; activar Gradle Build Android y empaquetar las `.so` (hoy solo Android debug con `NativeCore`).
+4. **Simulación**: implementar orquestador de mundo/tick, carga de NPCs desde Markdown a `CharacterProfile`, guardado/carga y UI mínima; usar `npc-memory-contract` como guía al tocar LLM/memoria.
+5. **Blender**: definir mapa/distrito de prueba, hacer blockout y exportar `.glb` validado en Godot; si se adoptan skills de `arjun988/blender-skills`, copiar solo las 3–4 seleccionadas y revisar su contenido.
+6. **PC/exportación**: añadir preset Windows Desktop y probar build PC/Steam Deck; más adelante firma release Android, Web pospuesta.
+
+## Limitaciones conocidas
+
+- No hay inferencia real con modelo ni benchmark; `NativeLlamaBackend` no está probado con un GGUF.
+- `NativeLlamaBackend` solo se compila/enlaza en Windows actualmente; Android solo compila `NativeCore`.
+- El wrapper C++ usa un solo hilo y bloquea durante `generate`; no hay streaming ni cancelación async.
+- Godot/Blender abiertos antes de instalar addons requieren reinicio; la sesión OpenCode actual necesita reinicio para ver nuevas herramientas MCP.
+- Sin dispositivo Android conectado a `adb`; sin emulador probado; Web pospuesta; QNN/QAIRT no descargado (requiere cuenta Qualcomm); Docker no instalado; release Android no firmada; exportaciones Web/Android no probadas en runtime.
+- El build Windows de llama.cpp salió con AVX2 detectado; para CPUs sin AVX2 reconfigurar `ggml-cpu`.

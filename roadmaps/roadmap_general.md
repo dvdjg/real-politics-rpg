@@ -17,8 +17,10 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Entorno y comandos en `dev/godot.md`.
 - Pendiente: integrar modelo real, mundo/tick de simulación, carga de NPCs desde el lore y pruebas en dispositivo Android real.
 - Entorno Android (Android Studio 2026.2.3.7, NDK r29, ADB, driver USB) instalado y documentado en `dev/android.md`; sin dispositivo conectado todavía.
-- Núcleo C++ vía GDExtension (`NativeCore`, `godot-cpp` 10 API 4.8) compilado y cargado en Windows debug, y compilación Android debug arm64 verificada; `llama.cpp` y `godot-cpp` añadidos como submódulos. Detalle en `dev/cpp.md`.
+- Núcleo C++ vía GDExtension (`NativeCore`, `godot-cpp` 10 API 4.8) en Windows debug/release y compilación Android debug arm64; `llama.cpp` y `godot-cpp` como submódulos. Detalle en `dev/cpp.md`.
+- Núcleo C++ actualizado a C++20; `llama.cpp` 1.2.0-dev compilado en Windows (estático `/MT`) y enlazado a `NativeLlamaBackend` + adaptador `NativeLLMBackend`; sin GGUF/modelo probado aún.
 - MCP configurados y conectados: Godot MCP (KeeVeeG, 386 herramientas), Godot AI (hi-godot, 47) y Blender MCP `mcp-for-blender` (14); ver `dev/mcp.md`.
+- Skills locales creadas en `.opencode/skills/`: `npc-memory-contract` y `blender-to-godot-glb`; selección de skills de terceros revisada en `dev/HANDOFF.md`.
 
 ## Líneas de trabajo
 
@@ -66,7 +68,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 
 ## Próximos pasos
 
-1. Cerrar el alcance del MVP del juego y empezar el orquestador de mundo en C++/GDExtension.
-2. Compilar y probar un modelo GGUF con llama.cpp en PC/Steam Deck manteniendo compilada la variante Android (CPU/OpenCL y, después, Hexagon).
-3. Medir tokens/s, latencia, RAM pico y consumo en PC low-spec/Steam Deck; conectar un dispositivo Android real cuando se retome Android como foco.
+1. Reiniciar OpenCode/Godot/Blender y validar los MCP en escena real; cerrar el alcance del MVP del juego y empezar el orquestador de mundo en C++/GDExtension.
+2. Descargar un GGUF Q4 pequeño y probar `NativeLLMBackend`/`AgentDecisionCycle` en PC/Steam Deck; medir tokens/s, latencia, RAM pico y consumo.
+3. Extender llama.cpp a Steam Deck/Linux y Android (CPU/OpenCL y, después, Hexagon), empaquetar el `.so` con Gradle y conectar un dispositivo Android real cuando se retome.
 4. Registrar en `roadmaps/` cualquier nuevo roadmap general o transversal que surja.

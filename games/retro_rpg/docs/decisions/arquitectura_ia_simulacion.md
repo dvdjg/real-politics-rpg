@@ -18,7 +18,7 @@ Se adopta un sistema híbrido de tres capas inspirado en *generative agents* y e
 
 La capa estructurada debe cubrir aproximadamente el 80-90 % del tiempo de simulación: necesidades que decaen, planes diarios, rutinas, relaciones, reglas de affordances y memoria episódica recuperable. El LLM no decide cada tick de cada personaje: solo interviene en personajes activos o cercanos al jugador, en interacciones y en decisiones que lo requieran.
 
-El MVP no integra todavía un modelo real: `LLMBackend` es una interfaz con implementación vacía y el ciclo de decisión cae a una decisión por reglas. La integración de inferencia local (llama.cpp vía GDExtension tipo NobodyWho, u Ollama en prototipo) o híbrida (backend remoto ligero para el Amo del Calabozo y/o web) queda como siguiente fase a medir en hardware objetivo.
+El MVP no integraba todavía un modelo real en la primera fase: `LLMBackend` era una interfaz con implementación vacía y el ciclo de decisión cae a una decisión por reglas. Estado actual (2026-12-24): existe `NativeLlamaBackend` (C++/GDExtension con llama.cpp estático en Windows, API `load_model`/`generate`) y el adaptador GDScript `NativeLLMBackend` que extiende `LLMBackend`; se ha verificado la carga de clases sin modelo GGUF, pero falta probar generación real, rendimiento y los backends de Steam Deck/Linux y Android (OpenCL/Hexagon). Detalle operativo en `dev/cpp.md` y `dev/HANDOFF.md`.
 
 ## 1. Capa de datos estructurados: `CharacterProfile`
 
