@@ -19,7 +19,13 @@ $required = @(
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\agent_decision_cycle.gd",
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\director_agent.gd",
   "dev\android.md",
+  "dev\cpp.md",
   "dev\godot.md",
+  "dev\mcp.md",
+  "opencode.json",
+  "games\retro_rpg\godot-projects\real-politics\gdextension\SConstruct",
+  "games\retro_rpg\godot-projects\real-politics\gdextension\real_politics.gdextension",
+  "games\retro_rpg\godot-projects\real-politics\gdextension\src\native_core.cpp",
   "README.md"
 )
 $ok = $true

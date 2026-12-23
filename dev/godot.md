@@ -33,6 +33,8 @@ Instaladas en `C:\Users\David\AppData\Roaming\Godot\export_templates\4.8.stable\
 - JDK: `C:\Program Files\Java\jdk-21`
 - Keystore de depuración: `C:\Users\David\.android\debug.keystore` (credenciales por defecto configuradas en los Editor Settings; no se copian aquí)
 - Android Studio `2026.2.3.7` instalado en `C:\Program Files\Android\Android Studio`; NDK `29.0.14206865`; Google USB Driver 13; `platform-tools` en el PATH de usuario y variables `ANDROID_HOME`, `ANDROID_SDK_ROOT` y `ANDROID_NDK_ROOT` configuradas. Conexión de dispositivos reales en `dev/android.md`.
+- Núcleo C++ vía GDExtension en `gdextension/` (`godot-cpp` 10 API 4.8); compilación PC y Android preparada en `dev/cpp.md`.
+- MCP de Godot, Godot AI y Blender configurados en `opencode.json`; detalle en `dev/mcp.md`.
 - Configuración aplicada en `%APPDATA%\Godot\editor_settings-4.8.tres`: `export/android/android_sdk_path`, `export/android/java_sdk_path`, `export/android/debug_keystore`, `export/android/debug_keystore_user` y `export/android/debug_keystore_pass`.
 
 ## Presets de exportación

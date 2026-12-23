@@ -9,7 +9,7 @@ fecha_referencia: "2026-12"
 
 ## Prioridad actual
 
-El desarrollo se centra en **Android** (consolas portátiles chinas con Snapdragon 8 Gen 2 o superior y 8 GB+ de RAM, y móviles) y **PC low-spec / Steam Deck**. La opción de navegador (WebGPU/WebLLM) queda pospuesta y se replanteará más adelante; se conserva la nota técnica en [[roadmap_ia_generativa_web_android|roadmap_ia_generativa_web_android]].
+El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compilable para **Android** (consolas portátiles chinas con Snapdragon 8 Gen 2 o superior y 8 GB+ de RAM, y móviles). La opción de navegador (WebGPU/WebLLM) queda pospuesta y se replanteará más adelante; se conserva la nota técnica en [[roadmap_ia_generativa_web_android|roadmap_ia_generativa_web_android]].
 
 ## Decisión propuesta: un solo runtime portable basado en llama.cpp + GGUF
 
@@ -60,6 +60,7 @@ La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam
 ## Herramientas instaladas y pendientes
 
 - Instalado: Android Studio `2026.2.3.7`, SDK Android (`platforms;android-36`, build-tools 36.1.0), NDK `29.0.14206865`, platform-tools/ADB 37.0.3, Google USB Driver, JDK 21; `adb` en PATH y variables `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT`. Detalle y conexión de dispositivo real en [[dev/android|dev/android.md]].
+- Instalado para C++: Visual Studio Community 2026 (MSVC 14.51), CMake 3.31.4, SCons 4.10.1, Ninja 1.13.2, `godot-cpp` 10.0.1-stable (submódulo, API 4.8) y `llama.cpp` (submódulo). GDExtension base `NativeCore` compilada y cargada en Windows debug; `.so` Android debug arm64 compilada con NDK r29. Detalle en [[dev/cpp|dev/cpp.md]].
 - Pendiente para Hexagon: Docker Desktop en Windows (las imágenes de toolchain Snapdragon se ejecutan con Docker), o bien Hexagon SDK 6.7 y compilación cruzada manual. QNN/QAIRT no descargado (requiere cuenta en Qualcomm Software Center).
 - Pendiente de dispositivo: no hay ningún Android conectado a `adb`; falta probar la APK y la inferencia en un Snapdragon 8 Gen 2 real.
 
@@ -67,9 +68,9 @@ La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam
 
 ### Fase 0 — Base Android y PC (completada como entorno)
 
-- Android Studio, SDK, NDK r29, ADB, driver USB y variables de entorno configurados.
-- Proyecto Godot con export Android debug y Web de humo ya verificados (web queda congelada como objetivo de producto).
-- Arquitectura `LLMBackend` y fallback por reglas definidos.
+- Android Studio, SDK, NDK r29, ADB, driver USB y variables de entorno configurados; foco de producto actual en PC/Steam Deck manteniendo la compilación Android.
+- Proyecto Godot con export Android debug y Web de humo ya verificados (web queda congelada como objetivo de producto); GDExtension C++ base compilada para Windows y Android.
+- Arquitectura `LLMBackend` y fallback por reglas definidos; `llama.cpp` y `godot-cpp` añadidos como submódulos; MCP de Godot, Godot AI y Blender conectados.
 
 ### Fase 1 — POC de llama.cpp en PC y Steam Deck
 

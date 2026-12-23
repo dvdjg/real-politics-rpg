@@ -8,7 +8,7 @@ status: "draft"
 
 ## Visión
 
-Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/retro_rpg/godot-projects/real-politics/`) y una línea creciente de capacidades de IA aplicables a aplicaciones Android y PC low-spec/Steam Deck. El foco actual de desarrollo es **Android y PC low-spec (Steam Deck)**; la opción de navegador queda pospuesta y se replanteará más adelante. La hoja de ruta general coordina ambas líneas y sirve de punto de entrada a los roadmaps específicos, que se guardan en esta misma carpeta `roadmaps/`.
+Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/retro_rpg/godot-projects/real-politics/`) y una línea creciente de capacidades de IA aplicables a aplicaciones PC y Android. El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compatible con **Android** (compilación nativa y export); la opción de navegador queda pospuesta y se replanteará más adelante. La hoja de ruta general coordina ambas líneas y sirve de punto de entrada a los roadmaps específicos, que se guardan en esta misma carpeta `roadmaps/`.
 
 ## Estado actual (diciembre de 2026)
 
@@ -17,13 +17,15 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Entorno y comandos en `dev/godot.md`.
 - Pendiente: integrar modelo real, mundo/tick de simulación, carga de NPCs desde el lore y pruebas en dispositivo Android real.
 - Entorno Android (Android Studio 2026.2.3.7, NDK r29, ADB, driver USB) instalado y documentado en `dev/android.md`; sin dispositivo conectado todavía.
+- Núcleo C++ vía GDExtension (`NativeCore`, `godot-cpp` 10 API 4.8) compilado y cargado en Windows debug, y compilación Android debug arm64 verificada; `llama.cpp` y `godot-cpp` añadidos como submódulos. Detalle en `dev/cpp.md`.
+- MCP configurados y conectados: Godot MCP (KeeVeeG, 386 herramientas), Godot AI (hi-godot, 47) y Blender MCP `mcp-for-blender` (14); ver `dev/mcp.md`.
 
 ## Líneas de trabajo
 
 | Línea | Estado | Roadmap |
 |---|---|---|
 | Juego `retro_rpg`: MVP de simulación social con IA y multiplataforma low-spec | Base técnica y arquitectura definidas | [[../games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia\|roadmap_mvp_simulacion_ia]] |
-| IA generativa local compartida para Android y PC low-spec/Steam Deck (llama.cpp + GGUF, Hexagon/OpenCL/CPU, Vulkan/CPU) | Foco actual; entorno Android instalado | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
+| IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
 | Base técnica, toolchain Godot y publicación | Operativa para Web y Android debug | `dev/godot.md` |
 
@@ -33,37 +35,38 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 
 - Repositorio de lore y documentación operativo.
 - Proyecto Godot 4.8 creado, arquitectura de IA de simulación documentada y esqueleto ejecutable.
-- Toolchain de Godot y SDK Android configurados; exports Web y Android debug verificados.
+- Toolchain de Godot, Android y C++ (MSVC/SCons/godot-cpp) configurados; exports Web y Android debug verificados y GDExtension Windows/Android compilada.
+- MCP de Godot, Godot AI y Blender instalados y conectados.
 
 ### Fase 1 — MVP de simulación y primera prueba de IA generativa
 
 - Avanzar el MVP del juego: orquestador de mundo, tick, carga de NPCs, UI mínima y primer NPC social.
-- Probar un modelo generativo pequeño con llama.cpp en PC/Steam Deck y en Android, y medir en hardware objetivo.
+- Probar un modelo generativo pequeño con llama.cpp/GGUF en PC/Steam Deck, manteniendo compilada la variante Android, y medir en hardware objetivo.
 - Mantener el modo estructurado/por reglas como fallback en todo momento.
 
 ### Fase 2 — Integración y benchmark en hardware objetivo
 
-- Integrar backend LLM real en el juego con llama.cpp/GGUF (local) y medir en Steam Deck y Snapdragon 8 Gen 2 con 8 GB.
-- Definir detección de capacidades y fallback CPU/OpenCL/Hexagon en Android y Vulkan/CPU en PC; la opción web se replantea más adelante.
-- Elegir plugin Android/Gradle o librería nativa y validar la integración con Godot mediante un plugin Android v2 / GDExtension.
+- Integrar backend LLM real en el juego con llama.cpp/GGUF (local) y medir en PC low-spec y Steam Deck; validar después en Snapdragon 8 Gen 2 con 8 GB sin romper la compatibilidad Android.
+- Definir detección de capacidades y fallback CPU/Vulkan en PC y CPU/OpenCL/Hexagon en Android; la opción web se replantea más adelante.
+- Validar la integración mediante GDExtension + Gradle Build Android y, si hace falta, plugin Android v2.
 
 ### Fase 3 — Producto multiplataforma
 
-- PC de escritorio, Steam Deck y Android con criterios de rendimiento cerrados.
-- Firma release Android y empaquetado; la publicación web/PWA queda para cuando se replantee la opción web.
+- Versión PC y Steam Deck con criterios de rendimiento cerrados; mantener Android compilando y exportando como plataforma secundaria compatible.
+- Firma release Android y empaquetado pendiente cuando se retome Android como foco; la publicación web/PWA queda para cuando se replantee la opción web.
 - Extensión de la IA generativa a las tareas y apps concretas que se prioricen.
 
 ## Decisiones pendientes
 
-- Qué app Android/PC será la primera en recibir IA generativa y con qué caso de uso.
-- Modelo y cuantización definitivos por gama (GGUF Q4/Q5) y estrategia de backend en Android (Hexagon/OpenCL/CPU) y Steam Deck (Vulkan/CPU).
+- Qué app de PC/Steam Deck será la primera en recibir IA generativa y con qué caso de uso.
+- Modelo y cuantización definitivos por gama (GGUF Q4/Q5) y estrategia de backend en PC/Steam Deck (Vulkan/CPU) y Android (Hexagon/OpenCL/CPU).
 - Decidir más adelante si se necesita QNN/QAIRT, LiteRT u otro runtime; la vía principal es llama.cpp.
 - Integración de IA generativa en el propio juego frente a apps externas.
 - Modelo LLM y vía de inferencia para la simulación del juego.
 
 ## Próximos pasos
 
-1. Cerrar el alcance del MVP del juego y empezar el orquestador de mundo.
-2. Compilar una prueba de llama.cpp con GGUF en PC/Steam Deck y en Android (CPU/OpenCL y, después, Hexagon).
-3. Conectar un dispositivo Android real y medir tokens/s, latencia, RAM pico y temperatura en hardware objetivo.
+1. Cerrar el alcance del MVP del juego y empezar el orquestador de mundo en C++/GDExtension.
+2. Compilar y probar un modelo GGUF con llama.cpp en PC/Steam Deck manteniendo compilada la variante Android (CPU/OpenCL y, después, Hexagon).
+3. Medir tokens/s, latencia, RAM pico y consumo en PC low-spec/Steam Deck; conectar un dispositivo Android real cuando se retome Android como foco.
 4. Registrar en `roadmaps/` cualquier nuevo roadmap general o transversal que surja.

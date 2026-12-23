@@ -2,7 +2,7 @@
 
 Base de datos viva, lorebook y motor de diseño de un CRPG en perspectiva cenital que combina narrativa densa, simulación de gestión/city-builder y crítica política al estatismo, corporativismo y clientelismo.
 
-El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador, con simulación fuerte de dinámicas humanas mediante IA (conversaciones, relaciones, emociones y comportamientos sociales). El foco actual de desarrollo es Android (con dispositivo real vía ADB) y PC low-spec/Steam Deck; la opción navegador se replantea más adelante.
+El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador, con simulación fuerte de dinámicas humanas mediante IA (conversaciones, relaciones, emociones y comportamientos sociales). El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compatible con Android; la opción navegador se replantea más adelante.
 
 ## Motor y simulación con IA
 
@@ -12,7 +12,9 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 - MVP y fases: ver `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - Entorno, comandos y pruebas de exportación: ver `dev/godot.md`.
 - Entorno Android (Android Studio, NDK, ADB y dispositivos reales): ver `dev/android.md`.
-- Motor de IA local para Android y Steam Deck: ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
+- Núcleo C++ y GDExtension (PC actual + compilación Android preparada): ver `dev/cpp.md`; el proyecto nativo vive en `games/retro_rpg/godot-projects/real-politics/gdextension/`.
+- MCP de Godot MCP, Godot AI y Blender MCP: ver `dev/mcp.md` y `opencode.json`.
+- Motor de IA local para PC/Steam Deck con compatibilidad Android: ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 
 ## Estructura multi-juego
 

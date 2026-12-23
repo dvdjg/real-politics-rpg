@@ -15,11 +15,13 @@ Proyecto Godot actual: `games/retro_rpg/godot-projects/real-politics/`.
 
 ## Objetivo de plataforma y simulación con IA
 
-- Plataformas objetivo: PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador. Foco actual de desarrollo: Android (con dispositivo real vía ADB) y PC low-spec/Steam Deck; la opción navegador se replantea más adelante.
+- Plataformas objetivo: PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador. Foco actual de desarrollo: versión PC (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compatible con Android (compilación nativa y export Android); la opción navegador se replantea más adelante.
 - Motor: Godot 4.8 stable (`E:\Programa\bin\Godot`), renderer Mobile para PC/Steam Deck/Android y override `gl_compatibility` para web. Las salidas de exportación viven en `builds/`, ignorada por Git y con `.gdignore` para que Godot no la escanee.
+- Lenguaje principal: C++17 para el núcleo nativo y la inferencia local mediante GDExtension en `gdextension/` (`godot-cpp` 10 API 4.8, clase base `NativeCore`); GDScript queda como pegamento de escenas, UI y pruebas. Ver `dev/cpp.md`.
+- Herramientas MCP: `opencode.json` de la raíz configura Godot MCP (KeeVeeG), Godot AI (hi-godot) y Blender MCP (`mcp-for-blender`); addons en `addons/` del proyecto Godot. Ver `dev/mcp.md`.
 - Simulación con IA: arquitectura híbrida de capas (datos estructurados + capa cognitiva con LLM opcional + Amo del Calabozo como meta-agente). Los recursos de dominio están en `scripts/core/` y la capa de IA en `scripts/ai/`. Ver `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - El backend LLM está desacoplado en `LLMBackend` y por defecto hay fallback por reglas. El Amo del Calabozo solo propone acciones validadas (máximo 2 por tick) y el host las aplica.
-- Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`. Entorno Android (Android Studio, NDK, ADB y conexión de dispositivos reales): ver `dev/android.md`.
+- Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`. Entorno Android (Android Studio, NDK, ADB y conexión de dispositivos reales): ver `dev/android.md`. Toolchain C++/GDExtension: ver `dev/cpp.md`. MCP de Godot, Godot AI y Blender: ver `dev/mcp.md`.
 - Motor de IA local propuesto para Android y Steam Deck (llama.cpp + GGUF, backends Hexagon/OpenCL/CPU y Vulkan/CPU): ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 
 ## Carpetas de un juego
@@ -161,6 +163,8 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 14. Mantener `export_presets.cfg` y comprobar que Web y Android siguen exportando tras cambios en scripts o escenas.
 15. Si cambia la arquitectura de IA o el alcance del MVP, actualizar `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 16. Crear en `roadmaps/` (raíz) los roadmaps generales o transversales que surjan y registrarlos en `roadmaps/INDEX.md`; los roadmaps específicos del juego permanecen en `games/<slug>/docs/roadmaps/`.
+17. El núcleo nativo y la inferencia local se escriben en C++ (GDExtension en `gdextension/`); GDScript queda como pegamento de escenas/UI. Mantener la compilación Android aunque el foco actual sea PC y no versionar binarios de `gdextension/bin/`.
+18. Mantener `opencode.json`, addons MCP y `dev/mcp.md` actualizados al cambiar versiones; reiniciar OpenCode/Godot/Blender tras instalar o actualizar addons.
 
 ## Herramientas
 
