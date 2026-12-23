@@ -2,6 +2,12 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
+#if defined(_MSVC_LANG)
+static_assert(_MSVC_LANG >= 202002L, "Real Politics native code requires C++20 or newer");
+#else
+static_assert(__cplusplus >= 202002L, "Real Politics native code requires C++20 or newer");
+#endif
+
 void NativeCore::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("ping"), &NativeCore::ping);
 	ClassDB::bind_method(D_METHOD("get_platform_name"), &NativeCore::get_platform_name);

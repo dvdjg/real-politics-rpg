@@ -10,9 +10,30 @@ opts.Update(env)
 Help(opts.GenerateHelpText(env))
 
 env = SConscript("deps/godot-cpp/SConstruct", {"api_version": "4.8", "env": env, "customs": customs})
+
+if env.get("is_msvc", False):
+	env["CXXFLAGS"] = [flag for flag in env.get("CXXFLAGS", []) if not str(flag).lower().startswith("/std:")]
+	env.Append(CXXFLAGS=["/std:c++20"])
+else:
+	env["CXXFLAGS"] = [flag for flag in env.get("CXXFLAGS", []) if not str(flag).startswith("-std=")]
+	env.Append(CXXFLAGS=["-std=c++20"])
+
 env.Append(CPPPATH=["src/"])
 VariantDir("_build", "src", duplicate=0)
 sources = Glob("_build/*.cpp")
+
+if env["platform"] == "windows":
+	llama_build = "_build/llama-windows"
+	if not os.path.isdir(os.path.join(llama_build, "src")):
+		print("ERROR: llama.cpp static libraries are missing in %s." % llama_build)
+		print("Build them first with CMake/Ninja/MSVC; see dev/cpp.md.")
+		Exit(1)
+	env.Append(CPPPATH=["deps/llama.cpp/include", "deps/llama.cpp/ggml/include"])
+	env.Append(CPPDEFINES=["REAL_POLITICS_WITH_LLAMA"])
+	env.Append(LIBPATH=[os.path.join(llama_build, "src"), os.path.join(llama_build, "ggml", "src")])
+	env.Append(LIBS=["llama", "ggml", "ggml-cpu", "ggml-base", "advapi32"])
+else:
+	sources = [source for source in sources if not str(source).endswith("native_llama_backend.cpp")]
 
 suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
 lib_filename = "{}{}{}{}".format(env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX"))

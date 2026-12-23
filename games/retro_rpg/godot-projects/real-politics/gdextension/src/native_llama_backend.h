@@ -1,0 +1,43 @@
+#ifndef REAL_POLITICS_NATIVE_LLAMA_BACKEND_H
+#define REAL_POLITICS_NATIVE_LLAMA_BACKEND_H
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+#include <string>
+
+struct llama_model;
+struct llama_context;
+struct llama_vocab;
+
+class NativeLlamaBackend : public godot::RefCounted {
+	GDCLASS(NativeLlamaBackend, RefCounted)
+
+	llama_model *model_ = nullptr;
+	llama_context *context_ = nullptr;
+	const llama_vocab *vocab_ = nullptr;
+	std::string model_path_;
+	std::string last_error_;
+	int32_t context_size_ = 0;
+	bool backend_initialized_ = false;
+
+protected:
+	static void _bind_methods();
+
+public:
+	NativeLlamaBackend();
+	~NativeLlamaBackend() override;
+
+	bool is_compiled() const;
+	bool is_model_loaded() const;
+	godot::Dictionary get_backend_info() const;
+	bool load_model(const godot::String &p_path, int32_t p_n_ctx = 2048, int32_t p_n_gpu_layers = 0, int32_t p_n_threads = 0);
+	void unload_model();
+	godot::String generate(const godot::String &p_prompt, int32_t p_max_tokens = 128, double p_temperature = 0.0, int32_t p_seed = 1234);
+	godot::String get_model_path() const;
+	int32_t get_context_size() const;
+	godot::String get_last_error() const;
+};
+
+#endif

@@ -3,3 +3,5 @@ builds/
 *.apk
 *.aab
 *.pck
+*.gguf
+models/

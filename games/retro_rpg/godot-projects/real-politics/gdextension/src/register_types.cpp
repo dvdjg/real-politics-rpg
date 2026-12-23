@@ -6,12 +6,18 @@
 #include <godot_cpp/godot.hpp>
 
 #include "native_core.h"
+#ifdef REAL_POLITICS_WITH_LLAMA
+#include "native_llama_backend.h"
+#endif
 
 void initialize_real_politics_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
 	GDREGISTER_CLASS(NativeCore);
+#ifdef REAL_POLITICS_WITH_LLAMA
+	GDREGISTER_CLASS(NativeLlamaBackend);
+#endif
 }
 
 void uninitialize_real_politics_module(ModuleInitializationLevel p_level) {

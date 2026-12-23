@@ -78,7 +78,15 @@ func _run_smoke_demo() -> void:
 		if native_core != null:
 			var backends: PackedStringArray = native_core.call("get_llm_backend_candidates")
 			native_status = "%s · %s · backends=%s" % [str(native_core.call("ping")), str(native_core.call("get_platform_name")), ", ".join(backends)]
-	_result_label.text = "Perfil de prueba: %s · %s\nCiclo de decisión: acción=%s · backend=%s · recuerdos recuperados=%d · prompt=%d caracteres\nAmo del Calabozo: actúa=%s · acciones validadas=%d · backend=%s\nNúcleo C++: %s\nDatos exportables verificados con una decisión y un pulso del director." % [
+	var llama_status := "no enlazado"
+	if ClassDB.class_exists("NativeLlamaBackend"):
+		var llama_native: Object = ClassDB.instantiate("NativeLlamaBackend")
+		if llama_native != null:
+			var llama_info: Dictionary = llama_native.call("get_backend_info")
+			llama_status = "enlazado=%s · modelo_cargado=%s" % [str(llama_info.get("compiled", false)), str(llama_info.get("model_loaded", false))]
+	var native_backend := NativeLLMBackend.new()
+	var native_backend_ok := native_backend != null and not native_backend.is_available()
+	_result_label.text = "Perfil de prueba: %s · %s\nCiclo de decisión: acción=%s · backend=%s · recuerdos recuperados=%d · prompt=%d caracteres\nAmo del Calabozo: actúa=%s · acciones validadas=%d · backend=%s\nNúcleo C++: %s · llama.cpp: %s\nDatos exportables verificados con una decisión y un pulso del director." % [
 		profile.display_name,
 		profile.public_role,
 		action,
@@ -89,8 +97,9 @@ func _run_smoke_demo() -> void:
 		director_actions.size(),
 		str(director_result.get("backend", "")),
 		native_status,
+		llama_status,
 	]
-	print("GODOT_SMOKE_OK action=%s backend=%s memories=%d prompt_chars=%d director_acted=%s director_actions=%d native=%s" % [
+	print("GODOT_SMOKE_OK action=%s backend=%s memories=%d prompt_chars=%d director_acted=%s director_actions=%d native=%s llama=%s native_adapter=%s" % [
 		action,
 		backend,
 		memory_ids.size(),
@@ -98,6 +107,8 @@ func _run_smoke_demo() -> void:
 		str(director_result.get("acted", false)),
 		director_actions.size(),
 		native_status,
+		llama_status,
+		str(native_backend_ok),
 	])
 
 func _build_sample_profile() -> CharacterProfile:
