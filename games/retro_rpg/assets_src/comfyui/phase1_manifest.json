@@ -1,0 +1,39 @@
+{
+  "tool": "comfyui_phase1_assets",
+  "base_url": "http://legion:8000",
+  "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
+  "size": 256,
+  "steps": 20,
+  "seed": 12345,
+  "comfyui_version": "0.42.0",
+  "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+  "jobs": [
+    {
+      "id": "icon",
+      "prompt": "Minimalist game UI icon for a political satire RPG: a tiny isometric town hall building on a small cobblestone plaza, stylized 3D render, playful slightly childlike shapes, realistic soft lighting, warm cream and terracotta colors, clean silhouette, plain dark neutral background, centered, no text, no letters, no watermark",
+      "prompt_id": "0f095fdc-b390-46bd-b3dc-6029b54c4d6a",
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\textures\\tex_ui_icon_town_256.png",
+      "source_filename": "rp_phase1_icon_00002_.png",
+      "size": 256,
+      "seed": 12345
+    },
+    {
+      "id": "portrait",
+      "prompt": "Expressive bust portrait of a funny slightly childlike low-poly mayor character for a political satire RPG, oversized head, big expressive eyes, warm realistic studio lighting, stylized 3D animation look, neutral soft background, centered, no text, no letters, no watermark",
+      "prompt_id": "844880e5-931b-46ea-b79b-12dc978c3186",
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\textures\\tex_ui_portrait_npc_256.png",
+      "source_filename": "rp_phase1_portrait_00002_.png",
+      "size": 256,
+      "seed": 12346
+    },
+    {
+      "id": "tile",
+      "prompt": "Seamless tileable top-down isometric village plaza ground texture, stylized 3D animation look, cobblestone with small patches of grass, realistic soft daylight, repeating pattern without visible seams, no text, no letters, no watermark",
+      "prompt_id": "a6831019-cdbe-4298-97d8-df3c4733a3ee",
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\textures\\tex_town_ground_tile_256.png",
+      "source_filename": "rp_phase1_tile_00002_.png",
+      "size": 256,
+      "seed": 12347
+    }
+  ]
+}

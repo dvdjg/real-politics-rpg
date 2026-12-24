@@ -4,4 +4,3 @@ builds/
 *.aab
 *.pck
 *.gguf
-models/

@@ -1,0 +1,17 @@
+# Referencias locales
+
+Documentación de referencia descargada o copiada al repositorio para consulta offline y para que otros hilos la encuentren desde `AGENTS.md` y `dev/HANDOFF.md`. No guardar secretos, tokens ni credenciales.
+
+## Índice
+
+| Referencia | Origen | Uso |
+|---|---|---|
+| `legion_ia/24-acceso-ia-lan.md` | `\\LEGION\Legion-IA\24-acceso-ia-lan.md` (copiado 2026-12-24) | Guía operativa completa de ComfyUI/Ollama en LAN: endpoints, modelos, plantillas, prompts, vídeo, seguridad. Resumen en `dev/legion_ia.md`. |
+| `legion_ia/flux2_klein_txt2img.json` | `\\LEGION\Legion-IA\workflows\api\flux2_klein_txt2img.json` | Plantilla API de FLUX.2 Klein usada por `scripts/tools/comfyui_phase1_assets.py`. |
+| `legion_ia/workflows_index.json` | `\\LEGION\Legion-IA\workflows\api\index.json` | Índice de las 14 plantillas API de ComfyUI y sus campos editables. |
+
+## APIs y herramientas consultadas localmente
+
+- Blender 5.3.1: firma de `bpy.ops.export_scene.gltf` inspeccionada con `bpy.ops.export_scene.gltf.get_rna_type().properties` (no requiere red).
+- Godot 4.8: CLI/proyecto local y documentación del proyecto (`dev/godot.md`).
+- ComfyUI Legion-IA: API local documentada en las referencias anteriores; comprobación en vivo con `GET /system_stats` y `/queue`.

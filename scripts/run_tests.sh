@@ -29,4 +29,11 @@ if ! printf '%s' "$SMOKE_OUTPUT" | grep -q "PHASE0_SMOKE_OK"; then
   exit 1
 fi
 
+PHASE1_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --scene res://scenes/scn_town_phase1_smoke.tscn -- --autotest 2>&1)"
+printf '%s\n' "$PHASE1_OUTPUT"
+if ! printf '%s' "$PHASE1_OUTPUT" | grep -q "PHASE1_SMOKE_OK"; then
+  echo "falló el smoke test de la Fase 1" >&2
+  exit 1
+fi
+
 echo "TESTS_OK"

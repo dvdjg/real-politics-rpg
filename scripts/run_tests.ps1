@@ -40,4 +40,10 @@ if ($LASTEXITCODE -ne 0 -or $smokeOutput -notmatch "PHASE0_SMOKE_OK") {
     throw "falló el smoke test de Godot/C++"
 }
 
+$phase1Output = & $godot --headless --path $project --scene res://scenes/scn_town_phase1_smoke.tscn -- --autotest 2>&1 | Out-String
+Write-Output $phase1Output
+if ($LASTEXITCODE -ne 0 -or $phase1Output -notmatch "PHASE1_SMOKE_OK") {
+    throw "falló el smoke test de la Fase 1"
+}
+
 Write-Output "TESTS_OK"

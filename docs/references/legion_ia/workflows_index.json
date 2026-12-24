@@ -1,0 +1,241 @@
+{
+  "note": "Sustituye __UPLOADED_FILE__/__UPLOADED_MASK__ por el nombre devuelto por POST /upload/image.",
+  "templates": [
+    {
+      "file": "sdxl_txt2img.json",
+      "purpose": "Texto a imagen SDXL (general, rapido y versatil)",
+      "engine": "sdxl",
+      "models": [
+        "sd_xl_base_1.0.safetensors"
+      ],
+      "key_inputs": [
+        "6.inputs.text (prompt)",
+        "7.inputs.text (negativo)",
+        "5.inputs.width/height",
+        "3.inputs.seed",
+        "3.inputs.steps/cfg/sampler_name/scheduler"
+      ]
+    },
+    {
+      "file": "illustrious_txt2img.json",
+      "purpose": "Texto a imagen estilo anime/ilustracion (Illustrious XL)",
+      "engine": "sdxl",
+      "models": [
+        "Illustrious-XL-v1.0.safetensors"
+      ],
+      "key_inputs": [
+        "6.inputs.text",
+        "7.inputs.text",
+        "5.inputs.width/height",
+        "3.inputs.seed"
+      ]
+    },
+    {
+      "file": "flux1_txt2img.json",
+      "purpose": "Texto a imagen FLUX.1 Dev (alta fidelidad, prompts largos)",
+      "engine": "flux1",
+      "models": [
+        "flux1-dev.safetensors",
+        "clip_l.safetensors",
+        "t5xxl_fp16.safetensors",
+        "ae.safetensors"
+      ],
+      "key_inputs": [
+        "4.inputs.text",
+        "6.inputs.guidance",
+        "7.inputs.width/height",
+        "8.inputs.seed/steps",
+        "10.inputs.filename_prefix"
+      ]
+    },
+    {
+      "file": "flux2_klein_txt2img.json",
+      "purpose": "Texto a imagen FLUX.2 Klein 4B (rapido y buen prompt following)",
+      "engine": "flux2",
+      "models": [
+        "flux-2-klein-4b.safetensors",
+        "qwen_3_4b_fp4_flux2.safetensors",
+        "flux2_klein_vae.safetensors"
+      ],
+      "key_inputs": [
+        "6.inputs.text",
+        "12.inputs.width/height y 16.inputs.width/height (iguales)",
+        "13.inputs.noise_seed",
+        "16.inputs.steps",
+        "14.inputs.cfg",
+        "19.inputs.filename_prefix"
+      ],
+      "lora_note": "Anade LoRA Flux.2 con nodos LoraLoaderModelOnly (p. ej. pixel-art-flux2klein.safetensors:1.0) antes de 14.inputs.model."
+    },
+    {
+      "file": "img2img_restore_sdxl.json",
+      "purpose": "Restauracion img2img SDXL con ControlNet tile (danio moderado)",
+      "engine": "sdxl",
+      "models": [
+        "sd_xl_base_1.0.safetensors",
+        "controlnet-union-sdxl-1.0-promax.safetensors"
+      ],
+      "key_inputs": [
+        "12.inputs.image (nombre subido)",
+        "6.inputs.text",
+        "7.inputs.text",
+        "14.inputs.width/height (multiplos de 64)",
+        "3.inputs.seed",
+        "3.inputs.denoise (0.35-0.55)",
+        "26.inputs.strength (0.35-0.65)"
+      ]
+    },
+    {
+      "file": "img2img_restore_sdxl_nocontrol.json",
+      "purpose": "Restauracion img2img SDXL sin ControlNet (danio severo, mas reinterpretacion)",
+      "engine": "sdxl",
+      "models": [
+        "sd_xl_base_1.0.safetensors"
+      ],
+      "key_inputs": [
+        "12.inputs.image",
+        "6.inputs.text",
+        "14.inputs.width/height",
+        "3.inputs.seed",
+        "3.inputs.denoise (0.55-0.7)"
+      ]
+    },
+    {
+      "file": "flux2_klein_edit.json",
+      "purpose": "Edicion/restauracion con referencia FLUX.2 Klein (recomendado para fotos muy deterioradas)",
+      "engine": "flux2",
+      "models": [
+        "flux-2-klein-4b.safetensors",
+        "qwen_3_4b_fp4_flux2.safetensors",
+        "flux2_klein_vae.safetensors"
+      ],
+      "key_inputs": [
+        "1.inputs.image (nombre subido)",
+        "6.inputs.text (instruccion de restauracion)",
+        "2.inputs.width/height, 12.inputs.width/height y 16.inputs.width/height (multiples de 16; mantener iguales)",
+        "13.inputs.noise_seed",
+        "16.inputs.steps (4-20)",
+        "14.inputs.cfg (1.0-1.5)"
+      ],
+      "note": "Para fuentes muy deterioradas, describe explicitamente sujeto, ropa, fondo y colores en 6.inputs.text (sustituye los textos entre corchetes). LoRA pixel opcional: infiere un nodo LoraLoaderModelOnly entre 3 y 14."
+    },
+    {
+      "file": "upscale_sdxl.json",
+      "purpose": "Upscale por tiles 2x con refinamiento (SDXL + 4x-UltraSharp)",
+      "engine": "sdxl",
+      "models": [
+        "sd_xl_base_1.0.safetensors",
+        "4x-UltraSharp.pth"
+      ],
+      "key_inputs": [
+        "30.inputs.image",
+        "6.inputs.text",
+        "32.inputs.upscale_by",
+        "32.inputs.denoise (0.2-0.35)",
+        "32.inputs.seed/steps",
+        "32.inputs.tile_width/tile_height"
+      ]
+    },
+    {
+      "file": "inpaint_sdxl.json",
+      "purpose": "Inpaint regional SDXL (mascara blanca = regenerar)",
+      "engine": "sdxl",
+      "models": [
+        "sd_xl_base_1.0.safetensors"
+      ],
+      "key_inputs": [
+        "12.inputs.image",
+        "13.inputs.image (mascara)",
+        "6.inputs.text",
+        "3.inputs.seed",
+        "14.inputs.grow_mask_by"
+      ]
+    },
+    {
+      "file": "wan22_i2v.json",
+      "purpose": "Video image-to-video WAN 2.2 5B (anima una imagen base)",
+      "engine": "wan",
+      "models": [
+        "wan2.2_ti2v_5B_fp16.safetensors",
+        "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "wan2.2_vae.safetensors"
+      ],
+      "key_inputs": [
+        "6.inputs.image",
+        "4.inputs.text",
+        "5.inputs.text (negativo)",
+        "7.inputs.width/height",
+        "7.inputs.length (4*(frames-1)+1)",
+        "9.inputs.seed/steps/cfg",
+        "11.inputs.fps"
+      ],
+      "output": "WEBP animado (SaveAnimatedWEBP)"
+    },
+    {
+      "file": "ltx23_t2v.json",
+      "purpose": "Video texto-a-video LTX-2.3 22B con audio nativo (MP4)",
+      "engine": "ltx",
+      "models": [
+        "ltx-2.3-22b-dev-fp8.safetensors",
+        "gemma_3_12b_ltx_bundle\\model.safetensors",
+        "ltx-2.3-22b-distilled-lora-384.safetensors"
+      ],
+      "key_inputs": [
+        "4.inputs.text",
+        "5.inputs.text (negativo)",
+        "7.inputs.width/height",
+        "7.inputs.length y 9.inputs.frames_number (8n+1)",
+        "14.inputs.noise_seed",
+        "13.inputs.steps",
+        "11.inputs.cfg",
+        "20.inputs.filename_prefix"
+      ],
+      "output": "MP4 con audio (SaveVideo)",
+      "note": "Consume ~16 GB VRAM + offload a RAM. Empieza con 512x320, 25 frames, 8-10 pasos para probar."
+    },
+    {
+      "file": "ltx23_i2v.json",
+      "purpose": "Video image-to-video LTX-2.3 con audio nativo (MP4)",
+      "engine": "ltx",
+      "models": [
+        "ltx-2.3-22b-dev-fp8.safetensors",
+        "gemma_3_12b_ltx_bundle\\model.safetensors",
+        "ltx-2.3-22b-distilled-lora-384.safetensors"
+      ],
+      "key_inputs": [
+        "6.inputs.image",
+        "4.inputs.text",
+        "8.inputs.width/height/length y 11.inputs.frames_number",
+        "16.inputs.noise_seed",
+        "15.inputs.steps",
+        "13.inputs.cfg"
+      ],
+      "output": "MP4 con audio (SaveVideo)"
+    },
+    {
+      "file": "rmbg_cutout.json",
+      "purpose": "Quitar fondo (BiRefNet) y devolver PNG RGBA",
+      "engine": "rmbg",
+      "models": [
+        "BiRefNet-general"
+      ],
+      "key_inputs": [
+        "1.inputs.image",
+        "2.inputs.model",
+        "2.inputs.background (Alpha)"
+      ]
+    },
+    {
+      "file": "pixel_art_doctor.json",
+      "purpose": "Detectar rejilla de pixel art y reducir a resolucion nativa",
+      "engine": "pixel",
+      "models": [
+        "PixelArtDoctor (custom node)"
+      ],
+      "key_inputs": [
+        "1.inputs.image",
+        "2.inputs.detection_threshold"
+      ]
+    }
+  ]
+}
