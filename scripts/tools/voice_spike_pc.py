@@ -7,7 +7,7 @@ Uso:
   python scripts/tools/voice_spike_pc.py --play
 
 Dependencias locales (ignoradas por Git) en builds/voice/:
-- whisper.cpp v1.9.6 compilado (whisper-cli.exe) + ggml-base-q5_1.bin (MIT).
+- whisper.cpp v1.9.6 compilado (whisper-cli.exe) + ggml-small-q5_1.bin (MIT).
 - Piper 1.9.2 en builds/voice/piper_wheel + voz es_ES-davefx-medium (CC0, dataset CC0).
 El GGUF Qwen2.5-0.5B Q4_K_M del proyecto se reutiliza para el color LLM.
 """
@@ -28,11 +28,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "games/retro_rpg/godot-projects/real-politics"
 EXE = PROJECT / "builds/windows/real-politics.exe"
+FIXED_EXE = PROJECT / "builds/windows/real-politics-fixed.exe"
 VOICE_DIR = ROOT / "builds/voice"
 WHISPER_DIR = VOICE_DIR / "whisper.cpp-1.9.6"
 WHISPER_BUILD = VOICE_DIR / "whisper-build"
 WHISPER_BIN = WHISPER_BUILD / "bin/whisper-cli.exe"
-WHISPER_MODEL = VOICE_DIR / "ggml-base-q5_1.bin"
+WHISPER_MODEL = VOICE_DIR / "ggml-small-q5_1.bin"
 PIPER_DIR = VOICE_DIR / "piper_wheel"
 PIPER_BIN = PIPER_DIR / "bin/piper.exe"
 PIPER_VOICE = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx"
@@ -40,9 +41,15 @@ PIPER_VOICE_JSON = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx.json"
 MODEL = ROOT / "builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 DEFAULT_GODOT = Path(r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe")
 DEFAULT_EXE = EXE
+
+
+def active_exe() -> Path:
+    if FIXED_EXE.is_file() and (not EXE.is_file() or FIXED_EXE.stat().st_mtime > EXE.stat().st_mtime):
+        return FIXED_EXE
+    return EXE
 REPORT = ROOT / "builds/reviews/voice_spike_selftest.json"
 WHISPER_ZIP_URL = "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.zip"
-WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin?download=true"
+WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin?download=true"
 PIPER_WHEEL_URL = "https://github.com/OHF-Voice/piper1-gpl/releases/download/v1.9.2/piper_tts-1.9.2-cp39-abi3-win_amd64.whl"
 PIPER_VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium"
 
@@ -189,8 +196,9 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     env["RP_VOICE_SCREENSHOT"] = str(ROOT / "builds/reviews/voice_spike_selftest.png")
     env["RP_VOICE_REPORT_DIR"] = str(ROOT / "builds/reviews")
     env["RP_VOICE_TEST_AUDIO_SWITCH"] = "1"
-    if use_exe and EXE.is_file():
-        command = [str(EXE), "--", "--voice-spike"]
+    selected_exe = active_exe()
+    if use_exe and selected_exe.is_file():
+        command = [str(selected_exe), "--", "--voice-spike"]
         runner = "exe"
     else:
         command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
@@ -217,9 +225,10 @@ def main() -> int:
         return install_voice()
     if args.play:
         env = voice_environment()
-        if EXE.is_file():
-            subprocess.Popen([str(EXE), "--", "--voice-spike"], env=env, cwd=str(EXE.parent))
-            print(f"VOICE_SPIKE_PLAY exe={EXE}")
+        selected_exe = active_exe()
+        if selected_exe.is_file():
+            subprocess.Popen([str(selected_exe), "--", "--voice-spike"], env=env, cwd=str(selected_exe.parent))
+            print(f"VOICE_SPIKE_PLAY exe={selected_exe}")
         else:
             subprocess.Popen([str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"], env=env, cwd=str(ROOT))
             print("VOICE_SPIKE_PLAY godot_proyecto")
@@ -227,7 +236,7 @@ def main() -> int:
     if not args.selftest:
         parser.print_help()
         return 2
-    if not args.godot.is_file() and not (args.use_exe and EXE.is_file()):
+    if not args.godot.is_file() and not (args.use_exe and active_exe().is_file()):
         print("VOICE_SELFTEST_FAIL godot_no_encontrado")
         return 1
     report: dict = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "voice_deps_missing": exists_voice_deps()}
