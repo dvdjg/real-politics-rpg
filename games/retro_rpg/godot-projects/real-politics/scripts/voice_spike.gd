@@ -101,6 +101,8 @@ func _ready() -> void:
 	_text_input.grab_focus()
 	if OS.get_environment("RP_VOICE_RECORD_TEST") == "1":
 		call_deferred("_run_record_selftest")
+	elif OS.get_environment("RP_VOICE_SWITCH_CAPTURE_TEST") == "1":
+		call_deferred("_run_switch_capture_test")
 	elif OS.get_environment("RP_VOICE_PTT_FLOW_TEST") == "1":
 		call_deferred("_run_ptt_flow_selftest")
 	elif OS.get_environment("RP_VOICE_AUTOPLAY") == "1":
@@ -382,6 +384,13 @@ func _panel_margin(amount: int) -> MarginContainer:
 	return margin
 
 func _setup_audio() -> void:
+	_create_capture_bus()
+	_populate_audio_devices()
+	_restart_microphone_stream()
+	AudioServer.set_input_device_active(true)
+	_update_talk_button()
+
+func _create_capture_bus() -> void:
 	_capture_bus = AudioServer.bus_count
 	AudioServer.add_bus(_capture_bus)
 	AudioServer.set_bus_name(_capture_bus, "VoiceCapture")
@@ -391,14 +400,38 @@ func _setup_audio() -> void:
 	AudioServer.add_bus_effect(_capture_bus, _capture)
 	_recorder = AudioEffectRecord.new()
 	AudioServer.add_bus_effect(_capture_bus, _recorder)
+
+func _teardown_capture_pipeline() -> void:
+	if _recorder != null:
+		_recorder.set_recording_active(false)
+	if _mic_player != null:
+		_mic_player.stop()
+		if _mic_player.get_parent() != null:
+			_mic_player.get_parent().remove_child(_mic_player)
+		_mic_player.queue_free()
+		_mic_player = null
+	AudioServer.set_input_device_active(false)
+	if _capture_bus >= 0:
+		AudioServer.remove_bus(_capture_bus)
+	_capture_bus = -1
+	_recorder = null
+	_capture = null
+
+func _restart_microphone_stream() -> void:
+	if _recorder == null or _capture_bus < 0:
+		return
+	if _mic_player != null:
+		_mic_player.stop()
+		if _mic_player.get_parent() != null:
+			_mic_player.get_parent().remove_child(_mic_player)
+		_mic_player.queue_free()
 	_mic_player = AudioStreamPlayer.new()
 	_mic_player.stream = AudioStreamMicrophone.new()
 	_mic_player.bus = "VoiceCapture"
 	add_child(_mic_player)
 	_mic_player.play()
-	AudioServer.set_input_device_active(true)
-	_populate_audio_devices()
-	_update_talk_button()
+	_capture.clear_buffer()
+	_recorder.set_recording_active(false)
 
 func _update_audio_meter(delta: float) -> void:
 	var target := 0.0
@@ -714,12 +747,14 @@ func _on_talk_down() -> void:
 	_begin_recording()
 
 func _begin_recording() -> void:
+	if _recorder == null or _capture == null or _mic_player == null or not _mic_player.playing:
+		_restart_microphone_stream()
+		AudioServer.set_input_device_active(true)
 	_recording = true
 	_recording_started_ms = Time.get_ticks_msec()
 	_level_value = 0.0
 	_max_observed_level = 0.0
-	if _capture != null:
-		_capture.clear_buffer()
+	_capture.clear_buffer()
 	_recorder.set_recording_active(true)
 	_update_talk_button()
 	_update_job_feedback(0.0)
@@ -769,10 +804,8 @@ func _populate_audio_devices() -> void:
 	var mic_devices := _device_names(AudioServer.get_input_device_list())
 	var speaker_devices := _device_names(AudioServer.get_output_device_list())
 	var saved := _load_audio_preferences()
-	var current_mic := str(AudioServer.get_input_device())
-	var current_speaker := str(AudioServer.get_output_device())
-	_fill_device_option(_mic_option, mic_devices, current_mic, str(saved.get("microphone", "")))
-	_fill_device_option(_speaker_option, speaker_devices, current_speaker, str(saved.get("speakers", "")))
+	_fill_device_option(_mic_option, mic_devices, str(saved.get("microphone", "")))
+	_fill_device_option(_speaker_option, speaker_devices, str(saved.get("speakers", "")))
 	_apply_selected_devices()
 
 func _device_names(raw_devices: Variant) -> Array[String]:
@@ -789,42 +822,54 @@ func _device_names(raw_devices: Variant) -> Array[String]:
 				names.append(device_name)
 	return names
 
-func _fill_device_option(option: OptionButton, devices: Array[String], current: String, saved: String) -> void:
+func _fill_device_option(option: OptionButton, devices: Array[String], saved: String) -> void:
 	if option == null:
 		return
 	option.clear()
-	var options := devices.duplicate()
-	if current != "" and not options.has(current):
-		options.append(current)
-	if options.is_empty():
-		options.append(DEFAULT_DEVICE_TEXT)
-	for device_name in options:
-		option.add_item(device_name)
-	var target := current
-	if saved != "" and options.has(saved):
-		target = saved
-	if target == "" or not options.has(target):
-		target = options[0]
-	option.select(options.find(target))
+	var values: Array[String] = ["Default"]
+	for device_name in devices:
+		if device_name != "Default" and not values.has(device_name):
+			values.append(device_name)
+	if saved != "" and not values.has(saved) and devices.has(saved):
+		values.append(saved)
+	for index in range(values.size()):
+		var value := values[index]
+		var display := DEFAULT_DEVICE_TEXT if value == "Default" else value
+		option.add_item(display)
+		option.set_item_metadata(index, value)
+	var target_index := 0
+	if saved != "" and values.has(saved):
+		target_index = values.find(saved)
+	option.select(target_index)
+
+func _selected_device_value(option: OptionButton) -> String:
+	if option == null or option.item_count == 0 or option.selected < 0:
+		return ""
+	var metadata: Variant = option.get_item_metadata(option.selected)
+	if metadata != null:
+		return str(metadata)
+	return option.get_item_text(option.selected)
 
 func _apply_selected_devices() -> void:
-	if _mic_option != null and _mic_option.item_count > 0 and _mic_option.selected >= 0:
-		var mic_name := _mic_option.get_item_text(_mic_option.selected)
-		if mic_name != DEFAULT_DEVICE_TEXT:
-			AudioServer.set_input_device_active(false)
-			AudioServer.set_input_device(mic_name)
-			AudioServer.set_input_device_active(true)
-	if _speaker_option != null and _speaker_option.item_count > 0 and _speaker_option.selected >= 0:
-		var speaker_name := _speaker_option.get_item_text(_speaker_option.selected)
-		if speaker_name != DEFAULT_DEVICE_TEXT:
-			AudioServer.set_output_device(speaker_name)
+	var mic_value := _selected_device_value(_mic_option)
+	if mic_value != "":
+		AudioServer.set_input_device(mic_value)
+		AudioServer.set_input_device_active(true)
+	var speaker_value := _selected_device_value(_speaker_option)
+	if speaker_value != "":
+		AudioServer.set_output_device(speaker_value)
 
 func _on_mic_device_selected(_index: int) -> void:
+	if _recording:
+		_recording = false
+		_update_talk_button()
+	_teardown_capture_pipeline()
 	_apply_selected_devices()
+	AudioServer.set_input_device_active(false)
+	AudioServer.set_input_device_active(true)
+	_create_capture_bus()
+	_restart_microphone_stream()
 	_save_audio_preferences()
-	if _mic_player != null:
-		_mic_player.stream = AudioStreamMicrophone.new()
-		_mic_player.play()
 	_log_audio_selection()
 
 func _on_speaker_device_selected(_index: int) -> void:
@@ -838,6 +883,8 @@ func _audio_device_state() -> Dictionary:
 		"speakers": _speaker_option.item_count if _speaker_option != null else 0,
 		"selected_microphone": _mic_option.get_item_text(_mic_option.selected) if _mic_option != null and _mic_option.selected >= 0 else "",
 		"selected_speakers": _speaker_option.get_item_text(_speaker_option.selected) if _speaker_option != null and _speaker_option.selected >= 0 else "",
+		"microphone_value": _selected_device_value(_mic_option),
+		"speakers_value": _selected_device_value(_speaker_option),
 		"api_input": str(AudioServer.get_input_device()),
 		"api_output": str(AudioServer.get_output_device()),
 	}
@@ -856,10 +903,12 @@ func _save_audio_preferences() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://voice_spike"))
 	var config := ConfigFile.new()
-	if _mic_option != null and _mic_option.item_count > 0 and _mic_option.selected >= 0:
-		config.set_value("audio", "microphone", _mic_option.get_item_text(_mic_option.selected))
-	if _speaker_option != null and _speaker_option.item_count > 0 and _speaker_option.selected >= 0:
-		config.set_value("audio", "speakers", _speaker_option.get_item_text(_speaker_option.selected))
+	var mic_value := _selected_device_value(_mic_option)
+	if mic_value != "":
+		config.set_value("audio", "microphone", mic_value)
+	var speaker_value := _selected_device_value(_speaker_option)
+	if speaker_value != "":
+		config.set_value("audio", "speakers", speaker_value)
 	config.save(AUDIO_CONFIG_PATH)
 
 func _log_audio_selection() -> void:
@@ -939,14 +988,14 @@ func _test_audio_device_switch() -> void:
 	for index in range(_mic_option.item_count):
 		if index == mic_initial:
 			continue
-		var candidate_name := _mic_option.get_item_text(index)
-		if candidate_name == DEFAULT_DEVICE_TEXT:
+		var candidate_value := str(_mic_option.get_item_metadata(index))
+		if candidate_value == "Default" or candidate_value == "":
 			continue
 		_mic_option.select(index)
 		_on_mic_device_selected(index)
 		for _frame in range(4):
 			await get_tree().process_frame
-		if AudioServer.get_input_device() == candidate_name:
+		if AudioServer.get_input_device() == candidate_value:
 			mic_switched = true
 			break
 	_mic_option.select(mic_initial)
@@ -955,14 +1004,14 @@ func _test_audio_device_switch() -> void:
 	for index in range(_speaker_option.item_count):
 		if index == speaker_initial:
 			continue
-		var candidate_name := _speaker_option.get_item_text(index)
-		if candidate_name == DEFAULT_DEVICE_TEXT:
+		var candidate_value := str(_speaker_option.get_item_metadata(index))
+		if candidate_value == "Default" or candidate_value == "":
 			continue
 		_speaker_option.select(index)
 		_on_speaker_device_selected(index)
 		for _frame in range(4):
 			await get_tree().process_frame
-		if AudioServer.get_output_device() == candidate_name:
+		if AudioServer.get_output_device() == candidate_value:
 			speaker_switched = true
 			break
 	_speaker_option.select(speaker_initial)
@@ -1036,3 +1085,55 @@ func _run_ptt_flow_selftest() -> void:
 		return
 	print("VOICE_SPIKE_PTT_FLOW_OK busy=%s editable=%s talk_disabled=%s transcript_lines=%d job=%s" % [str(_busy), str(_text_input.editable), str(_talk_button.disabled), _core.transcript.size(), _job_label.text])
 	get_tree().quit(0)
+
+
+func _measure_capture_peak(duration_ms: int) -> Dictionary:
+	if _recorder == null or _capture == null:
+		return {"peak": 0, "nonzero": 0, "bytes": 0, "duration_ms": 0}
+	_capture.clear_buffer()
+	_recorder.set_recording_active(false)
+	_recorder.set_recording_active(true)
+	await get_tree().create_timer(float(duration_ms) / 1000.0).timeout
+	_recorder.set_recording_active(false)
+	var stream: AudioStreamWAV = _recorder.get_recording()
+	if stream == null:
+		return {"peak": 0, "nonzero": 0, "bytes": 0, "duration_ms": 0}
+	var data := stream.data
+	var sample_count := data.size() / 2
+	var peak := 0
+	var nonzero := 0
+	for index in range(sample_count):
+		var sample := absi(data.decode_s16(index * 2))
+		if sample > 0:
+			nonzero += 1
+		peak = maxi(peak, sample)
+	return {"peak": peak, "nonzero": nonzero, "bytes": data.size(), "duration_ms": int(1000.0 * float(sample_count) / float(maxi(stream.mix_rate, 1)))}
+
+func _run_switch_capture_test() -> void:
+	var default_index := 0
+	for index in range(_mic_option.item_count):
+		if str(_mic_option.get_item_metadata(index)) == "Default":
+			default_index = index
+			break
+	await get_tree().create_timer(0.4).timeout
+	var default_before := await _measure_capture_peak(1500)
+	var switched_peak := 0
+	var switched_value := ""
+	for index in range(_mic_option.item_count):
+		var candidate_value := str(_mic_option.get_item_metadata(index))
+		if candidate_value == "Default" or candidate_value == "":
+			continue
+		_mic_option.select(index)
+		_on_mic_device_selected(index)
+		await get_tree().create_timer(0.3).timeout
+		var probe := await _measure_capture_peak(700)
+		if int(probe.get("peak", 0)) > switched_peak:
+			switched_peak = int(probe.get("peak", 0))
+			switched_value = candidate_value
+	_mic_option.select(default_index)
+	_on_mic_device_selected(default_index)
+	await get_tree().create_timer(0.4).timeout
+	var default_after := await _measure_capture_peak(1500)
+	var ok := int(default_before.get("peak", 0)) > 0 and int(default_after.get("peak", 0)) > 0
+	print("VOICE_SPIKE_SWITCH_CAPTURE_%s default_before=%d switched_peak=%d switched_device=%s default_after=%d" % ["OK" if ok else "FAIL", int(default_before.get("peak", 0)), switched_peak, switched_value, int(default_after.get("peak", 0))])
+	get_tree().quit(0 if ok else 1)
