@@ -5,6 +5,7 @@ Archivos en esta carpeta y subcarpetas:
 - [[decisions/arquitectura_ia_simulacion.md]]
 - [[decisions/convencion_npcs.md]]
 - [[decisions/direccion_visual_perspectiva.md]]
+- [[decisions/voz_dialogos_online_editor.md]]
 - [[decisions/metodologia_personajes_desde_dual.md]]
 - [[ideas_to_evaluate/accidentes_incompetencia_institucional.md]]
 - [[ideas_to_evaluate/atrofia_iniciativa_civil.md]]

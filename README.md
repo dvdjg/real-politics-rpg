@@ -8,7 +8,8 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 
 - Godot 4.8 stable en `E:\Programa\bin\Godot`; proyecto en `games/retro_rpg/godot-projects/real-politics/`.
 - Renderer Mobile para PC, Steam Deck y Android; override `gl_compatibility` para web.
-- Dirección visual confirmada: isométrico/pseudo-3D con edificios, exteriores e interiores, manejo táctil Android, iluminación tradicional (sin cel-shading) y figuras graciosas ligeramente infantilizadas. Decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
+- Dirección visual confirmada: isométrico moderno/pseudo-3D con ligera perspectiva, geometría libre, rotación y zoom; edificios, exteriores e interiores con cutaway de muros/tejados y habitación activa; personajes/props 3D low-poly con animaciones graciosas; iluminación tradicional realista sin cel-shading; protagonista elegible; MVP de pueblo miniatura; control táctil Android y más opciones en PC. Decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
+- Voz y futuro online: STT `whisper.cpp`, TTS Piper/Kokoro, minijuegos comunitarios, editor PC y servidor autoritativo futuro; ver `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md` y `roadmaps/roadmap_online_minijuegos_editor.md`.
 - Arquitectura híbrida estructurado + LLM + Amo del Calabozo: ver `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md`.
 - MVP y fases: ver `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - Entorno, comandos y pruebas de exportación: ver `dev/godot.md`.

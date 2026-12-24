@@ -25,6 +25,8 @@ $required = @(
   "dev\legion_ia.md",
   "dev\mcp.md",
   "games\retro_rpg\docs\decisions\direccion_visual_perspectiva.md",
+  "games\retro_rpg\docs\decisions\voz_dialogos_online_editor.md",
+  "roadmaps\roadmap_online_minijuegos_editor.md",
   "opencode.json",
   ".opencode\skills\npc-memory-contract\SKILL.md",
   ".opencode\skills\blender-to-godot-glb\SKILL.md",

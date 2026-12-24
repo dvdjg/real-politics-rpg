@@ -138,4 +138,18 @@ Las compensaciones de rendimiento que deben respetarse son: filtrar acciones ant
 - Definir el formato de guardado y el conversor de fichas Markdown del vault a `CharacterProfile` `.tres`/JSON.
 - Ajustar cadencias del director y umbrales de estancamiento con pruebas de juego reales.
 
+## Referencias externas evaluadas (2026-12-24)
+
+Se revisaron propuestas de Gemini; se toman ideas, no dependencias:
+
+- `Adriankhl/godot-llm` (C++, Godot, 252★, último push 2024-06): wrapper llama.cpp con nodos de generación, embeddings y `LlmDB`/RAG. Buena referencia para embeddings/base vectorial futura, pero anticuado frente a Godot 4.8/llama.cpp actual; nuestra vía es la GDExtension propia (`NativeLlamaBackend`/`NativeCore`).
+- `code-forge-temple/local-llm-npc` (C#/Godot 4.4 Mono, 55★): NPC offline con Ollama/Gemma; patrón offline-first válido, pero C# y Ollama no encajan con nuestro stack C++/GDScript+llama.cpp; no se adopta.
+- `pranav11024/GenAI-Text-Based-RPG-with-NPCs` (Python, 4★): lanza `llama-cli` como subproceso y guarda JSON; útil solo como ejemplo mínimo de estado/personalidad; no apto para producción ni rendimiento.
+- `vossenwout/llm-rpg` (Python, 71★): LLM como juez/narrador en batallas con Ollama/Groq; conceptualmente cercano al director, pero sin nuestra puerta determinista; no se adopta.
+- `subho004/llm-rpg-world-simulator` (Python/FastAPI/Gemini, 2★): el más alineado; el LLM emite intenciones/diffs JSON que pasan por `DiffApplier` con listas blancas/clamps, fallback determinista (`FakeLLMClient`), snapshots, rumores y “Why?” inspector (última razón/memorias del NPC). Se adoptan como ideas futuras: inspector de decisión/motivos, mapa de propagación de rumores, snapshot/restore y auto-tick; su lógica ya está cubierta en parte por `AgentDecisionCycle`/`DirectorAgent`.
+- `WhiteGiverMa/godot-mcp` (TypeScript, 1★): variante personal de MCP; nuestros addons verificados (KeeVeeG/godot-mcp + hi-godot/godot-ai) son más maduros; no se añade.
+- Tema `ai-npcs`: útil para muestrear ideas de throttling/caché/voz; sin adopción directa.
+
+Patrón reforzado: el modelo nunca muta el estado directamente; toda salida pasa por validación determinista, con fallback por reglas y trazabilidad. El detalle de voz/online está en `docs/decisions/voz_dialogos_online_editor.md`.
+
 Ver [[roadmap_mvp_simulacion_ia|Roadmap del MVP]] para el alcance mínimo y las fases.

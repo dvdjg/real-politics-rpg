@@ -23,6 +23,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Skills locales creadas en `.opencode/skills/`: `npc-memory-contract` y `blender-to-godot-glb`; selección de skills de terceros revisada en `dev/HANDOFF.md`.
 - Dirección visual confirmada: isométrico con pseudo-3D (edificios, exteriores e interiores), táctil Android, iluminación tradicional sin cel-shading y figuras graciosas ligeramente infantilizadas; decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
 - Utility LAN `\\LEGION\Legion-IA` (ComfyUI/Ollama) documentada y verificada para generar imágenes 2D de pruebas cuando se necesite; ver `dev/legion_ia.md`.
+- Decisiones de voz y online: STT `whisper.cpp` + TTS Piper/Kokoro; offline-first y servidor autoritativo futuro para minijuegos/editor comunitario; ver `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md` y `roadmaps/roadmap_online_minijuegos_editor.md`.
 
 ## Líneas de trabajo
 
@@ -31,6 +32,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 | Juego `retro_rpg`: MVP de simulación social con IA y multiplataforma low-spec | Base técnica y arquitectura definidas | [[../games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia\|roadmap_mvp_simulacion_ia]] |
 | IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
+| Voz local, minijuegos comunitarios, editor PC y online | Diseño inicial y roadmap | [[roadmap_online_minijuegos_editor\|roadmap_online_minijuegos_editor]] |
 | Base técnica, toolchain Godot y publicación | Operativa para Web y Android debug | `dev/godot.md` |
 
 ## Fases generales

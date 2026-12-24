@@ -58,6 +58,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Verificado en vivo: HTTP 200 en `/system_stats` (ComfyUI 0.42.0, RTX 5080 Laptop 16 GB VRAM) y cola vacía. Se puede usar para imágenes 2D de prueba (conceptos, sprites provisionales, retratos, UI) cuando se necesite, sin exponer la API fuera de la LAN ni asumir que hay autenticación.
 - No se ha generado ninguna imagen para el juego todavía.
 
+## Decisiones de diseño actualizadas (2026-12-24)
+
+- Visual y cámara: isométrico moderno/pseudo-3D con ligera perspectiva (Camera3D perspectiva FOV ~30–35°, pitch ~50–55°, rotación y zoom, geometría libre), selección táctil con objetivos amplios, cutaway de tejados/muros solo de la habitación activa con pista de corte, personajes/props 3D low-poly expresivos, iluminación realista tradicional sin cel-shading, protagonista elegible y pueblo MVP con poderes básicos. Detalle en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
+- Voz: STT `whisper.cpp` (`ggml-base-q5_1`/`small-q5_1`, ES/EN, push-to-talk+VAD); TTS Piper principal (GPL-3.0 compatible con repo GPL-3.0) y Kokoro-82M (Apache-2.0, opción de calidad); `sherpa-onnx` alternativa unificada. Detalle en `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md`.
+- Online/minijuegos/editor: offline-first, núcleo determinista, contenido comunitario por datos validados, editor PC, servidor autoritativo futuro (ENet nativo/WebSocket web). Roadmap en `roadmaps/roadmap_online_minijuegos_editor.md`. Sin implementar aún.
+- Referencias de Gemini evaluadas en `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md` (se adoptan ideas de `llm-rpg-world-simulator` como inspector de razones, rumores y snapshots; no se añaden dependencias externas).
+
 ## Entorno local y cambios fuera del repo
 
 - SDK Android: `C:\Users\David\AppData\Local\Android\Sdk`; Android Studio `2026.2.3.7`; NDK `29.0.14206865`; platform-tools `37.0.3`; plataforma `android-36`; build-tools `35.0.0`, `36.0.0`, `36.1.0`; Google USB Driver 13; JDK `C:\Program Files\Java\jdk-21`.
@@ -81,9 +88,10 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 1. **Reiniciar apps**: OpenCode (cargar MCP), Godot editor (plugins MCP/Godot AI) y Blender (addon MCP). Probar una operación real de escena en Godot y una de colecciones/materiales/export en Blender.
 2. **Probar llama.cpp real**: descargar un GGUF Q4 pequeño (0.5B–1.5B) en una ruta ignorada (p. ej. `games/.../real-politics/builds/models/` o `models/`), configurar `NativeLLMBackend.configure(path, 2048, 192, 0.0)` y llamar a `AgentDecisionCycle` con ese backend; medir tokens/s, latencia, RAM y comparar con fallback por reglas. El wrapper `generate` es síncrono; antes de integrarlo en gameplay real habrá que envolverlo en worker/hilo o hacerlo asíncrono con cancelación.
 3. **Steam Deck/Linux y Android**: compilar llama.cpp para Linux (Vulkan/CPU) y Android (empezar CPU/OpenCL, luego Hexagon con Docker/Snapdragon toolchain); extender SConstruct para enlazar `native_llama_backend.cpp` en esas plataformas; activar Gradle Build Android y empaquetar las `.so` (hoy solo Android debug con `NativeCore`).
-4. **Simulación**: implementar orquestador de mundo/tick, carga de NPCs desde Markdown a `CharacterProfile`, guardado/carga y UI mínima; usar `npc-memory-contract` como guía al tocar LLM/memoria.
-5. **Blender**: definir mapa/distrito de prueba, hacer blockout y exportar `.glb` validado en Godot; si se adoptan skills de `arjun988/blender-skills`, copiar solo las 3–4 seleccionadas y revisar su contenido.
-6. **PC/exportación**: añadir preset Windows Desktop y probar build PC/Steam Deck; más adelante firma release Android, Web pospuesta.
+4. **Pueblo MVP, arte y cámara**: concretar el blockout del pueblo miniatura (8 lugares/poderes), cámara con ligera perspectiva + rotación/zoom, cutaway por habitación activa, personajes low-poly con animaciones cómicas e iluminación realista; usar Blender → GLB y validar en Godot (el `blender-to-godot-glb` ya existe).
+5. **Diseño de gameplay y protagonista**: cerrar bucle (tiempo real con pausa/turnos), sistemas mínimos y roles elegibles (5 propuestos) antes de construir UI; usar `npc-memory-contract` al tocar memoria/LLM.
+6. **Voz y online (después del MVP)**: prototipar `whisper.cpp` (STT push-to-talk) y Piper/Kokoro (TTS) con audio local; dejar el núcleo determinista y los datos versionados para editor PC/minijuegos y servidor autoritativo según `roadmaps/roadmap_online_minijuegos_editor.md`.
+7. **PC/exportación**: añadir preset Windows Desktop y probar build PC/Steam Deck; más adelante firma release Android, Web pospuesta.
 
 ## Comparativa con las propuestas de skills de Gemini
 
