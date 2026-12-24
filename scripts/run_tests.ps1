@@ -70,6 +70,16 @@ if ($LASTEXITCODE -ne 0 -or $marcelinoOutput -notmatch "MARCELINO_SHOWCASE_OK") 
     throw "falló el smoke del modelo Marcelino"
 }
 
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$pcAppOutput = & $godot --headless --path $project --scene res://scenes/scn_town_phase2_smoke.tscn -- --pc-autotest 2>&1 | Out-String
+$pcExitCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorAction
+Write-Output ($pcAppOutput -split "`n" | Select-String -Pattern "PC_APP_").Line
+if ($pcExitCode -ne 0 -or $pcAppOutput -notmatch "PC_APP_SMOKE_OK") {
+    throw "falló el smoke de la aplicación nativa PC"
+}
+
 $playerSimOutput = & $python.Source (Join-Path $root "scripts\tools\player_simulate.py") --headless --godot-bin $godot 2>&1 | Out-String
 Write-Output $playerSimOutput
 if ($LASTEXITCODE -ne 0 -or $playerSimOutput -notmatch "PLAYER_SIM_OK") {

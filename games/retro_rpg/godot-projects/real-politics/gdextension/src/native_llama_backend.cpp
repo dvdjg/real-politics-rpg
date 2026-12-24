@@ -105,7 +105,7 @@ bool NativeLlamaBackend::load_model(const String &p_path, int32_t p_n_ctx, int32
 
 	llama_context_params context_params = llama_context_default_params();
 	context_params.n_ctx = static_cast<uint32_t>(p_n_ctx);
-	context_params.n_batch = std::min<uint32_t>(512u, context_params.n_ctx);
+	context_params.n_batch = std::min<uint32_t>(2048u, context_params.n_ctx);
 	context_params.n_ubatch = std::min<uint32_t>(512u, context_params.n_batch);
 	if (p_n_threads > 0) {
 		context_params.n_threads = p_n_threads;

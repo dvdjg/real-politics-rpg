@@ -1,0 +1,45 @@
+# Aplicación nativa PC — Fase 6 (2026-12-24)
+
+Referencia de la exportación Windows x86_64 del mini-juego, su HUD de simulación y la integración del LLM local en el ejecutable nativo. El foco es la app PC/Steam Deck; Android y Web se mantienen aparte.
+
+## Preset y herramienta
+
+- `games/retro_rpg/godot-projects/real-politics/export_presets.cfg` añade `Windows Desktop` (x86_64, release, `custom_features="pc_app"`, `binary_format/embed_pck=true`, salida `builds/windows/real-politics.exe`), excluyendo `addons/*,scripts/dev/*`.
+- `scripts/tools/phase6_pc_export.py` compila la GDExtension Windows release (llama.cpp estático + `NativeDecisionContract`), retira temporalmente los autoloads de desarrollo `MCPRuntime`, `_mcp_game_helper` y `SessionControl` de `project.godot` durante `--import`/`--export-release` y restaura el archivo en `finally`. Verifica el `.exe` exportado con `-- --pc-autotest` y `-- --autotest`.
+- El `.exe` y el PCK incrustado no se versionan (`builds/` ignorado). La extensión nativa release se enlaza desde `gdextension/bin/windows/`.
+
+## App nativa PC dentro de `phase2_scene.gd`
+
+- Se activa con la feature `pc_app` (preset Windows), `RP_PC_MODE=1` en desarrollo o `--pc-autotest`; no cambia el flujo de los smokes/player-sim existentes.
+- HUD lateral: reloj de simulación (`Día · HH:MM · velocidad/pausa`), estado del LLM local (`activo`/fallback por reglas), necesidades de Marcelino (hambre, descanso, social, logro), botón `Turno de Marcelino`, pausa y velocidad `x1/x4/x12`.
+- Tick real: `_process` avanza minutos de simulación, decae las necesidades con `CharacterNeeds.advance()` y actualiza el HUD. El botón de turno ejecuta `AgentDecisionCycle.run()` sobre un `CharacterProfile` de Marcelino (personalidad, necesidades, emociones, dos recuerdos y relación con `player`) y aplica la decisión validada.
+- LLM local: `NativeLLMBackend` construye un prompt ChatML de Qwen2.5 con el contexto compacto y una gramática GBNF dinámica para las acciones disponibles; `NativeDecisionContract` (C++20) valida la salida. Si no hay modelo, la configuración falla, la gramática no está disponible o el contrato rechaza la respuesta, el ciclo devuelve `rule_based_fallback` y el juego sigue.
+- Resolución del modelo: `RP_LLM_MODEL`/`PHASE5_MODEL`, `user://models/qwen2.5-0.5b-instruct-q4_k_m.gguf`, `builds/models/` del repo en desarrollo y `../../../../../builds/models/` relativo al `.exe` exportado. El GGUF no se empaqueta en el PCK.
+- Los `llama.cpp` logs van a stdout/stderr; `run_tests.ps1` tolera stderr nativo durante el smoke PC para no confundirlo con un fallo.
+
+## Evidencia
+
+- `python scripts/tools/phase6_pc_export.py --skip-ext --visible-screenshot` → `PHASE6_PC_EXPORT_OK exe=games/.../builds/windows/real-politics.exe bytes=105619568`; `PC_APP_SMOKE_OK sim_minute=600 backend=llm action=wait llm_loaded=true`; `PHASE2_SMOKE_OK` en el `.exe` exportado; captura visible `builds/reviews/pc_native_exported.png`.
+- Desarrollo visible (`RP_PC_MODE=1 RP_PC_SCREENSHOT=...`) → `PC_APP_SCREENSHOT_OK`; captura `builds/reviews/pc_native_app_v2.png` con el diálogo `Marcelino [llm/wait]: «El ciudadano espera junto a la puerta del ayuntamiento.»`.
+- `scripts/run_tests.ps1` → `PC_APP_SMOKE_OK ...` (con modelo local) y `TESTS_OK`; CI añade el paso `native PC app smoke` (sin modelo, backend por reglas).
+- El `--autotest` de Fase 2 sigue pasando en editor y en el ejecutable exportado; el player-sim conserva sus marcas.
+
+## Comandos
+
+```powershell
+python scripts/tools/phase6_pc_export.py
+python scripts/tools/phase6_pc_export.py --skip-ext --visible-screenshot
+$env:RP_PC_MODE="1"; & "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --path games\retro_rpg\godot-projects\real-politics --scene res://scenes/scn_town_phase2_smoke.tscn
+```
+
+```bash
+RP_PC_MODE=1 "E:/Programa/bin/Godot/Godot_v4.8-stable_win64_console.exe" --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_town_phase2_smoke.tscn
+```
+
+## Límites y siguientes pasos
+
+- El turno LLM es síncrono en el hilo de UI (bloquea ~2–4 s con el 0.5B en 4 hilos); falta worker/hilo y cancelación.
+- Solo existe preset Windows x86_64; Linux/Steam Deck y el empaquetado de modelos/descarga bajo demanda quedan pendientes.
+- El guardado actual persiste favor/interacciones/dato/puerta/posición del jugador, no aún el reloj, necesidades ni el perfil de Marcelino.
+- Hay un solo NPC (Marcelino) creado en código; falta cargar 10–20 NPCs desde Markdown/lore y el Amo del Calabozo conectado al backend.
+- Calidad del modelo 0.5B: respuestas JSON válidas por gramática, pero elección de acción y diálogo pobres; el fallback por reglas sigue siendo la red de seguridad.

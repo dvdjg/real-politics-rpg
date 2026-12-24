@@ -91,6 +91,11 @@ jobs:
           OUTPUT="$(godot --headless --path "$PROJECT" --scene res://scenes/scn_marcelino_showcase.tscn -- --autotest 2>&1)"
           echo "$OUTPUT"
           echo "$OUTPUT" | grep -q "MARCELINO_SHOWCASE_OK"
+      - name: Run native PC app smoke
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          godot --headless --path "$PROJECT" --scene res://scenes/scn_town_phase2_smoke.tscn -- --pc-autotest 2>&1 | tee /tmp/pc_app.log
+          grep -q "PC_APP_SMOKE_OK" /tmp/pc_app.log
       - name: Run Phase 2 player input simulation
         run: |
           OUTPUT="$(python scripts/tools/player_simulate.py --headless --godot-bin godot 2>&1)"

@@ -82,6 +82,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Showcase: `scenes/scn_marcelino_showcase.tscn` → `MARCELINO_SHOWCASE_OK bones=19 clips=idle,walk,talk model=Marcelino`; captura `builds/reviews/marcelino_model_v1.png` y `marcelino_compare_sheet.png`. Añadido a `run_tests`/CI; pipeline3d completo verificado (`PIPELINE3D_OK`, ~26 s) y Fase 2/player sim siguen verdes. Comparativa VLM con storyboard pendiente por ocupación de Ollama; no usada como evidencia.
 - Rebuild posterior (mismo 2026-12-24): Web reexportada y desplegada al Worker privado (`--skip-ext`; PCK remoto con SHA-256 igual al local; recarga visible sin errores, Marcelino visible en `/play/`); APK Android reconstruido con Marcelino (`ANDROID_BUILD_OK bytes=81274858`, corriendo SCons desde `gdextension/`).
 
+## Aplicación nativa PC (2026-12-24)
+
+- Preset `Windows Desktop` en `export_presets.cfg` (`custom_features="pc_app"`, x86_64, release, PCK incrustado) y tool `scripts/tools/phase6_pc_export.py`: retira temporalmente autoloads de desarrollo, compila/enlaza GDExtension release con llama.cpp y verifica el `.exe` exportado. Salida ignorada: `builds/windows/real-politics.exe` (~105,6 MB).
+- `phase2_scene.gd` en modo PC (`OS.has_feature("pc_app")`, `RP_PC_MODE=1` o `--pc-autotest`) muestra HUD de simulación: reloj con pausa/velocidad (`x1/x4/x12`), necesidades que decaen, estado del LLM local, botón `Turno de Marcelino` y diálogo. El turno usa `AgentDecisionCycle` + `NativeLLMBackend` (ChatML Qwen2.5 + gramática GBNF dinámica) y `NativeDecisionContract`; sin modelo o con fallo cae a reglas.
+- Evidencia: `PHASE6_PC_OK PC_APP_SMOKE_OK sim_minute=600 backend=llm action=wait llm_loaded=true` desde el `.exe` exportado (también `PHASE2_SMOKE_OK`), capturas `builds/reviews/pc_native_exported.png` y `pc_native_app_v2.png`; `PC_APP_SMOKE_OK` añadido a `run_tests`/CI (en CI sin modelo → backend de reglas). Detalle y límites en `docs/references/pc_native_app.md`.
+- Pendiente PC: turno LLM asíncrono/cancelable, guardado de reloj/necesidades/perfil, preset Linux/Steam Deck, carga de más NPCs desde lore y Amo del Calabozo conectado.
+
 ## Fase 4 preparada — Android Gradle + GDExtension (2026-12-24)
 
 - `SConstruct` y `.gdextension` usan `libreal_politics_native.android.template_debug.arm64.so` (Godot 4.8 rechaza `.so` sin prefijo `lib`); extensión Android debug arm64 recompilada con NDK 29.0.14206865 (182 KB) tras añadir `NativeSocialRule`/`SocialRule`/`NativeLogger`.

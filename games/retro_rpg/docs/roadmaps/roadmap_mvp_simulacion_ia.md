@@ -40,17 +40,19 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 - SDK de Android configurado (JDK 21, `platforms/android-36`, `build-tools/36.0.0` y `36.1.0`), keystore de depuración configurado.
 - Export Web release y Android debug generados y verificados estáticamente; smoke test headless de la escena principal correcto.
 
-### Fase 1 — Base de simulación estructurada
+### Fase 1 — Base de simulación estructurada (en curso; app nativa PC inicial)
 
 - Completar el orquestador de mundo: tick de simulación, paso de tiempo, carga de NPCs desde Markdown a `CharacterProfile`, guardado/carga y relación bidireccional.
 - Convertir una selección de NPCs existentes del vault en datos de prueba.
 - Añadir UI mínima de juego/depuración que muestre estado, necesidades y relaciones.
+- **Avance PC (2026-12-24)**: preset `Windows Desktop` y ejecutable nativo (`scripts/tools/phase6_pc_export.py`), tick con reloj/pausa/velocidad y decaimiento de necesidades, HUD de simulación con Marcelino (`CharacterProfile` + `AgentDecisionCycle`), guardado Fase 2. Falta cargar NPCs desde Markdown y persistir reloj/perfil. Evidencia en `docs/references/pc_native_app.md`.
 
 ### Fase 2 — Agente social mínimo y benchmark
 
 - Probar un NPC con estado emocional simple, memoria y reglas en el proyecto Godot.
 - Integrar un backend local de prueba (Ollama primero, después GDExtension si procede) y medir RAM, tiempo de carga y latencia por decisión en Steam Deck y Android de gama alta.
 - Comparar calidad y coste del modo reglas frente al modo LLM y fijar umbrales de cuándo se llama al modelo.
+- **Avance PC (2026-12-24)**: `NativeLLMBackend` con Qwen2.5-0.5B Q4 integrado en el turno de Marcelino de la app nativa (ChatML + GBNF + contrato C++20, fallback por reglas); 10/10 JSON válidos y ~21 t/s en el spike aislado. Falta benchmark en Steam Deck y umbrales de calidad/coste. Evidencia en `docs/references/local_llm_phase5.md` y `pc_native_app.md`.
 
 ### Fase 3 — Ampliación del MVP
 

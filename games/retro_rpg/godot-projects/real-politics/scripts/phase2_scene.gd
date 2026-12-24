@@ -55,14 +55,42 @@ var _frame_seconds_total: float = 0.0
 var _metrics_timer: float = 0.0
 var _autotest_running: bool = false
 var _last_interaction_message: String = ""
+var _pc_mode: bool = false
+var _pc_autotest_running: bool = false
+var _pc_screenshot_path: String = ""
+var _sim_minute: int = 8 * 60
+var _sim_minute_f: float = 8.0 * 60.0
+var _sim_day: int = 1
+var _pc_speed_index: int = 0
+var _pc_paused: bool = false
+var _pc_light_energy: float = 1.15
+var _pc_profile: CharacterProfile
+var _pc_backend: LLMBackend
+var _pc_cycle: AgentDecisionCycle
+var _pc_panel: PanelContainer
+var _pc_clock_label: Label
+var _pc_backend_label: Label
+var _pc_needs_label: Label
+var _pc_dialogue_label: Label
+var _pc_pause_button: Button
+var _pc_speed_button: Button
+var _pc_ui_timer: float = 0.0
+var _pc_last_backend: String = ""
+var _pc_last_action: String = ""
+var _pc_last_dialogue: String = ""
 
 func _ready() -> void:
 	_load_started_ms = Time.get_ticks_msec()
-	_autotest_running = _is_autotest()
+	_pc_autotest_running = OS.get_cmdline_user_args().has("--pc-autotest")
+	_pc_mode = _is_pc_mode()
+	_pc_screenshot_path = OS.get_environment("RP_PC_SCREENSHOT")
+	_autotest_running = _is_autotest() and not _pc_autotest_running
 	_build_rule()
 	_initialize_logger()
 	_build_world()
 	_build_ui()
+	if _pc_mode:
+		_initialize_pc_app()
 	_apply_rule_visuals()
 	_update_status_ui()
 	_update_proximity_ui()
@@ -70,11 +98,21 @@ func _ready() -> void:
 	_log_event("scene_loaded", "load_ms=%d" % load_ms, load_ms)
 	if _autotest_running:
 		call_deferred("_run_autotest")
+	elif _pc_autotest_running:
+		call_deferred("_run_pc_autotest")
+	elif _pc_mode and _pc_screenshot_path != "":
+		call_deferred("_run_pc_screenshot")
 
 func _process(delta: float) -> void:
 	if delta > 0.0:
 		_frame_seconds_total += delta
 		_frames_sampled += 1
+	if _pc_mode and not _pc_autotest_running and not _pc_paused:
+		_advance_pc_world(delta * 60.0 * _pc_speed_value())
+		_pc_ui_timer += delta
+		if _pc_ui_timer >= 0.25:
+			_pc_ui_timer = 0.0
+			_update_pc_ui()
 	if not _autotest_running:
 		_metrics_timer += delta
 		if _metrics_timer >= 5.0:
@@ -792,3 +830,323 @@ func _finish_autotest(exit_code: int, summary: String) -> void:
 	if control != null and control.has_method("finish_autotest") and bool(control.call("finish_autotest", exit_code, summary)):
 		return
 	get_tree().quit(exit_code)
+
+const PC_MODEL_FILENAME := "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+const PC_SPEEDS := [1.0, 4.0, 12.0]
+
+func _is_pc_mode() -> bool:
+	if OS.has_feature("pc_app"):
+		return true
+	if OS.get_environment("RP_PC_MODE") == "1":
+		return true
+	return OS.get_cmdline_user_args().has("--pc-autotest")
+
+func _initialize_pc_app() -> void:
+	_pc_profile = _build_pc_profile()
+	_pc_backend = NativeLLMBackend.new()
+	var model_path := _resolve_pc_model_path()
+	var llm_ready := false
+	if model_path != "":
+		llm_ready = bool((_pc_backend as NativeLLMBackend).configure(model_path, 2048, 96, 0.0, 4))
+	if not llm_ready:
+		_pc_backend = LLMBackend.new()
+	_pc_cycle = AgentDecisionCycle.new(_pc_backend)
+	_build_pc_panel()
+	_update_pc_ui()
+	_log_event("pc_app_ready", "llm_ready=%s model=%s speed=x%.0f" % [str(llm_ready), model_path, PC_SPEEDS[_pc_speed_index]])
+
+func _build_pc_profile() -> CharacterProfile:
+	var profile := CharacterProfile.new()
+	profile.id = "npc_marcelino"
+	profile.display_name = "Marcelino"
+	profile.faction = "Ayuntamiento"
+	profile.social_class = "Funcionariado"
+	profile.ideology = "Institucionalismo pragmático"
+	profile.public_role = "Conserje del ayuntamiento"
+	profile.hidden_agenda = "Mantener la puerta cerrada salvo que se pida el favor con educación"
+	profile.seed_narrative = "Lleva décadas atendiendo la puerta del ayuntamiento y conoce a todo el que entra y sale."
+	profile.current_location_id = "ayuntamiento_puerta"
+	profile.current_activity = "atender_puerta"
+	profile.personality.openness = 0.3
+	profile.personality.conscientiousness = 0.8
+	profile.personality.extraversion = 0.45
+	profile.personality.agreeableness = 0.6
+	profile.personality.neuroticism = 0.35
+	profile.personality.ambition = 0.25
+	profile.personality.loyalty = 0.75
+	profile.personality.clientelism_tendency = 0.4
+	profile.personality.impulsivity = 0.2
+	profile.personality.statism_axis = 0.4
+	profile.needs.hunger = 72.0
+	profile.needs.rest = 80.0
+	profile.needs.social = 55.0
+	profile.needs.achievement = 45.0
+	profile.needs.control = 50.0
+	profile.needs.security = 70.0
+	profile.emotions = {"joy": 0.1, "fear": 0.0, "anger": 0.0, "sadness": 0.1, "trust": 0.15}
+	profile.goals_short_term = PackedStringArray(["Atender la puerta del ayuntamiento", "Exigir educación a quien pida un favor"])
+	profile.frustrations = PackedStringArray(["La gente que intenta entrar sin pedir las cosas con educación"])
+	profile.future_desire = "Jubilarse con la puerta del ayuntamiento bien cerrada y el archivo en orden."
+	var memory_one := MemoryItem.new()
+	memory_one.id = "mem_marcelino_puerta"
+	memory_one.sim_minute = 7 * 60
+	memory_one.content = "El archivo municipal guarda la licencia de obra en el cajón 4."
+	memory_one.importance = 7
+	memory_one.emotional_valence = 0.2
+	profile.add_memory(memory_one)
+	var memory_two := MemoryItem.new()
+	memory_two.id = "mem_marcelino_favor"
+	memory_two.sim_minute = 7 * 60 + 30
+	memory_two.content = "Quien pide las cosas con educación suele conseguir que se le abra la puerta."
+	memory_two.importance = 5
+	memory_two.emotional_valence = 0.1
+	profile.add_memory(memory_two)
+	var relation := profile.get_or_create_relation("player")
+	relation.trust = 12.0
+	relation.affection = 4.0
+	relation.familiarity = 8.0
+	relation.last_updated_minute = 7 * 60
+	return profile
+
+func _resolve_pc_model_path() -> String:
+	for variable_name in ["RP_LLM_MODEL", "PHASE5_MODEL"]:
+		var configured := OS.get_environment(variable_name)
+		if configured != "" and FileAccess.file_exists(configured):
+			return configured
+	var project_dir := ProjectSettings.globalize_path("res://")
+	var candidates := [
+		"user://models/" + PC_MODEL_FILENAME,
+		project_dir.path_join("../../../../builds/models/" + PC_MODEL_FILENAME).simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../models/" + PC_MODEL_FILENAME),
+		OS.get_executable_path().get_base_dir().path_join("../../models/" + PC_MODEL_FILENAME),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/" + PC_MODEL_FILENAME),
+		OS.get_executable_path().get_base_dir().path_join("../../../../builds/models/" + PC_MODEL_FILENAME),
+	]
+	for candidate in candidates:
+		if candidate != "" and FileAccess.file_exists(candidate):
+			return candidate
+	return ""
+
+func _build_pc_panel() -> void:
+	var root_control := get_node_or_null("Phase2UI/RootControl") as Control
+	if root_control == null:
+		_record_error("no se encontró RootControl para el panel PC")
+		return
+	_pc_panel = PanelContainer.new()
+	_pc_panel.name = "PcAppPanel"
+	_pc_panel.position = Vector2(24.0, 164.0)
+	_pc_panel.size = Vector2(340.0, 452.0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.06, 0.09, 0.13, 0.90)
+	panel_style.border_color = Color(0.42, 0.50, 0.60, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(4)
+	_pc_panel.add_theme_stylebox_override("panel", panel_style)
+	root_control.add_child(_pc_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_pc_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	margin.add_child(column)
+
+	var title := Label.new()
+	title.text = "Aplicación nativa PC · simulación"
+	title.add_theme_font_size_override("font_size", 19)
+	column.add_child(title)
+
+	_pc_clock_label = Label.new()
+	_pc_clock_label.name = "PcClockLabel"
+	_pc_clock_label.add_theme_font_size_override("font_size", 17)
+	column.add_child(_pc_clock_label)
+
+	_pc_backend_label = Label.new()
+	_pc_backend_label.name = "PcBackendLabel"
+	_pc_backend_label.add_theme_font_size_override("font_size", 13)
+	_pc_backend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_pc_backend_label)
+
+	_pc_needs_label = Label.new()
+	_pc_needs_label.name = "PcNeedsLabel"
+	_pc_needs_label.add_theme_font_size_override("font_size", 13)
+	_pc_needs_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_pc_needs_label)
+
+	var turn_button := Button.new()
+	turn_button.name = "PcTurnButton"
+	turn_button.text = "Turno de Marcelino (LLM local / reglas)"
+	column.add_child(turn_button)
+	_style_button(turn_button, true)
+	turn_button.pressed.connect(_on_pc_turn_pressed)
+
+	_pc_pause_button = Button.new()
+	_pc_pause_button.name = "PcPauseButton"
+	_pc_pause_button.text = "Pausar simulación"
+	column.add_child(_pc_pause_button)
+	_style_button(_pc_pause_button, false)
+	_pc_pause_button.pressed.connect(_on_pc_pause_pressed)
+
+	_pc_speed_button = Button.new()
+	_pc_speed_button.name = "PcSpeedButton"
+	_pc_speed_button.text = "Velocidad x1"
+	column.add_child(_pc_speed_button)
+	_style_button(_pc_speed_button, false)
+	_pc_speed_button.pressed.connect(_on_pc_speed_pressed)
+
+	_pc_dialogue_label = Label.new()
+	_pc_dialogue_label.name = "PcDialogueLabel"
+	_pc_dialogue_label.add_theme_font_size_override("font_size", 14)
+	_pc_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pc_dialogue_label.custom_minimum_size = Vector2(300.0, 74.0)
+	_pc_dialogue_label.text = "Pulsa el turno de Marcelino para consultar su decisión."
+	column.add_child(_pc_dialogue_label)
+
+func _pc_speed_value() -> float:
+	return float(PC_SPEEDS[_pc_speed_index])
+
+func _advance_pc_world(sim_minutes: float) -> void:
+	if sim_minutes <= 0.0:
+		return
+	if _pc_profile != null:
+		_pc_profile.needs.advance(sim_minutes)
+	_sim_minute_f += sim_minutes
+	while _sim_minute_f >= 1440.0:
+		_sim_minute_f -= 1440.0
+		_sim_day += 1
+	_sim_minute = int(floor(_sim_minute_f))
+
+func _format_pc_clock() -> String:
+	var hour := int(_sim_minute) / 60
+	var minute := int(_sim_minute) % 60
+	var speed_text := "pausado" if _pc_paused else "x%.0f" % _pc_speed_value()
+	return "Día %d · %02d:%02d · %s" % [_sim_day, hour, minute, speed_text]
+
+func _update_pc_ui() -> void:
+	if not _pc_mode or _pc_clock_label == null:
+		return
+	_pc_clock_label.text = _format_pc_clock()
+	var llm_loaded := _pc_backend != null and _pc_backend.is_available()
+	if llm_loaded:
+		_pc_backend_label.text = "LLM local: activo (%s)" % _pc_backend.get_model_path().get_file()
+	else:
+		_pc_backend_label.text = "LLM local: no disponible · fallback por reglas"
+	if _pc_profile != null:
+		_pc_needs_label.text = "Hambre %.0f · Descanso %.0f · Social %.0f · Logro %.0f" % [
+			_pc_profile.needs.hunger,
+			_pc_profile.needs.rest,
+			_pc_profile.needs.social,
+			_pc_profile.needs.achievement,
+		]
+	if _pc_pause_button != null:
+		_pc_pause_button.text = "Reanudar simulación" if _pc_paused else "Pausar simulación"
+	if _pc_speed_button != null:
+		_pc_speed_button.text = "Velocidad x%.0f" % _pc_speed_value()
+	if _pc_dialogue_label != null and _pc_last_dialogue != "":
+		_pc_dialogue_label.text = "Marcelino [%s/%s]: «%s»" % [_pc_last_backend, _pc_last_action, _pc_last_dialogue]
+
+func _on_pc_turn_pressed() -> void:
+	run_pc_npc_turn()
+
+func _on_pc_pause_pressed() -> void:
+	_pc_paused = not _pc_paused
+	_update_pc_ui()
+
+func _on_pc_speed_pressed() -> void:
+	_pc_speed_index = (_pc_speed_index + 1) % PC_SPEEDS.size()
+	_update_pc_ui()
+
+func run_pc_npc_turn() -> Dictionary:
+	if _pc_cycle == null or _pc_profile == null:
+		_record_error("ciclo o perfil PC sin inicializar")
+		return {"backend": "none", "decision": {}}
+	var world_context := {
+		"sim_minute": _sim_minute,
+		"location_id": _pc_profile.current_location_id,
+		"nearby_character_ids": PackedStringArray(["player"]),
+		"recent_events": ["El ciudadano espera junto a la puerta del ayuntamiento."],
+		"query": "Marcelino puerta ayuntamiento ciudadano favor educación",
+		"trigger": AgentDecisionCycle.Trigger.INTERACTION,
+		"available_actions": [
+			{"id": "talk", "description": "Hablar con el ciudadano que espera junto a la puerta"},
+			{"id": "wait", "description": "Permanecer en la puerta y observar"},
+			{"id": "observe", "description": "Mirar la calle y tomar nota de lo que ocurre"},
+		],
+	}
+	var result := _pc_cycle.run(_pc_profile, world_context)
+	var decision: Dictionary = result.get("decision", {})
+	_pc_last_backend = str(result.get("backend", "rule_based"))
+	_pc_last_action = str(decision.get("action", "wait"))
+	_pc_last_dialogue = str(decision.get("dialogue", "")).strip_edges()
+	if _pc_last_dialogue == "":
+		_pc_last_dialogue = "Marcelino guarda silencio y vigila la puerta."
+	_update_pc_ui()
+	_log_event("npc_decision", "backend=%s action=%s dialogue=%s" % [_pc_last_backend, _pc_last_action, _pc_last_dialogue])
+	if _pc_last_action == "talk" and _is_near_npc():
+		open_interaction_menu()
+	return result
+
+func _run_pc_autotest() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not _pc_mode:
+		_record_error("el modo PC no está activo en el autotest")
+	if _pc_panel == null or _pc_clock_label == null:
+		_record_error("falta el panel de la aplicación PC")
+	if _pc_profile == null or _pc_cycle == null:
+		_record_error("faltan perfil o ciclo de decisión PC")
+	if _pc_profile != null:
+		var hunger_before := _pc_profile.needs.hunger
+		_advance_pc_world(120.0)
+		if _sim_minute != 10 * 60:
+			_record_error("el reloj de simulación no avanzó 120 minutos: %d" % _sim_minute)
+		if _pc_profile.needs.hunger >= hunger_before:
+			_record_error("las necesidades no decayeron con el tick")
+	var llm_loaded := _pc_backend != null and _pc_backend.is_available()
+	var turn := run_pc_npc_turn()
+	var backend := str(turn.get("backend", ""))
+	var decision: Dictionary = turn.get("decision", {})
+	var action := str(decision.get("action", ""))
+	if not ["rule_based", "rule_based_fallback", "llm"].has(backend):
+		_record_error("backend inesperado en el turno PC: %s" % backend)
+	if not ["talk", "wait", "observe"].has(action):
+		_record_error("acción inválida en el turno PC: %s" % action)
+	if _pc_last_dialogue.strip_edges() == "":
+		_record_error("diálogo vacío tras el turno PC")
+	if llm_loaded and backend != "llm" and backend != "rule_based_fallback":
+		_record_error("con LLM cargado se esperaba backend llm o fallback: %s" % backend)
+	if _pc_screenshot_path != "" and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		DirAccess.make_dir_recursive_absolute(_pc_screenshot_path.get_base_dir())
+		var capture_error := image.save_png(_pc_screenshot_path)
+		if capture_error != OK:
+			_record_error("captura PC falló: %s" % error_string(capture_error))
+	if _errors.is_empty():
+		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s" % [_sim_minute, backend, action, str(llm_loaded)])
+		_shutdown_logger()
+		get_tree().quit(0)
+		return
+	var summary := "PC_APP_SMOKE_FAIL: " + "; ".join(_errors)
+	push_error(summary)
+	_shutdown_logger()
+	get_tree().quit(1)
+
+func _run_pc_screenshot() -> void:
+	for _frame in range(12):
+		await get_tree().process_frame
+	_advance_pc_world(90.0)
+	run_pc_npc_turn()
+	_update_pc_ui()
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(_pc_screenshot_path.get_base_dir())
+	var capture_error := image.save_png(_pc_screenshot_path)
+	if capture_error != OK:
+		_record_error("captura PC falló: %s" % error_string(capture_error))
+	print("PC_APP_SCREENSHOT_OK path=%s" % _pc_screenshot_path)
+	_shutdown_logger()
+	get_tree().quit(0 if _errors.is_empty() else 1)
