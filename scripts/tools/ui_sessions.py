@@ -362,7 +362,7 @@ def run_blender_script(script_path: Path, script_args: list[str], timeout: float
         f"source_path = {json.dumps(str(script_path))}\n"
         "with open(source_path, 'r', encoding='utf-8-sig') as source_file:\n"
         "    source_text = source_file.read()\n"
-        "namespace = {'__name__': 'ui_session_script'}\n"
+        "namespace = {'__name__': 'ui_session_script', '__file__': source_path}\n"
         "exec(compile(source_text, source_path, 'exec'), namespace)\n"
         "namespace['main']()\n"
     )

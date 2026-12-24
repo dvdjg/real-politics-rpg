@@ -84,7 +84,12 @@ def main() -> int:
             return 1
         expected = args.expect
         if expected is None:
-            expected = "PHASE2_SMOKE_OK" if "phase2" in slug else "PHASE1_SMOKE_OK"
+            if "pipeline3d" in slug:
+                expected = "PIPELINE3D_SMOKE_OK"
+            elif "phase2" in slug:
+                expected = "PHASE2_SMOKE_OK"
+            else:
+                expected = "PHASE1_SMOKE_OK"
         if expected not in marker:
             print(f"VISUAL_FEEDBACK_FAIL marcador esperado {expected} no encontrado: {marker}", file=sys.stderr)
             return 1

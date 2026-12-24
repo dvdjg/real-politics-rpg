@@ -1,0 +1,202 @@
+{
+  "tool": "pipeline3d_regenerate",
+  "created_at": "2026-12-24T16:20:21",
+  "elapsed_seconds": 36.15,
+  "third_party": {
+    "pack": "KayKit Character Pack: Adventurers 1.0",
+    "author": "Kay Lousberg (kaylousberg.com)",
+    "license": "CC0 1.0",
+    "source_repository": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "source_commit": "672074b73ba276876a19e8816ecdc5241817ab47",
+    "license_file": "games\\retro_rpg\\assets_src\\pipeline3d\\KAYKIT_ADVENTURERS_LICENSE.txt",
+    "raw_sources": [
+      {
+        "name": "Knight.glb",
+        "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+        "sha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168"
+      },
+      {
+        "name": "Mage.glb",
+        "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+        "sha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d"
+      },
+      {
+        "name": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/LICENSE.txt",
+        "sha256": "ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629"
+      }
+    ]
+  },
+  "outputs": {
+    "building": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_bldg_modular_townhall_lod00.glb",
+    "building_atlas": "games/retro_rpg/godot-projects/real-politics/assets/textures/tex_bldg_townhall_atlas_256.png",
+    "machine": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_prop_official_car_lod00.glb",
+    "knight": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_knight_lod00.glb",
+    "mage": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_mage_lod00.glb",
+    "bone_map": "games/retro_rpg/godot-projects/real-politics/assets/rigs/res_rig_kaykit_humanoid.tres"
+  },
+  "blender": {
+    "tool": "blender_pipeline3d_assets",
+    "blender": "5.3.1",
+    "building": {
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_bldg_modular_townhall_lod00.glb",
+      "atlas": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\textures\\tex_bldg_townhall_atlas_256.png",
+      "material": "MAT_Bldg_Townhall_Atlas",
+      "material_count": 1,
+      "module_count": 34,
+      "pivot": "root empty at (0,0,0); building base z=0",
+      "modular_parts": [
+        "GEO_Modular_Foundation",
+        "GEO_Modular_Wall_F_L1_B1",
+        "GEO_Modular_Wall_B_L1_B1",
+        "GEO_Modular_Wall_F_L1_B2",
+        "GEO_Modular_Wall_B_L1_B2",
+        "GEO_Modular_Wall_F_L1_B3",
+        "GEO_Modular_Wall_B_L1_B3",
+        "GEO_Modular_Wall_Left_L1",
+        "GEO_Modular_Wall_Right_L1",
+        "GEO_Modular_Wall_F_L2_B1",
+        "GEO_Modular_Wall_B_L2_B1",
+        "GEO_Modular_Wall_F_L2_B2",
+        "GEO_Modular_Wall_B_L2_B2",
+        "GEO_Modular_Wall_F_L2_B3",
+        "GEO_Modular_Wall_B_L2_B3",
+        "GEO_Modular_Wall_Left_L2",
+        "GEO_Modular_Wall_Right_L2",
+        "GEO_Modular_Window_Frame_F_1",
+        "GEO_Modular_Window_Glass_F_1",
+        "GEO_Modular_Window_Frame_F_2",
+        "GEO_Modular_Window_Glass_F_2",
+        "GEO_Modular_Window_Frame_F_3",
+        "GEO_Modular_Window_Glass_F_3",
+        "GEO_Modular_Window_Frame_F_4",
+        "GEO_Modular_Window_Glass_F_4",
+        "GEO_Modular_Window_Frame_F_5",
+        "GEO_Modular_Window_Glass_F_5",
+        "GEO_Modular_Door_Frame",
+        "GEO_Modular_Door",
+        "GEO_Modular_Window_Left",
+        "GEO_Modular_Window_Right",
+        "GEO_Modular_Roof_1",
+        "GEO_Modular_Roof_2",
+        "GEO_Modular_Chimney"
+      ]
+    },
+    "machine": {
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_prop_official_car_lod00.glb",
+      "root": "official_car",
+      "parts": [
+        "body",
+        "cabin",
+        "window_front",
+        "window_back",
+        "window_left",
+        "window_right",
+        "headlight_l",
+        "headlight_r",
+        "beacon",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "wheel_nodes": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "animations_in_blender": false,
+      "materials": [
+        "MAT_Car_OfficialBlue",
+        "MAT_Car_Glass",
+        "MAT_Car_Rubber",
+        "MAT_Car_Beacon",
+        "MAT_Car_Trim"
+      ]
+    },
+    "characters": [
+      {
+        "source": "E:\\Programa\\AI\\real-politics-rpg\\builds\\downloads\\kaykit-adventurers-1.0\\Knight.glb",
+        "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_knight_lod00.glb",
+        "root": "GEO_Char_Knight",
+        "mesh_objects": [
+          "Knight_ArmLeft",
+          "Knight_ArmRight",
+          "Knight_Body",
+          "Knight_Cape",
+          "Knight_Head",
+          "Knight_Helmet",
+          "Knight_LegLeft",
+          "Knight_LegRight"
+        ],
+        "armature_objects": [
+          "Rig"
+        ],
+        "source_action_count": 76,
+        "exported_actions": [
+          "idle",
+          "talk",
+          "walk"
+        ],
+        "bounds_after": {
+          "min": [
+            -0.471,
+            -0.4469,
+            0.0
+          ],
+          "max": [
+            0.471,
+            0.4469,
+            1.75
+          ]
+        },
+        "scale_factor": 0.713237
+      },
+      {
+        "source": "E:\\Programa\\AI\\real-politics-rpg\\builds\\downloads\\kaykit-adventurers-1.0\\Mage.glb",
+        "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_mage_lod00.glb",
+        "root": "GEO_Char_Mage",
+        "mesh_objects": [
+          "Mage_ArmLeft",
+          "Mage_ArmRight",
+          "Mage_Body",
+          "Mage_Cape",
+          "Mage_Hat",
+          "Mage_Head",
+          "Mage_LegLeft",
+          "Mage_LegRight"
+        ],
+        "armature_objects": [
+          "Rig"
+        ],
+        "source_action_count": 76,
+        "exported_actions": [],
+        "bounds_after": {
+          "min": [
+            -0.6807,
+            -0.6644,
+            0.0
+          ],
+          "max": [
+            0.6807,
+            0.6644,
+            1.75
+          ]
+        },
+        "scale_factor": 0.647486
+      }
+    ]
+  },
+  "godot": {
+    "bone_map": "res://assets/rigs/res_rig_kaykit_humanoid.tres",
+    "smoke": "PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton",
+    "log": "games\\retro_rpg\\godot-projects\\real-politics\\builds\\logs\\pipeline3d_godot.log",
+    "retarget_node": "GeneralSkeleton",
+    "shared_clips": [
+      "idle",
+      "walk",
+      "talk"
+    ]
+  }
+}

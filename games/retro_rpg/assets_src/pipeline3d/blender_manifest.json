@@ -1,0 +1,153 @@
+{
+  "tool": "blender_pipeline3d_assets",
+  "blender": "5.3.1",
+  "building": {
+    "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_bldg_modular_townhall_lod00.glb",
+    "atlas": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\textures\\tex_bldg_townhall_atlas_256.png",
+    "material": "MAT_Bldg_Townhall_Atlas",
+    "material_count": 1,
+    "module_count": 34,
+    "pivot": "root empty at (0,0,0); building base z=0",
+    "modular_parts": [
+      "GEO_Modular_Foundation",
+      "GEO_Modular_Wall_F_L1_B1",
+      "GEO_Modular_Wall_B_L1_B1",
+      "GEO_Modular_Wall_F_L1_B2",
+      "GEO_Modular_Wall_B_L1_B2",
+      "GEO_Modular_Wall_F_L1_B3",
+      "GEO_Modular_Wall_B_L1_B3",
+      "GEO_Modular_Wall_Left_L1",
+      "GEO_Modular_Wall_Right_L1",
+      "GEO_Modular_Wall_F_L2_B1",
+      "GEO_Modular_Wall_B_L2_B1",
+      "GEO_Modular_Wall_F_L2_B2",
+      "GEO_Modular_Wall_B_L2_B2",
+      "GEO_Modular_Wall_F_L2_B3",
+      "GEO_Modular_Wall_B_L2_B3",
+      "GEO_Modular_Wall_Left_L2",
+      "GEO_Modular_Wall_Right_L2",
+      "GEO_Modular_Window_Frame_F_1",
+      "GEO_Modular_Window_Glass_F_1",
+      "GEO_Modular_Window_Frame_F_2",
+      "GEO_Modular_Window_Glass_F_2",
+      "GEO_Modular_Window_Frame_F_3",
+      "GEO_Modular_Window_Glass_F_3",
+      "GEO_Modular_Window_Frame_F_4",
+      "GEO_Modular_Window_Glass_F_4",
+      "GEO_Modular_Window_Frame_F_5",
+      "GEO_Modular_Window_Glass_F_5",
+      "GEO_Modular_Door_Frame",
+      "GEO_Modular_Door",
+      "GEO_Modular_Window_Left",
+      "GEO_Modular_Window_Right",
+      "GEO_Modular_Roof_1",
+      "GEO_Modular_Roof_2",
+      "GEO_Modular_Chimney"
+    ]
+  },
+  "machine": {
+    "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_prop_official_car_lod00.glb",
+    "root": "official_car",
+    "parts": [
+      "body",
+      "cabin",
+      "window_front",
+      "window_back",
+      "window_left",
+      "window_right",
+      "headlight_l",
+      "headlight_r",
+      "beacon",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr"
+    ],
+    "wheel_nodes": [
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr"
+    ],
+    "animations_in_blender": false,
+    "materials": [
+      "MAT_Car_OfficialBlue",
+      "MAT_Car_Glass",
+      "MAT_Car_Rubber",
+      "MAT_Car_Beacon",
+      "MAT_Car_Trim"
+    ]
+  },
+  "characters": [
+    {
+      "source": "E:\\Programa\\AI\\real-politics-rpg\\builds\\downloads\\kaykit-adventurers-1.0\\Knight.glb",
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_knight_lod00.glb",
+      "root": "GEO_Char_Knight",
+      "mesh_objects": [
+        "Knight_ArmLeft",
+        "Knight_ArmRight",
+        "Knight_Body",
+        "Knight_Cape",
+        "Knight_Head",
+        "Knight_Helmet",
+        "Knight_LegLeft",
+        "Knight_LegRight"
+      ],
+      "armature_objects": [
+        "Rig"
+      ],
+      "source_action_count": 76,
+      "exported_actions": [
+        "idle",
+        "talk",
+        "walk"
+      ],
+      "bounds_after": {
+        "min": [
+          -0.471,
+          -0.4469,
+          0.0
+        ],
+        "max": [
+          0.471,
+          0.4469,
+          1.75
+        ]
+      },
+      "scale_factor": 0.713237
+    },
+    {
+      "source": "E:\\Programa\\AI\\real-politics-rpg\\builds\\downloads\\kaykit-adventurers-1.0\\Mage.glb",
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_mage_lod00.glb",
+      "root": "GEO_Char_Mage",
+      "mesh_objects": [
+        "Mage_ArmLeft",
+        "Mage_ArmRight",
+        "Mage_Body",
+        "Mage_Cape",
+        "Mage_Hat",
+        "Mage_Head",
+        "Mage_LegLeft",
+        "Mage_LegRight"
+      ],
+      "armature_objects": [
+        "Rig"
+      ],
+      "source_action_count": 76,
+      "exported_actions": [],
+      "bounds_after": {
+        "min": [
+          -0.6807,
+          -0.6644,
+          0.0
+        ],
+        "max": [
+          0.6807,
+          0.6644,
+          1.75
+        ]
+      },
+      "scale_factor": 0.647486
+    }
+  ]
+}
