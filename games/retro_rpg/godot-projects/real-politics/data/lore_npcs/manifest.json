@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "source_dir": "games/retro_rpg/characters/citizens",
+  "count": 12,
+  "npcs": [
+    {
+      "id": "npc_bonifacio",
+      "slug": "bonifacio",
+      "name": "Bonifacio",
+      "faction": "Disidentes",
+      "public_role": "Estudiante (niño)",
+      "source": "games/retro_rpg/characters/citizens/bonifacio.md",
+      "file": "data/lore_npcs/bonifacio.md",
+      "sha256": "81ef9e3908dcb4954d47b65e859a9385b2ac054ae382bdea694c66b10fc32b2c",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_burocrata_hastido",
+      "slug": "burocrata_hastido",
+      "name": "Burocrata Hastiado",
+      "faction": "Administración Pública",
+      "public_role": "Funcionario de la administración pública",
+      "source": "games/retro_rpg/characters/citizens/burocrata_hastido.md",
+      "file": "data/lore_npcs/burocrata_hastido.md",
+      "sha256": "28042ebbd346226721553d7fb5b8b07f5ff2b9bca74e522ee3aae0ed15dc3e28",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_agustin_gonzalez",
+      "slug": "agustin_gonzalez",
+      "name": "Agustín González",
+      "faction": "Ciudadanos que hackean el sistema",
+      "public_role": "Conductor de autobuses",
+      "source": "games/retro_rpg/characters/citizens/agustin_gonzalez.md",
+      "file": "data/lore_npcs/agustin_gonzalez.md",
+      "sha256": "f59ad77dd0ba91491eb884a95d98d342a2641830881f2fe4e2205e7d4a640c16",
+      "has_subjective_memory": true,
+      "has_relationships": false
+    },
+    {
+      "id": "npc_dona_carmen_pensionista_cautiva",
+      "slug": "dona_carmen_pensionista_cautiva",
+      "name": "Doña Carmen 'La Asustada' (Pensionista Cautiva)",
+      "faction": "Partido-Estado",
+      "public_role": "Pensionista",
+      "source": "games/retro_rpg/characters/citizens/dona_carmen_pensionista_cautiva.md",
+      "file": "data/lore_npcs/dona_carmen_pensionista_cautiva.md",
+      "sha256": "c582531fe607c8266cef510d89bb6f071539294a27b2ba86d167ecace56ce134",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_empresario_desocupacion",
+      "slug": "empresario_desocupacion",
+      "name": "Empresario de Desocupación",
+      "faction": "Autónomos Independientes",
+      "public_role": "Empresario de empresa de desocupación",
+      "source": "games/retro_rpg/characters/citizens/empresario_desocupacion.md",
+      "file": "data/lore_npcs/empresario_desocupacion.md",
+      "sha256": "a9451257280cdaa58617d1f7cfb24ccd56c0103a2a064c5bb261317029d7e13c",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_actuario_silenciado",
+      "slug": "actuario_silenciado",
+      "name": "Actuario Silenciado (El Técnico del Ministerio)",
+      "faction": "Disidentes",
+      "public_role": "Funcionario de carrera experto en estadística",
+      "source": "games/retro_rpg/characters/citizens/actuario_silenciado.md",
+      "file": "data/lore_npcs/actuario_silenciado.md",
+      "sha256": "9b31da391889a568c698f4c1637c3e9d600ff74f3a0b7b768184e6a1031059d2",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_funcionario_agencia_tributaria",
+      "slug": "funcionario_agencia_tributaria",
+      "name": "Funcionario de la Agencia Tributaria del Partido",
+      "faction": "Agencia Tributaria del Partido",
+      "public_role": "Funcionario de la Agencia Tributaria",
+      "source": "games/retro_rpg/characters/citizens/funcionario_agencia_tributaria.md",
+      "file": "data/lore_npcs/funcionario_agencia_tributaria.md",
+      "sha256": "a38aaee914548819d9791246db91d3adf125ff6d64a4f1ebf5896660cc12070c",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_banquero_central",
+      "slug": "banquero_central",
+      "name": "Banquero Central",
+      "faction": "Banco Central",
+      "public_role": "Gobernador del Banco Central",
+      "source": "games/retro_rpg/characters/citizens/banquero_central.md",
+      "file": "data/lore_npcs/banquero_central.md",
+      "sha256": "04964cc925bafbe0ba3e78f28e20e48c0be78f33c3f7868c4ccdc17610d4188b",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_autonomo_independiente",
+      "slug": "autonomo_independiente",
+      "name": "Autónomo Independiente (Solicitante de Permiso)",
+      "faction": "Autónomos Independientes",
+      "public_role": "Propietario de pequeño taller / tienda",
+      "source": "games/retro_rpg/characters/citizens/autonomo_independiente.md",
+      "file": "data/lore_npcs/autonomo_independiente.md",
+      "sha256": "7ecfbd30f84ca4b35956b5e9ecb5683355b9b7c4ff747dcbfd70a01b3af5391c",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_cientifico_independiente",
+      "slug": "cientifico_independiente",
+      "name": "Científico Independiente",
+      "faction": "Autónomos Independientes",
+      "public_role": "Científico / Agricultor",
+      "source": "games/retro_rpg/characters/citizens/cientifico_independiente.md",
+      "file": "data/lore_npcs/cientifico_independiente.md",
+      "sha256": "74d72d0cb575d47ff57550bed9dc98c97170ca93d8e516452c62899c56bab508",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_ciudadano_vigilado",
+      "slug": "ciudadano_vigilado",
+      "name": "Ciudadano Vigilado",
+      "faction": "Disidentes",
+      "public_role": "Ciudadano",
+      "source": "games/retro_rpg/characters/citizens/ciudadano_vigilado.md",
+      "file": "data/lore_npcs/ciudadano_vigilado.md",
+      "sha256": "5f9c408965c95c0d20f16acb1347376398a9cf02b2c3a45c6ecf40e737049afc",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    },
+    {
+      "id": "npc_farandula_cultural",
+      "slug": "farandula_cultural",
+      "name": "Farándula Cultural (Actores y Artistas Subvencionados)",
+      "faction": "Partido-Estado",
+      "public_role": "Artistas y comunicadores",
+      "source": "games/retro_rpg/characters/citizens/farandula_cultural.md",
+      "file": "data/lore_npcs/farandula_cultural.md",
+      "sha256": "cdc43935ea4b445ebb180678f5a417c9098c0a23015bd19a7019ef9e52e1b0ae",
+      "has_subjective_memory": true,
+      "has_relationships": true
+    }
+  ]
+}

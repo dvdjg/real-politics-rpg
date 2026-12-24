@@ -45,7 +45,7 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 - Completar el orquestador de mundo: tick de simulación, paso de tiempo, carga de NPCs desde Markdown a `CharacterProfile`, guardado/carga y relación bidireccional.
 - Convertir una selección de NPCs existentes del vault en datos de prueba.
 - Añadir UI mínima de juego/depuración que muestre estado, necesidades y relaciones.
-- **Avance PC (2026-12-24)**: preset `Windows Desktop` y ejecutable nativo (`scripts/tools/phase6_pc_export.py`), tick con reloj/pausa/velocidad y decaimiento de necesidades, HUD de simulación con Marcelino (`CharacterProfile` + `AgentDecisionCycle`), guardado con reloj/necesidades/emociones/recuerdos/relación. Falta cargar NPCs desde Markdown y persistir estado de escena/otros NPCs. Evidencia en `docs/references/pc_native_app.md`.
+- **Avance PC (2026-12-24)**: preset `Windows Desktop` y ejecutable nativo (`scripts/tools/phase6_pc_export.py`), tick con reloj/pausa/velocidad y decaimiento de necesidades, HUD de simulación con Marcelino (`CharacterProfile` + `AgentDecisionCycle`), guardado con reloj/necesidades/emociones/recuerdos/relación. Cargados 12 NPCs desde Markdown (`export_lore_npcs.py` + `NpcLoreLoader`, `NPC_LORE_LOADER_OK`); falta usarlos en el turno/selector, persistir su estado y el de la escena. Evidencia en `docs/references/pc_native_app.md`.
 
 ### Fase 2 — Agente social mínimo y benchmark
 

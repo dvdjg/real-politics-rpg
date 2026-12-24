@@ -34,7 +34,16 @@ DEV_AUTOLOADS = ("MCPRuntime", "_mcp_game_helper", "SessionControl")
 def strip_dev_autoloads(project_text: str) -> str:
     pattern = re.compile(r"^\s*(?:" + "|".join(re.escape(name) for name in DEV_AUTOLOADS) + r")(?:\.\w+)?\s*=")
     lines = [line for line in project_text.splitlines(keepends=True) if not pattern.match(line)]
-    return "".join(lines)
+    text = "".join(lines)
+    start = text.find("[editor_plugins]")
+    if start >= 0:
+        next_section = text.find("\n[", start + 1)
+        replacement = "[editor_plugins]\n\nenabled=PackedStringArray()\n"
+        if next_section >= 0:
+            text = text[:start] + replacement + text[next_section + 1:]
+        else:
+            text = text[:start] + replacement
+    return text
 
 
 def run(command: list[str], cwd: Path, timeout: float = 900.0, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:

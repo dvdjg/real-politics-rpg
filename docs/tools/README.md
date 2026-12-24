@@ -21,6 +21,7 @@ Tools paramétricas y reutilizables del repositorio. Antes de escribir un script
 | Pipeline Android Fase 4 | `scripts/tools/phase4_android_pipeline.py` | Compila GDExtension Android, exporta APK Gradle, instala/ejecuta en ADB si hay dispositivo y recoge logcat/RAM/FPS. | `--build-only`, `--skip-build`, `--skip-ext`, `--device`, `--duration`, `--android-sdk`, `--android-ndk`, `--java-home` |
 | Spike LLM local Fase 5 | `scripts/tools/phase5_llm_spike.py` | Descarga/verifica el GGUF Qwen2.5-0.5B, ejecuta 10 llamadas con gramática/contrato C++20 en Godot headless y mide RSS, tokens/s y liberación. | `--download-only`, `--allow-download`, `--model`, `--godot`, `--no-grammar`, `--json-out`, `--timeout` |
 | Export app nativa PC | `scripts/tools/phase6_pc_export.py` | Compila la GDExtension Windows release, exporta el preset Windows Desktop con feature `pc_app`, verifica el `.exe` con `--pc-autotest`/`--autotest` y opcionalmente captura la app visible. | `--skip-ext`, `--skip-verify`, `--visible-screenshot`, `--godot`, `--jobs` |
+| Exportar NPCs del lore | `scripts/tools/export_lore_npcs.py` | Selecciona y valida 12 NPCs de `characters/citizens/`, copia su Markdown a `data/lore_npcs/` y escribe `manifest.json` con SHA-256. | `--check` |
 | Servidor Web local | `scripts/tools/serve_web.py` | Sirve `builds/web` en local con cabeceras COOP/COEP/CORP y MIME wasm. | `--directory`, `--port`, `--bind` |
 | Pipeline 3D completo | `scripts/tools/pipeline3d_regenerate.py` | Descarga/verifica KayKit, genera edificio/coche/personajes + Marcelino en Blender, importa con retargeting Godot, crea la librería filtrada de Marcelino y ejecuta smokes. | `--background-blender`, `--skip-download`, `--skip-blender`, `--skip-godot`, `--verify-only`, `--godot-bin`, `--blender-bin` |
 | Assets 3D procedurales | `scripts/tools/blender_pipeline3d_assets.py` | Script Blender: edificio modular con atlas único, coche oficial por piezas, limpieza/export de Knight/Mage KayKit y Marcelino procedural inspirado en el storyboard. | `--building-output`, `--building-atlas`, `--machine-output`, `--knight-source`, `--mage-source`, `--knight-output`, `--mage-output`, `--manifest` |
@@ -60,6 +61,8 @@ python scripts/tools/phase5_llm_spike.py
 python scripts/tools/phase5_llm_spike.py --no-grammar
 python scripts/tools/phase6_pc_export.py
 python scripts/tools/phase6_pc_export.py --skip-ext --visible-screenshot
+python scripts/tools/export_lore_npcs.py
+python scripts/tools/export_lore_npcs.py --check
 
 # Pipeline 3D completo (un comando; Blender visible reutilizado por defecto; CI: --background-blender)
 python scripts/tools/pipeline3d_regenerate.py
@@ -104,6 +107,7 @@ python scripts/tools/comfyui_phase1_assets.py --only icon --size 256
 - `phase4_android_pipeline.py`: Gradle Android + GDExtension arm64 (NDK 29.0.14206865, JDK 21); APK `builds/android/real-politics-debug.apk` (~78 MB) con `libreal_politics_native...so`; sin dispositivo imprime `ANDROID_DEVICE_PENDING`; con ADB instala, lanza, mide PSS/FPS y lee `user://logs/phase2_smoke.jsonl`. Detalle en `docs/references/android_pipeline.md`.
 - `phase5_llm_spike.py`: GGUF en `builds/models/` (ignorado), manifiesto y licencia en `games/retro_rpg/assets_src/models/`; ejecuta `tests/phase5_llm_spike.gd` con `NativeLlamaBackend` + `NativeDecisionContract` y guarda `builds/reviews/phase5_llm_spike.json`. Detalle en `docs/references/local_llm_phase5.md`.
 - `phase6_pc_export.py`: preset `Windows Desktop` (`custom_features="pc_app"`), salida `builds/windows/real-politics.exe`; retira temporalmente autoloads de desarrollo y los restaura; verifica el ejecutable nativo con LLM local si existe `builds/models/`. Detalle en `docs/references/pc_native_app.md`.
+- `export_lore_npcs.py`: manifiesto y copias Markdown en `games/retro_rpg/godot-projects/real-politics/data/lore_npcs/`; el runtime los carga con `NpcLoreLoader` (`scripts/core/npc_lore_loader.gd`) y se valida con `tests/npc_lore_loader_smoke.gd`.
 - `phase3_web_regenerate.py` + `serve_web.py`: Emscripten 6.0.12 en `E:\Programa\tools\emsdk` (fuera del repo); exporta `builds/web` con GDExtension `web_dlink_nothreads`; el Worker divide `index.side.wasm` en partes <25 MiB. Detalle en `docs/references/web_wasm_cloudflare.md`.
 - `pipeline3d_regenerate.py` + `blender_pipeline3d_assets.py`: Blender 5.3 (background o MCP visible) y Godot 4.8; descarga KayKit Adventurers (CC0, commit fijado, SHA256 en `docs/references/godot_retargeting_3d_pipeline.md`) a `builds/downloads/` si falta; salidas versionadas en `assets/models`, `assets/textures`, `assets/rigs` y manifiestos en `assets_src/pipeline3d/`. El comando completo tarda ~35 s; `--verify-only` valida Godot sin regenerar.
 - Referencias de API locales: `docs/references/README.md` (incluye API de Legion-IA/ComfyUI).

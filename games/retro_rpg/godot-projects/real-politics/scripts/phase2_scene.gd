@@ -70,6 +70,8 @@ var _pc_cycle: AgentDecisionCycle
 var _pc_panel: PanelContainer
 var _pc_clock_label: Label
 var _pc_backend_label: Label
+var _pc_lore_label: Label
+var _pc_lore_profiles: Array[CharacterProfile] = []
 var _pc_needs_label: Label
 var _pc_dialogue_label: Label
 var _pc_pause_button: Button
@@ -864,6 +866,9 @@ func _is_pc_mode() -> bool:
 
 func _initialize_pc_app() -> void:
 	_pc_profile = _build_pc_profile()
+	_pc_lore_profiles = NpcLoreLoader.load_directory("res://data/lore_npcs")
+	if _pc_lore_profiles.is_empty():
+		_record_error("no se cargaron NPCs del lore Markdown")
 	_pc_backend = NativeLLMBackend.new()
 	var model_path := _resolve_pc_model_path()
 	var llm_ready := false
@@ -991,6 +996,12 @@ func _build_pc_panel() -> void:
 	_pc_backend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_pc_backend_label)
 
+	_pc_lore_label = Label.new()
+	_pc_lore_label.name = "PcLoreLabel"
+	_pc_lore_label.add_theme_font_size_override("font_size", 13)
+	_pc_lore_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_pc_lore_label)
+
 	_pc_needs_label = Label.new()
 	_pc_needs_label.name = "PcNeedsLabel"
 	_pc_needs_label.add_theme_font_size_override("font_size", 13)
@@ -1079,6 +1090,11 @@ func _update_pc_ui() -> void:
 		_pc_backend_label.text = "LLM local: activo (%s)" % _pc_backend.get_model_path().get_file()
 	else:
 		_pc_backend_label.text = "LLM local: no disponible · fallback por reglas"
+	if _pc_lore_label != null:
+		var lore_memories := 0
+		for lore_profile in _pc_lore_profiles:
+			lore_memories += lore_profile.memory_stream.size()
+		_pc_lore_label.text = "Lore: %d NPCs · %d recuerdos" % [_pc_lore_profiles.size(), lore_memories]
 	if _pc_profile != null:
 		_pc_needs_label.text = "Hambre %.0f · Descanso %.0f · Social %.0f · Logro %.0f" % [
 			_pc_profile.needs.hunger,
@@ -1224,6 +1240,8 @@ func _run_pc_autotest() -> void:
 		_record_error("falta el panel de la aplicación PC")
 	if _pc_profile == null or _pc_cycle == null:
 		_record_error("faltan perfil o ciclo de decisión PC")
+	if _pc_lore_profiles.size() < 10:
+		_record_error("el lore Markdown cargó menos de 10 NPCs: %d" % _pc_lore_profiles.size())
 	if _pc_profile != null:
 		var hunger_before := _pc_profile.needs.hunger
 		_advance_pc_world(120.0)
@@ -1295,7 +1313,7 @@ func _run_pc_autotest() -> void:
 		if capture_error != OK:
 			_record_error("captura PC falló: %s" % error_string(capture_error))
 	if _errors.is_empty():
-		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested)])
+		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s lore_npcs=%d" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested), _pc_lore_profiles.size()])
 		_shutdown_logger()
 		get_tree().quit(0)
 		return

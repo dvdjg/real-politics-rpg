@@ -1,0 +1,537 @@
+{
+  "schema_version": 1,
+  "npcs": [
+    {
+      "file": "data/lore_npcs/bonifacio.md",
+      "frontmatter": {
+        "id": "npc_bonifacio",
+        "name": "Bonifacio",
+        "faction": "Disidentes",
+        "social_class": "Ciudadano independiente",
+        "ideology": "Disidente",
+        "public_role": "Estudiante (niño)",
+        "hidden_agenda": "Exponer la verdad sobre el socialismo y resistir la indoctrinación",
+        "trauma_fundacional": "Vive en un entorno escolar adoctrinado donde la profesora progre intenta silenciarlo",
+        "autoengaño": "Cree que su discurso puede cambiar las mentes de sus compañeros",
+        "relaciones_familiares_cruzadas": "Familia posiblemente disidente en un entorno socialista",
+        "anhelo_futuro": "Escape a la autonomía real y verdad",
+        "objective_history": [
+          {
+            "event_id": "evt_discurso_aula",
+            "real_truth": "Bonifacio expuso las 5 capas del iceberg socialista en el aula; la profesora Begoña lo interrumpió y lo envió al psicólogo marxista"
+          }
+        ],
+        "evolution": "Cap. I (niño disidente en el aula) → Cap. II (posible contacto con redes disidentes) → Cap. III (posible persecución) → Cap. IV (decisión final)",
+        "work_activities": "Estudiante, exposición de ideas anti-socialistas",
+        "ideas": "El socialismo es el mayor enemigo de la prosperidad; la meritocracia es esencial; la riqueza se crea, no se distribuye; la fuga de capital y talento destruye países",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_discurso_aula",
+              "perceived_truth": "Expuse la verdad y la profesora intentó silenciarme porque no podía refutar mis argumentos",
+              "emotional_bias": "Orgullo / Resistencia / Indignación"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_profesora_begona",
+            "perceived_relation": "Enemiga",
+            "public_status": "Profesora que intenta indoctrinar",
+            "private_status": "Obstáculo a la verdad"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Aula escolar",
+          "economic_dependency": "Educación pública adoctrinada"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/burocrata_hastido.md",
+      "frontmatter": {
+        "id": "npc_burocrata_hastido",
+        "name": "Burocrata Hastiado",
+        "faction": "Administración Pública",
+        "social_class": "Población Cautiva",
+        "ideology": "Colaborador pragmático",
+        "public_role": "Funcionario de la administración pública",
+        "hidden_agenda": "Mantener su puesto protegido y no hacer nada",
+        "trauma_fundacional": "Formado en un sistema donde la arbitrariedad es el estándar",
+        "autoengaño": "Cree que el ciudadano es un estorbo; la verdad es que su inacción es sistémica",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de funcionarios públicos",
+        "anhelo_futuro": "Ascenso en la cúpula (la castuza) o escape a la autonomía real",
+        "objective_history": [
+          {
+            "event_id": "evt_burocrata_hastido",
+            "real_truth": "El burócrata hastido comunica la denegación del permiso por una colisión kafkiana"
+          }
+        ],
+        "evolution": "Cap. I (funcionario local) → Cap. II (ascenso en la capital) → Cap. III (fontanero) → Cap. IV (decisión final)",
+        "work_activities": "Funcionario, trámite, inacción, desdén",
+        "ideas": "El ciudadano es un estorbo; la ley es un laberinto; el soborno es el sistema",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_burocrata_hastido",
+              "perceived_truth": "Los ciudadanos son un estorbo que no merecen mi atención",
+              "emotional_bias": "Desprecio / Lealtad ciega"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_autonomo_independiente",
+            "perceived_relation": "Enemigo",
+            "public_status": "Solicitante de permiso",
+            "private_status": "Autónomo a extorsionar"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Oficina de la administración pública",
+          "economic_dependency": "Sueldo público"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/agustin_gonzalez.md",
+      "frontmatter": {
+        "id": "npc_agustin_gonzalez",
+        "name": "Agustín González",
+        "faction": "Ciudadanos que hackean el sistema",
+        "social_class": "Población Cautiva",
+        "ideology": "Colaborador pragmático",
+        "public_role": "Conductor de autobuses",
+        "hidden_agenda": "Hackear el sistema de ayudas y cobrar subsidios",
+        "trauma_fundacional": "Descubrió fallas en el sistema socialista",
+        "autoengaño": "Cree que merece las ayudas; la verdad es que hackea el sistema",
+        "relaciones_familiares_cruzadas": "Hermano de la familia González",
+        "anhelo_futuro": "Disfrutar de las ayudas y la pensión",
+        "objective_history": [
+          {
+            "event_id": "evt_agustin_gonzalez",
+            "real_truth": "Agustín hackeó el sistema de ayudas por dolores de espalda"
+          }
+        ],
+        "evolution": "Cap. I (conductor local) → Cap. II (hackeo) → Cap. III (disfrute) → Cap. IV (decisión final)",
+        "work_activities": "Conductor de autobuses, hackeador del sistema",
+        "ideas": "El sistema tiene fallas que se pueden aprovechar; las ayudas son para todos",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_agustin_gonzalez",
+              "perceived_truth": "Merezco las ayudas que recibo",
+              "emotional_bias": "Codicia / Orgullo"
+            }
+          ]
+        },
+        "relationships": [],
+        "city_builder_impact": {
+          "associated_building": "Vivienda",
+          "economic_dependency": "Ayudas y subsidios"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/dona_carmen_pensionista_cautiva.md",
+      "frontmatter": {
+        "id": "npc_dona_carmen_pensionista_cautiva",
+        "name": "Doña Carmen 'La Asustada' (Pensionista Cautiva)",
+        "faction": "Partido-Estado",
+        "social_class": "Población Cautiva",
+        "ideology": "Woke-Estatista",
+        "public_role": "Pensionista",
+        "hidden_agenda": "Mantener su pensión y votar al partido que la 'protege'",
+        "trauma_fundacional": "Formada en un sistema donde el relato oficial la atemoriza con la privatización",
+        "autoengaño": "Cree que el partido la protege; la verdad es que su pensión es pulverizada por la inflación",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de clase obrera",
+        "anhelo_futuro": "Mantener su pensión y la seguridad del Estado",
+        "objective_history": [
+          {
+            "event_id": "evt_dona_carmen_pensionista_cautiva",
+            "real_truth": "Doña Carmen cobra una pensión ajustada y vota al mismo partido por miedo a la privatización"
+          }
+        ],
+        "evolution": "Cap. I (pensionista local) → Cap. II (cautiva en la capital) → Cap. III (movilizada) → Cap. IV (decisión final)",
+        "work_activities": "Pensionista, votante cautivo",
+        "ideas": "El partido me protege; la oposición privatizará mi pensión; los especuladores son los culpables",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_dona_carmen_pensionista_cautiva",
+              "perceived_truth": "El partido me protege y la oposición me quitaría la pensión",
+              "emotional_bias": "Miedo / Lealtad ciega / Gratitud"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_actuario_silenciado",
+            "perceived_relation": "Desconocido",
+            "public_status": "Técnico del ministerio",
+            "private_status": "Persona que guarda secretos peligrosos"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Residencia de pensionistas",
+          "economic_dependency": "Pensión estatal"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/empresario_desocupacion.md",
+      "frontmatter": {
+        "id": "npc_empresario_desocupacion",
+        "name": "Empresario de Desocupación",
+        "faction": "Autónomos Independientes",
+        "social_class": "Autónomo Independiente",
+        "ideology": "Disidente",
+        "public_role": "Empresario de empresa de desocupación",
+        "hidden_agenda": "Hacer parte de las funciones del Estado y generar negocio",
+        "trauma_fundacional": "Asfixiado por la inacción del Estado y la protección de los ocupas",
+        "autoengaño": "Ninguno: su memoria coincide con la realidad",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de clase media",
+        "anhelo_futuro": "Escape a la autonomía real",
+        "objective_history": [
+          {
+            "event_id": "evt_empresario_desocupacion",
+            "real_truth": "El empresario de desocupación hace parte de las funciones del Estado y es perseguido por el régimen"
+          }
+        ],
+        "evolution": "Cap. I (empresario local) → Cap. II (perseguido) → Cap. III (silenciado) → Cap. IV (decisión final)",
+        "work_activities": "Empresario, desocupador, autónomo",
+        "ideas": "El Estado no hace su trabajo; las empresas privadas deben hacerlo; la propiedad privada debe ser protegida",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_empresario_desocupacion",
+              "perceived_truth": "Hago parte de las funciones del Estado y soy perseguido",
+              "emotional_bias": "Frustración / Resistencia / Indignación"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_ocupa_armado_legalmente",
+            "perceived_relation": "Enemigo",
+            "public_status": "Ocupa protegido",
+            "private_status": "Criminal armado legalmente por el Estado"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Empresa de desocupación",
+          "economic_dependency": "Trabajo independiente"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/actuario_silenciado.md",
+      "frontmatter": {
+        "id": "npc_actuario_silenciado",
+        "name": "Actuario Silenciado (El Técnico del Ministerio)",
+        "faction": "Disidentes",
+        "social_class": "Autónomo Independiente",
+        "ideology": "Disidente",
+        "public_role": "Funcionario de carrera experto en estadística",
+        "hidden_agenda": "Exponer la quiebra del sistema y defender la verdad",
+        "trauma_fundacional": "Guarda el informe de la quiebra inminente del sistema de pensiones",
+        "autoengaño": "Ninguno: su memoria coincide con la realidad",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de funcionarios públicos",
+        "anhelo_futuro": "Escape a la autonomía real y justicia",
+        "objective_history": [
+          {
+            "event_id": "evt_actuario_silenciado",
+            "real_truth": "El actuario silenciado guarda el informe matemático que demuestra la quiebra inminente del sistema de pensiones"
+          }
+        ],
+        "evolution": "Cap. I (funcionario local) → Cap. II (detecta la quiebra) → Cap. III (silenciado) → Cap. IV (decisión final)",
+        "work_activities": "Actuario, estadístico, denunciante",
+        "ideas": "El sistema de pensiones es matemáticamente insostenible; la verdad debe ser dicha; la responsabilidad es esencial",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_actuario_silenciado",
+              "perceived_truth": "Guardo el informe de la quiebra inminente y temo ser destituido",
+              "emotional_bias": "Miedo / Resistencia / Dolor"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_dona_carmen_pensionista_cautiva",
+            "perceived_relation": "Desconocido",
+            "public_status": "Pensionista cautiva",
+            "private_status": "Votante que perpetúa el sistema que la asfixia"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Oficina del ministerio",
+          "economic_dependency": "Sueldo público"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/funcionario_agencia_tributaria.md",
+      "frontmatter": {
+        "id": "npc_funcionario_agencia_tributaria",
+        "name": "Funcionario de la Agencia Tributaria del Partido",
+        "faction": "Agencia Tributaria del Partido",
+        "social_class": "Población Cautiva",
+        "ideology": "Colaborador pragmático",
+        "public_role": "Funcionario de la Agencia Tributaria",
+        "hidden_agenda": "Ascender en la cúpula (la castuza) mediante la vigilancia financiera",
+        "trauma_fundacional": "Formado en un sistema donde la vigilancia fiscal es el estándar",
+        "autoengaño": "Cree que protege a los ciudadanos; la verdad es que controla y silencia a la disidencia",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de funcionarios públicos",
+        "anhelo_futuro": "Ascenso en la cúpula (la castuza)",
+        "objective_history": [
+          {
+            "event_id": "evt_funcionario_agencia_tributaria",
+            "real_truth": "El funcionario vigila las transacciones digitales de los ciudadanos"
+          }
+        ],
+        "evolution": "Cap. I (funcionario local) → Cap. II (ascenso en la capital) → Cap. III (fontanero) → Cap. IV (decisión final)",
+        "work_activities": "Funcionario de la Agencia Tributaria, vigilancia, censura",
+        "ideas": "La vigilancia fiscal es necesaria para la seguridad; la privacidad financiera es un lujo",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_funcionario_agencia_tributaria",
+              "perceived_truth": "Protejo a los ciudadanos detectando fraude fiscal",
+              "emotional_bias": "Lealtad ciega / Miedo"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_ciudadano_controlado",
+            "perceived_relation": "Súbdito",
+            "public_status": "Ciudadano protegido",
+            "private_status": "Persona vigilada"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Oficina de la Agencia Tributaria",
+          "economic_dependency": "Sueldo público + bonos por vigilancia"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/banquero_central.md",
+      "frontmatter": {
+        "id": "npc_banquero_central",
+        "name": "Banquero Central",
+        "faction": "Banco Central",
+        "social_class": "Élite",
+        "ideology": "Colaborador pragmático",
+        "public_role": "Gobernador del Banco Central",
+        "hidden_agenda": "Mantener el control monetario y ascender en la cúpula",
+        "trauma_fundacional": "Formado en el sistema financiero clientelar",
+        "autoengaño": "Cree que gestiona la economía; la verdad es que roba mediante la inflación",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de funcionarios públicos",
+        "anhelo_futuro": "Ascenso en la cúpula (la castuza)",
+        "objective_history": [
+          {
+            "event_id": "evt_banquero_central",
+            "real_truth": "El banquero central controla la inflación y el robo generalizado"
+          }
+        ],
+        "evolution": "Cap. I (banquero local) → Cap. II (ascenso en la capital) → Cap. III (fontanero) → Cap. IV (decisión final)",
+        "work_activities": "Banquero central, control monetario, gestión de inflación",
+        "ideas": "La estabilidad monetaria es esencial; la inflación es necesaria; el Estado debe controlar la moneda",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_banquero_central",
+              "perceived_truth": "Gestiono la economía para el bien de todos",
+              "emotional_bias": "Orgullo / Lealtad ciega"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_ciudadano_controlado",
+            "perceived_relation": "Súbdito",
+            "public_status": "Ciudadano protegido",
+            "private_status": "Persona controlada"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Banco Central",
+          "economic_dependency": "Sueldo público + bonos por control monetario"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/autonomo_independiente.md",
+      "frontmatter": {
+        "id": "npc_autonomo_independiente",
+        "name": "Autónomo Independiente (Solicitante de Permiso)",
+        "faction": "Autónomos Independientes",
+        "social_class": "Autónomo Independiente",
+        "ideology": "Disidente",
+        "public_role": "Propietario de pequeño taller / tienda",
+        "hidden_agenda": "Ampliar su actividad y competir libremente",
+        "trauma_fundacional": "Asfixiado por el laberinto burocrático y la inseguridad jurídica",
+        "autoengaño": "Ninguno: su memoria coincide con la realidad",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de clase media",
+        "anhelo_futuro": "Escape a la autonomía real",
+        "objective_history": [
+          {
+            "event_id": "evt_autonomo_independiente",
+            "real_truth": "El autónomo independiente solicita una licencia municipal y se enfrenta al laberinto burocrático"
+          }
+        ],
+        "evolution": "Cap. I (autónomo local) → Cap. II (asfixiado) → Cap. III (perseguido) → Cap. IV (decisión final)",
+        "work_activities": "Autónomo, propietario de taller/tienda, solicitante de permiso",
+        "ideas": "La calidad y la competencia libre son esenciales; el laberinto burocrático es corrupción",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_autonomo_independiente",
+              "perceived_truth": "Solicité un permiso y me enfrenté al laberinto burocrático",
+              "emotional_bias": "Frustración / Resistencia / Indignación"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_burocrata_hastido",
+            "perceived_relation": "Enemigo",
+            "public_status": "Funcionario de la administración",
+            "private_status": "Extorsionador que bloquea mi permiso"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Taller / Tienda",
+          "economic_dependency": "Trabajo independiente"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/cientifico_independiente.md",
+      "frontmatter": {
+        "id": "npc_cientifico_independiente",
+        "name": "Científico Independiente",
+        "faction": "Autónomos Independientes",
+        "social_class": "Autónomo Independiente",
+        "ideology": "Disidente",
+        "public_role": "Científico / Agricultor",
+        "hidden_agenda": "Trabajar y comerciar en paz, sin subvenciones ni cargos",
+        "trauma_fundacional": "Asfixiado por el Instituto Agrario Oficial y las inspecciones persecutorias",
+        "autoengaño": "Ninguno: su memoria coincide con la realidad",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de agricultores",
+        "anhelo_futuro": "Escape a la autonomía real",
+        "objective_history": [
+          {
+            "event_id": "evt_cientifico_independiente",
+            "real_truth": "El científico independiente montó un laboratorio clandestino para certificar la calidad de los alimentos y crear mejores cultivos"
+          }
+        ],
+        "evolution": "Cap. I (científico local) → Cap. II (laboratorio clandestino) → Cap. III (perseguido) → Cap. IV (decisión final)",
+        "work_activities": "Científico, agricultor, investigador independiente",
+        "ideas": "No queremos subvenciones ni cargos; solo queremos que nos dejen trabajar y comerciar en paz",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_cientifico_independiente",
+              "perceived_truth": "Monté un laboratorio para hacer análisis rigurosos y baratos",
+              "emotional_bias": "Orgullo / Resistencia / Indignación"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_funcionario_desden_agua",
+            "perceived_relation": "Enemigo",
+            "public_status": "Funcionario del Instituto Agrario",
+            "private_status": "Opresor que criminaliza la ciencia independiente"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Laboratorio clandestino",
+          "economic_dependency": "Trabajo independiente"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/ciudadano_vigilado.md",
+      "frontmatter": {
+        "id": "npc_ciudadano_vigilado",
+        "name": "Ciudadano Vigilado",
+        "faction": "Disidentes",
+        "social_class": "Autónomo Independiente",
+        "ideology": "Disidente",
+        "public_role": "Ciudadano",
+        "hidden_agenda": "Comunicarse libremente y resistir la vigilancia",
+        "trauma_fundacional": "Vigilado por el Estado por criticar el relato",
+        "autoengaño": "Ninguno: su memoria coincide con la realidad",
+        "relaciones_familiares_cruzadas": "Posiblemente familia de disidentes",
+        "anhelo_futuro": "Escape a la autonomía real",
+        "objective_history": [
+          {
+            "event_id": "evt_ciudadano_vigilado",
+            "real_truth": "El ciudadano fue vigilado y sus mensajes consultados por el Estado"
+          }
+        ],
+        "evolution": "Cap. I (ciudadano local) → Cap. II (vigilado) → Cap. III (silenciado) → Cap. IV (decisión final)",
+        "work_activities": "Ciudadano, comunicador, disidente",
+        "ideas": "La privacidad es un derecho; el control de mensajes es una herramienta de opresión",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_ciudadano_vigilado",
+              "perceived_truth": "Fui vigilado por decir la verdad",
+              "emotional_bias": "Indignación / Miedo / Resistencia"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_agente_control_comunicaciones",
+            "perceived_relation": "Enemigo",
+            "public_status": "Agente del Estado",
+            "private_status": "Vigilante que controla mis mensajes"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Red social / Foro independiente",
+          "economic_dependency": "Trabajo independiente"
+        }
+      }
+    },
+    {
+      "file": "data/lore_npcs/farandula_cultural.md",
+      "frontmatter": {
+        "id": "npc_farandula_cultural",
+        "name": "Farándula Cultural (Actores y Artistas Subvencionados)",
+        "faction": "Partido-Estado",
+        "social_class": "Élite cultural",
+        "ideology": "Woke-Estatista",
+        "public_role": "Artistas y comunicadores",
+        "hidden_agenda": "Mantener subvenciones y privilegios",
+        "subjective_memory": {
+          "past_events": [
+            {
+              "event_id": "evt_premio",
+              "perceived_truth": "Mi arte sirve al pueblo; el Estado lo reconoce.",
+              "emotional_bias": "Gratitud / Vanidad"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "target_npc": "npc_politico_mendez",
+            "perceived_relation": "Patrón",
+            "public_status": "Aliado de la cultura",
+            "private_status": "Dependiente de su favor"
+          }
+        ],
+        "city_builder_impact": {
+          "associated_building": "Teatros y centros culturales públicos",
+          "economic_dependency": "Subvenciones culturales y contratos públicos"
+        }
+      }
+    }
+  ]
+}

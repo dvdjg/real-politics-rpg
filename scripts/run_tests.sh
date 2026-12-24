@@ -29,6 +29,13 @@ if ! printf '%s' "$SMOKE_OUTPUT" | grep -q "PHASE0_SMOKE_OK"; then
   exit 1
 fi
 
+LORE_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/npc_lore_loader_smoke.gd 2>&1)"
+printf '%s\n' "$LORE_OUTPUT"
+if ! printf '%s' "$LORE_OUTPUT" | grep -q "NPC_LORE_LOADER_OK"; then
+  echo "falló el smoke del cargador de NPCs del lore" >&2
+  exit 1
+fi
+
 PHASE5_CONTRACT_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/phase5_contract_smoke.gd 2>&1)"
 printf '%s\n' "$PHASE5_CONTRACT_OUTPUT"
 if ! printf '%s' "$PHASE5_CONTRACT_OUTPUT" | grep -q "PHASE5_CONTRACT_SMOKE_OK"; then

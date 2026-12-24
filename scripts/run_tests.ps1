@@ -40,6 +40,12 @@ if ($LASTEXITCODE -ne 0 -or $smokeOutput -notmatch "PHASE0_SMOKE_OK") {
     throw "falló el smoke test de Godot/C++"
 }
 
+$loreOutput = & $godot --headless --path $project --script res://tests/npc_lore_loader_smoke.gd 2>&1 | Out-String
+Write-Output $loreOutput
+if ($LASTEXITCODE -ne 0 -or $loreOutput -notmatch "NPC_LORE_LOADER_OK") {
+    throw "falló el smoke del cargador de NPCs del lore"
+}
+
 $phase5ContractOutput = & $godot --headless --path $project --script res://tests/phase5_contract_smoke.gd 2>&1 | Out-String
 Write-Output $phase5ContractOutput
 if ($LASTEXITCODE -ne 0 -or $phase5ContractOutput -notmatch "PHASE5_CONTRACT_SMOKE_OK") {

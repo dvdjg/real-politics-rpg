@@ -6,7 +6,7 @@ Referencia de la exportación Windows x86_64 del mini-juego, su HUD de simulaci�
 
 - `games/retro_rpg/godot-projects/real-politics/export_presets.cfg` añade `Windows Desktop` (x86_64, release, `custom_features="pc_app"`, `binary_format/embed_pck=true`, salida `builds/windows/real-politics.exe`), excluyendo `addons/*,scripts/dev/*`.
 - `scripts/tools/phase6_pc_export.py` compila la GDExtension Windows release (llama.cpp estático + `NativeDecisionContract`), retira temporalmente los autoloads de desarrollo `MCPRuntime`, `_mcp_game_helper` y `SessionControl` de `project.godot` durante `--import`/`--export-release` y restaura el archivo en `finally`. Verifica el `.exe` exportado con `-- --pc-autotest` y `-- --autotest`.
-- El `.exe` y el PCK incrustado no se versionan (`builds/` ignorado). La extensión nativa release se enlaza desde `gdextension/bin/windows/`.
+- El `.exe` y el PCK incrustado no se versionan (`builds/` ignorado). La extensión nativa release se enlaza desde `gdextension/bin/windows/`. El preset incluye `data/lore_npcs/*.md` en el PCK (`include_filter`).
 
 ## App nativa PC dentro de `phase2_scene.gd`
 
@@ -15,6 +15,7 @@ Referencia de la exportación Windows x86_64 del mini-juego, su HUD de simulaci�
 - Tick real: `_process` avanza minutos de simulación, decae las necesidades con `CharacterNeeds.advance()` y actualiza el HUD. El botón de turno con LLM lanza `AgentDecisionCycle.run()` en un `Thread` de Godot y el hilo principal sigue pintando y puede cancelar; `NativeLlamaBackend.request_cancel()` usa un flag atómico que el bucle de tokens de llama.cpp consulta en cada paso (la cancelación provoca fallback determinista si no hay JSON válido). Sin modelo, el turno es síncrono por reglas. El perfil de Marcelino incluye personalidad, necesidades, emociones, dos recuerdos y relación con `player`.
 - LLM local: `NativeLLMBackend` construye un prompt ChatML de Qwen2.5 con el contexto compacto y una gramática GBNF dinámica para las acciones disponibles; `NativeDecisionContract` (C++20) valida la salida. Si no hay modelo, la configuración falla, la gramática no está disponible o el contrato rechaza la respuesta, el ciclo devuelve `rule_based_fallback` y el juego sigue.
 - Resolución del modelo: `RP_LLM_MODEL`/`PHASE5_MODEL`, `user://models/qwen2.5-0.5b-instruct-q4_k_m.gguf`, `builds/models/` del repo en desarrollo y `../../../../../builds/models/` relativo al `.exe` exportado. El GGUF no se empaqueta en el PCK.
+- Lore Markdown: `scripts/tools/export_lore_npcs.py` selecciona 12 NPCs de `games/retro_rpg/characters/citizens/`, valida su frontmatter con PyYAML, copia el Markdown intacto a `data/lore_npcs/` y genera `manifest.json` (origen, id, SHA-256) y `profiles.json` (frontmatter normalizado para el PCK, porque el parser GDScript de Markdown falló al ejecutarse desde el `.exe` exportado). `NpcLoreLoader.load_directory("res://data/lore_npcs")` carga `profiles.json` y construye `CharacterProfile` con identidad, facción, rol, agenda oculta, trauma/autoengaño, actividades, ideas, memoria subjetiva y relaciones; si no existe el bundle, cae al parser de frontmatter Markdown en runtime (usado en desarrollo). El HUD muestra `Lore: 12 NPCs · 12 recuerdos`; el perfil de Marcelino sigue siendo el activo del turno hasta conectar el selector/Director.
 - Los `llama.cpp` logs van a stdout/stderr; `run_tests.ps1` tolera stderr nativo durante el smoke PC para no confundirlo con un fallo.
 - Guardado (`save_game`/`load_game`): conserva favor/interacciones/dato/puerta/posición y añade `sim` (día y minuto flotante) y `marcelino` (necesidades, emociones, actividad, ubicación, recuerdos y relación con el jugador). Los guardados v1 antiguos sin esas claves siguen cargando.
 
@@ -41,6 +42,6 @@ RP_PC_MODE=1 "E:/Programa/bin/Godot/Godot_v4.8-stable_win64_console.exe" --path 
 
 - El turno LLM ya usa worker/cancelación cooperativa; la cancelación no interrumpe el prompt decode (solo el bucle de generación) y el modelo sigue siendo el 0.5B; falta medir latencia percibida y añadir timeout duro.
 - Solo existe preset Windows x86_64; Linux/Steam Deck y el empaquetado de modelos/descarga bajo demanda quedan pendientes.
-- El guardado PC persiste reloj, necesidades, emociones, recuerdos y relación de Marcelino; falta persistir también el estado de la escena/otros NPCs cuando existan.
+- El guardado PC persiste reloj, necesidades, emociones, recuerdos y relación de Marcelino; falta persistir también el estado de la escena/otros NPCs y usar los 12 perfiles del lore en la simulación/Director (por ahora se cargan y validan, pero el turno activo sigue siendo Marcelino).
 - Hay un solo NPC (Marcelino) creado en código; falta cargar 10–20 NPCs desde Markdown/lore y el Amo del Calabozo conectado al backend.
 - Calidad del modelo 0.5B: respuestas JSON válidas por gramática, pero elección de acción y diálogo pobres; el fallback por reglas sigue siendo la red de seguridad.
