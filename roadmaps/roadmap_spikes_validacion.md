@@ -38,12 +38,12 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Cloudflare: Worker `real-politics-online` desplegado con `/api/health`, `/api/server-info`, `/api/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; assets grandes en GitHub Releases/Pages. Ver `dev/cloudflare.md`.
 - **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++20 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; CI remoto verde (run `51545837807`).
 
-### Fase 1 — Pipeline Blender → Godot + ComfyUI (2D)
+### Fase 1 — Pipeline Blender → Godot + ComfyUI (2D) — completada
 
-- Blender 5.3.1 + `mcp-for-blender` (ver `dev/mcp.md`): generar 3 primitivas estilizadas (edificio cúbico, farola/árbol cilíndrico, peón/personaje) con pivote en la base, escala 1 m = 1 unidad, material simple y export `.glb`.
-- ComfyUI Legion-IA (`dev/legion_ia.md`): generar un icono, un retrato de NPC y una textura tileable con FLUX.2 Klein/SDXL; guardar redimensionados en assets.
-- Escena isométrica mínima en Godot: cargar los `.glb`, aplicar retrato/icono en UI y mover el peón con click/tap-to-move (cámara con ligera perspectiva, rotación y zoom).
-- **Criterio de éxito**: un comando regenera el asset desde Blender/ComfyUI, se reimporta sin errores y pasa una captura automática o verificación de bounding boxes/nodos.
+- Blender 5.3.1 (`scripts/tools/blender_phase1_assets.py`): 3 primitivas estilizadas (edificio, árbol, peón) con pivote en la base, escala 1 m = 1 unidad, materiales PBR simples, export `.glb` + `.blend` (`assets_src/blender/blend_phase1_assets.blend`).
+- ComfyUI Legion-IA (`scripts/tools/comfyui_phase1_assets.py`, plantilla local FLUX.2 Klein): icono, retrato de NPC y textura tileable redimensionados a 256×256 en `assets/textures/`, con manifiesto de trazabilidad.
+- Escena isométrica mínima (`scenes/scn_town_phase1_smoke.tscn`): carga los 3 `.glb`, aplica icono/retrato en UI y mueve el peón con click/tap-to-move; cámara perspectiva FOV 32° con ligera perspectiva.
+- **Criterio de éxito**: `python scripts/tools/phase1_regenerate.py` regenera desde Blender/ComfyUI, reimporta Godot sin errores y ejecuta el smoke con bounding boxes/nodos (`PHASE1_SMOKE_OK`); captura visible en `builds/phase1_smoke.png`. Herramientas documentadas en `docs/tools/README.md`.
 
 ### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato»)
 
@@ -85,4 +85,5 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 ## Estado actual (2026-12-24)
 
 - Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local y en GitHub Actions (run `51545837807`, ambos jobs verdes); Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: probar WebSocket en producción si se amplía el hub.
-- Fases 1–7: no iniciadas.
+- Fase 1: completada; tools en `scripts/tools/`, assets GLB/PNG en `assets/`, escena de humo `scn_town_phase1_smoke.tscn` validada en local (`PHASE1_OK`); referencias locales en `docs/references/legion_ia/`.
+- Fases 2–7: no iniciadas.

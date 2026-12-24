@@ -16,7 +16,7 @@ No crear `src_cpp/` ni `godot_project/` en la raíz: la estructura equivalente y
 | `godot_project/` | `games/retro_rpg/godot-projects/real-politics/` (`scenes/`, `scripts/`, `addons/`, `tests/`) |
 | `assets_src/` | `games/retro_rpg/assets_src/` (fuentes `.blend`, workflows ComfyUI, scripts de exportación) |
 | assets importados | `games/retro_rpg/godot-projects/real-politics/assets/` |
-| `tools/` | `scripts/` en la raíz (runners de tests/validación) |
+| `tools/` | `scripts/tools/` (tools paramétricos reutilizables; índice en `docs/tools/README.md`) |
 | `docs/style/` | `docs/style/` en la raíz |
 | Lore | `games/retro_rpg/{world,characters,quests,mechanics,templates}/` |
 | Skills locales | `.opencode/skills/` |

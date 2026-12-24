@@ -26,6 +26,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Decisiones de voz y online: STT `whisper.cpp` + TTS Piper/Kokoro; offline-first y servidor autoritativo futuro para minijuegos/editor comunitario; ver `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md` y `roadmaps/roadmap_online_minijuegos_editor.md`.
 - Tiempo real confirmado (con pausa/velocidad si se decide); dispositivo objetivo Ayn Thor 8 GB con presupuesto de 7 GB útiles para el juego. Plan de spikes en `roadmaps/roadmap_spikes_validacion.md`.
 - Fase 0 técnica: logger C++20 JSONL (`NativeLogger`), tests C++ doctest + smoke Godot, scripts `scripts/run_tests.ps1/.sh`, workflow `.github/workflows/phase0.yml`; Cloudflare Worker `real-politics-online` desplegado con health/server-info/ws/downloads; ver `dev/cloudflare.md`.
+- Fase 1 completada: Blender → GLB (edificio/árbol/peón), ComfyUI Legion-IA (icono/retrato/tile 256) y escena isométrica mínima con tap-to-move; tools en `scripts/tools/` y `docs/tools/README.md`; referencias locales en `docs/references/`.
 
 ## Líneas de trabajo
 
@@ -35,7 +36,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 | IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
 | Voz local, minijuegos comunitarios, editor PC y online | Diseño inicial y roadmap | [[roadmap_online_minijuegos_editor\|roadmap_online_minijuegos_editor]] |
-| Spikes de validación técnica (Fase 0–7) antes del MVP | Fase 0 verde en local y CI; Cloudflare inicial desplegado | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
+| Spikes de validación técnica (Fase 0–7) antes del MVP | Fases 0–1 verdes en local/CI; Fase 2 siguiente | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
 | Base técnica, toolchain Godot y publicación | Operativa para Web y Android debug | `dev/godot.md` |
 
 ## Fases generales

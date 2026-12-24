@@ -65,6 +65,16 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Contratos de clase aplicados a todos los `class_name` actuales y a `NativeCore`, `NativeLogger`, `NativeLlamaBackend` y `JsonlLogger`. Los métodos públicos nuevos de frontera deben llevar el bloque de contrato de `DOC_CONTRACTS.md`; el validador actual comprueba contratos de clase y nombres, no todos los métodos.
 - CI: `phase0.yml` ejecutará `validate_style.py` antes de los tests.
 
+## Fase 1 completada — pipeline Blender → Godot + ComfyUI (2026-12-24)
+
+- Assets 3D low-poly generados y versionados: `msh_bldg_placeholder_lod00.glb`, `msh_prop_tree_lod00.glb`, `msh_char_pawn_lod00.glb` en `games/retro_rpg/godot-projects/real-politics/assets/models/`; fuente `games/retro_rpg/assets_src/blender/blend_phase1_assets.blend`.
+- Assets 2D generados con ComfyUI (Legion-IA, FLUX.2 Klein 4B, 256×256): `tex_ui_icon_town_256.png`, `tex_ui_portrait_npc_256.png`, `tex_town_ground_tile_256.png` en `assets/textures/`; manifiesto `games/retro_rpg/assets_src/comfyui/phase1_manifest.json`.
+- Escena mínima isométrica (`scenes/scn_town_phase1_smoke.tscn` + `scripts/phase1_scene.gd`): cámara perspectiva FOV 32° con ligera perspectiva, 3 modelos GLB, textura de suelo, UI con icono y retrato, tap/click-to-move del peón.
+- Tools reutilizables en `scripts/tools/`: `blender_phase1_assets.py`, `comfyui_phase1_assets.py`, orquestador `phase1_regenerate.py`; documentadas en `docs/tools/README.md`. Comando único probado: `python scripts/tools/phase1_regenerate.py` → `PHASE1_OK`.
+- Evidencia: `PHASE1_SMOKE_OK models=3 textures=3`; captura visible `builds/phase1_smoke.png`; import Godot sin errores; validación visual con `qwen3-vl` en Legion y revisión de la captura.
+- Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
+- Pendiente: Fase 2 (mini-juego de humo) y ampliar el pipeline cuando aporte; ver `roadmaps/roadmap_spikes_validacion.md`.
+
 ## Fase 0 y spikes de validación (2026-12-24)
 
 - Plan de 7 spikes antes del MVP en `roadmaps/roadmap_spikes_validacion.md`; tiempo real confirmado y presupuesto objetivo Ayn Thor 8 GB → 7 GB útiles (pico de trabajo propuesto ≤6 GB con margen ≥1 GB).
@@ -101,8 +111,8 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 
 Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
 1. **Fase 0** (cerrada): mantener CI remoto (`phase0.yml`) y `scripts/run_tests` en verde en cada cambio.
-2. **Fase 1**: Blender (3 primitivas low-poly) + ComfyUI Legion-IA (icono, retrato, textura) + escena isométrica mínima con tap-to-move.
-3. **Fase 2**: mini-juego de humo «un NPC, una puerta, un dato» en tiempo real con regla C++20, guardado JSON y telemetría JSONL.
+2. **Fase 1** (cerrada): assets 3D/2D generados con tools paramétricas y escena isométrica mínima validada; ver bloque de Fase 1 arriba.
+3. **Fase 2** (siguiente): mini-juego de humo «un NPC, una puerta, un dato» en tiempo real con regla C++20, guardado JSON y telemetría JSONL.
 4. **Fase 3**: export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
 5. **Fase 4**: APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles).
 6. **Fase 5**: spike aislado LLM local con contrato JSON y 10 llamadas válidas/fallback sin OOM.

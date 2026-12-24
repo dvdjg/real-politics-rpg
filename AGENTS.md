@@ -148,6 +148,13 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - Constitución putrefacta vs carta magna auténtica. Ver `mechanics/legal_system/constitucion_maliciosa.md`,
   `mechanics/legal_system/carta_magna_autentica.md`, `docs/plots_consolidated/conclusion_constitucion_putrefacta.md`.
 
+## Herramientas reutilizables y referencias
+
+- Antes de escribir código para una tarea repetitiva, buscar una tool existente en `scripts/tools/` y ampliarla si es posible; documentar cada tool nueva en `docs/tools/README.md` con parámetros, salidas y dependencias.
+- Las tools con UI gráfica (Blender, Godot, navegador) se lanzan visibles para que el usuario pueda verlas; las opciones headless (`--background`, `--headless`) quedan para CI/automatización o petición expresa.
+- Si se consulta documentación de internet o de una API relevante, guardar una referencia local en `docs/references/` e indexarla en `docs/references/README.md` (enlazada desde aquí y `dev/HANDOFF.md`).
+- Reutilizar código, assets, plantillas y manifiestos existentes antes de duplicarlos.
+
 ## Reglas para la IA
 
 1. Leer este archivo y el `README.md` antes de modificar contenido.
@@ -161,6 +168,8 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 7. No commitear cambios salvo que el usuario lo pida explícitamente.
 8. Mantener respuestas concisas; no añadir comentarios decorativos. Los contratos de clase y API exigidos por `docs/style/CODE_STYLE.md` (bloques `Para qué sirve`, `Quién la usa`, `Necesita`, `Límites`/`No hace`) son obligatorios y se validan con `python scripts/validate_style.py`.
 20. Seguir la guía de estilo de `docs/style/` (`CODE_STYLE.md`, `ASSET_NAMING.md`, `DOC_CONTRACTS.md`); activar una vez por clon `git config core.hooksPath .githooks`. No renombrar assets legacy sin tarea explícita de migración.
+21. Crear las tools repetitivas como scripts paramétricos reutilizables en `scripts/tools/` y documentarlas en `docs/tools/README.md`; no lanzar tools con UI gráfica en modo oculto.
+22. Documentar hallazgos y APIs relevantes en `docs/references/` (índice en `docs/references/README.md`) para que otros hilos los encuentren a partir de `AGENTS.md`.
 9. Al crear NPCs, seguir `docs/decisions/convencion_npcs.md` y `templates/template_npc.md`.
 10. Los documentos deben enlazarse estilo Obsidian (`[[...]]`) para navegabilidad.
 11. Usar `world/characters/relaciones_dinamicas.md` como mapa central de relaciones.
