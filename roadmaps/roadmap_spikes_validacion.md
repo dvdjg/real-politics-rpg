@@ -45,11 +45,10 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Escena isométrica mínima (`scenes/scn_town_phase1_smoke.tscn`): carga los 3 `.glb`, aplica icono/retrato en UI y mueve el peón con click/tap-to-move; cámara perspectiva FOV 32° con ligera perspectiva.
 - **Criterio de éxito**: `python scripts/tools/phase1_regenerate.py` regenera desde Blender/ComfyUI, reimporta Godot sin errores y ejecuta el smoke con bounding boxes/nodos (`PHASE1_SMOKE_OK`); captura visible en `builds/phase1_smoke.png`. Herramientas documentadas en `docs/tools/README.md`.
 
-### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato»)
+### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato») — completada
 
-- Escena mínima en tiempo real: mover personaje, interactuar con 1 NPC, abrir 1 menú que llama a una regla C++20 (modificar contador de favores/actitud) y guardar/cargar en JSON.
-- Telemetría JSONL: cada interacción, FPS medio, tiempo de carga, RAM.
-- **Criterio de éxito**: ejecución headless/automatizada que simula movimiento/interacción, lee trazas y confirma cambio de estado y ausencia de errores.
+- Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: mover al jugador, acercarse al NPC Marcelino, abrir menú, pulsar «Pedir un favor» (regla C++20 `NativeSocialRule`/`SocialRule`), desbloquear dato y puerta, guardar/cargar estado JSON (`user://saves/phase2_state.json`) y emitir telemetría JSONL (`scene_loaded`, `interaction`, `save`, `load`, `fps`, `telemetry` con `load_ms`, FPS medio y `ram_mb`).
+- Criterio de éxito verificado: `--scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest` headless → `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true`; tests C++ 6 casos/65 asserts; `scripts/run_tests.ps1` → `TESTS_OK`.
 
 ### Fase 3 — Web/WASM y Cloudflare
 
@@ -86,4 +85,5 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 
 - Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local y en GitHub Actions (run `51545837807`, ambos jobs verdes); Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: probar WebSocket en producción si se amplía el hub.
 - Fase 1: completada; tools en `scripts/tools/`, assets GLB/PNG en `assets/`, escena de humo `scn_town_phase1_smoke.tscn` validada en local (`PHASE1_OK`); referencias locales en `docs/references/legion_ia/`.
-- Fases 2–7: no iniciadas.
+- Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
+- Fases 3–7: no iniciadas.

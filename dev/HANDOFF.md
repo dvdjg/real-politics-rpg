@@ -73,7 +73,15 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Tools reutilizables en `scripts/tools/`: `blender_phase1_assets.py`, `comfyui_phase1_assets.py`, orquestador `phase1_regenerate.py`; documentadas en `docs/tools/README.md`. Comando único probado: `python scripts/tools/phase1_regenerate.py` → `PHASE1_OK`.
 - Evidencia: `PHASE1_SMOKE_OK models=3 textures=3`; captura visible `builds/phase1_smoke.png`; import Godot sin errores; validación visual con `qwen3-vl` en Legion y revisión de la captura.
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
-- Pendiente: Fase 2 (mini-juego de humo) y ampliar el pipeline cuando aporte; ver `roadmaps/roadmap_spikes_validacion.md`.
+- Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
+
+## Fase 2 completada — mini-juego «un NPC, una puerta, un dato» (2026-12-24)
+
+- Regla C++20 pura `SocialRule` (`gdextension/src/social_rule.*`) y wrapper `NativeSocialRule` (`native_social_rule.*`): `pedir_favor` sube el favor hasta 10, cuenta interacciones y desbloquea dato/puerta al llegar a 1; acciones desconocidas se rechazan sin mutar estado; `restore` aplica clamp. Tests doctest en `gdextension/tests/test_social_rule.cpp` (6 casos/65 asserts en total).
+- Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: 3 GLB reutilizados, jugador y NPC Marcelino, puerta visual, token de dato, cámara isométrica, movimiento click/tap, botón Hablar/panel con Pedir favor, Guardar/Cargar JSON y telemetría JSONL.
+- Persistencia: `user://saves/phase2_state.json` (favor, interacciones, data/door, posición); trazas `user://logs/phase2_smoke.jsonl` (eventos scene_loaded, interaction, save, load, fps, telemetry con `ram_mb` y `load_ms`).
+- Evidencia: `--scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest` headless → `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true`; captura visible `builds/phase2_smoke.png`; `scripts/run_tests.ps1` → `TESTS_OK`.
+- Sesiones UI persistentes: `scripts/tools/ui_sessions.py` (`ensure`/`trace`) reutiliza ventanas abiertas, captura logs en `builds/logs/` y corrige el PATH de Godot AI frente al `uvx` antiguo de Python313; Blender MCP y Godot AI verificados.
 
 ## Fase 0 y spikes de validación (2026-12-24)
 
@@ -112,8 +120,8 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
 1. **Fase 0** (cerrada): mantener CI remoto (`phase0.yml`) y `scripts/run_tests` en verde en cada cambio.
 2. **Fase 1** (cerrada): assets 3D/2D generados con tools paramétricas y escena isométrica mínima validada; ver bloque de Fase 1 arriba.
-3. **Fase 2** (siguiente): mini-juego de humo «un NPC, una puerta, un dato» en tiempo real con regla C++20, guardado JSON y telemetría JSONL.
-4. **Fase 3**: export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
+3. **Fase 2** (completada): mini-juego de humo «un NPC, una puerta, un dato» con regla C++20, guardado JSON y telemetría JSONL; ver bloque de Fase 2.
+4. **Fase 3** (siguiente): export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
 5. **Fase 4**: APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles).
 6. **Fase 5**: spike aislado LLM local con contrato JSON y 10 llamadas válidas/fallback sin OOM.
 7. **Fase 6**: spike aislado de voz `whisper.cpp` + Piper (push-to-talk ES → texto → LLM → voz) midiendo picos de RAM.
