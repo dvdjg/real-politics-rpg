@@ -12,7 +12,7 @@ Leer en este orden: `AGENTS.md`, `README.md`, este `dev/HANDOFF.md`, `dev/cpp.md
 
 ## Estado en una frase (2026-12-24)
 
-Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo compilación/export Android preparados; núcleo nativo en **C++20** vía GDExtension; `llama.cpp` compilado en Windows y enlazado al wrapper C++/GDExtension detrás de `LLMBackend`; MCP de Godot, Godot AI y Blender configurados y verificados por handshake; dos skills locales creadas. Pendiente principal: probar inferencia con un GGUF real, cerrar el pipeline de simulación/mundo y reiniciar las apps para activar addons/MCP en la interfaz.
+Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo compilación/export Android preparados; núcleo nativo en **C++20** vía GDExtension; `llama.cpp` compilado en Windows y enlazado al wrapper C++/GDExtension detrás de `LLMBackend`; MCP de Godot, Godot AI y Blender configurados y verificados por handshake; dos skills locales creadas. Dirección visual confirmada (2026-12-24): **isométrico/pseudo-3D** con edificios, exteriores e interiores, fácil de manejar en táctil Android, iluminación tradicional **sin cel-shading** y figuras graciosas ligeramente infantilizadas; decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`. Utility LAN `\\LEGION\Legion-IA` (ComfyUI/Ollama) documentada y verificada en `dev/legion_ia.md`. Pendiente principal: probar inferencia con un GGUF real, cerrar el pipeline de simulación/mundo y reiniciar las apps para activar addons/MCP en la interfaz.
 
 ## Qué funciona y evidencia
 
@@ -51,6 +51,12 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - OpenCode carga skills de `.opencode/skills/<name>/SKILL.md` por descripción; si se añaden más, reiniciar o recargar según corresponda.
 - Revisión de `arjun988/blender-skills` (94 skills, MIT, 9.2k estrellas): **no instalar el pack completo**. Candidatos seleccionados para revisar/evaluar más adelante: `godot-export`, `export-pipeline`, `materials`, `asset-optimization` (y `lod-pipeline`/`scene-assembly` si el mapa lo necesita). Dependen de ejecutar Python en BlenderMCP y presuponen el addon/servidor activo; copiar solo si se necesita y revisando licencia/telemetría.
 - `hybridindie/godot-mcp` (208 herramientas, 3 skills) es una alternativa real a evaluar frente a nuestros dos MCP de Godot; no instalar un tercero sin comparar duplicidades/conflictos. `markshenouda/opencode-blender` es muy inmaduro (2 estrellas, 1 commit) y usa el servidor oficial de Blender Lab en puerto 9191; no mezclar con `mcp-for-blender`.
+
+## Legion-IA: utility LAN de imágenes/vídeo 2D
+
+- Recurso documentado tras leer `\\LEGION\Legion-IA` (2026-12-24): ComfyUI `http://legion:8000` / `http://192.168.1.136:8000` y Ollama `http://legion:11434`; guía completa en `dev/legion_ia.md` y en `\\LEGION\Legion-IA\24-acceso-ia-lan.md`.
+- Verificado en vivo: HTTP 200 en `/system_stats` (ComfyUI 0.42.0, RTX 5080 Laptop 16 GB VRAM) y cola vacía. Se puede usar para imágenes 2D de prueba (conceptos, sprites provisionales, retratos, UI) cuando se necesite, sin exponer la API fuera de la LAN ni asumir que hay autenticación.
+- No se ha generado ninguna imagen para el juego todavía.
 
 ## Entorno local y cambios fuera del repo
 

@@ -21,6 +21,8 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Núcleo C++ actualizado a C++20; `llama.cpp` 1.2.0-dev compilado en Windows (estático `/MT`) y enlazado a `NativeLlamaBackend` + adaptador `NativeLLMBackend`; sin GGUF/modelo probado aún.
 - MCP configurados y conectados: Godot MCP (KeeVeeG, 386 herramientas), Godot AI (hi-godot, 47) y Blender MCP `mcp-for-blender` (14); ver `dev/mcp.md`.
 - Skills locales creadas en `.opencode/skills/`: `npc-memory-contract` y `blender-to-godot-glb`; selección de skills de terceros revisada en `dev/HANDOFF.md`.
+- Dirección visual confirmada: isométrico con pseudo-3D (edificios, exteriores e interiores), táctil Android, iluminación tradicional sin cel-shading y figuras graciosas ligeramente infantilizadas; decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
+- Utility LAN `\\LEGION\Legion-IA` (ComfyUI/Ollama) documentada y verificada para generar imágenes 2D de pruebas cuando se necesite; ver `dev/legion_ia.md`.
 
 ## Líneas de trabajo
 

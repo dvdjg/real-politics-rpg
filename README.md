@@ -1,6 +1,6 @@
 # retro-rpg — Arquitectura Narrativa y Ecosistema de Lore
 
-Base de datos viva, lorebook y motor de diseño de un CRPG en perspectiva cenital que combina narrativa densa, simulación de gestión/city-builder y crítica política al estatismo, corporativismo y clientelismo.
+Base de datos viva, lorebook y motor de diseño de un CRPG en perspectiva isométrica/cenital con pseudo-3D que combina narrativa densa, simulación de gestión/city-builder y crítica política al estatismo, corporativismo y clientelismo.
 
 El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 GB de RAM o más con Snapdragon 8 Gen 2 o superior, Steam Deck, móvil Android y navegador, con simulación fuerte de dinámicas humanas mediante IA (conversaciones, relaciones, emociones y comportamientos sociales). El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compatible con Android; la opción navegador se replantea más adelante.
 
@@ -8,6 +8,7 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 
 - Godot 4.8 stable en `E:\Programa\bin\Godot`; proyecto en `games/retro_rpg/godot-projects/real-politics/`.
 - Renderer Mobile para PC, Steam Deck y Android; override `gl_compatibility` para web.
+- Dirección visual confirmada: isométrico/pseudo-3D con edificios, exteriores e interiores, manejo táctil Android, iluminación tradicional (sin cel-shading) y figuras graciosas ligeramente infantilizadas. Decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
 - Arquitectura híbrida estructurado + LLM + Amo del Calabozo: ver `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md`.
 - MVP y fases: ver `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - Entorno, comandos y pruebas de exportación: ver `dev/godot.md`.
@@ -17,6 +18,7 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 - Skills locales del repo: `.opencode/skills/npc-memory-contract` y `.opencode/skills/blender-to-godot-glb`.
 - Estado actual, entorno, comandos y traspaso para otro hilo: ver `dev/HANDOFF.md`.
 - Motor de IA local para PC/Steam Deck con compatibilidad Android: ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
+- Utility LAN de generación de imágenes/vídeo 2D para pruebas (`\\LEGION\Legion-IA`, ComfyUI/Ollama): ver `dev/legion_ia.md`.
 
 ## Estructura multi-juego
 
