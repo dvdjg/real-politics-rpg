@@ -6,6 +6,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "native_core.h"
+#include "native_logger.h"
 #ifdef REAL_POLITICS_WITH_LLAMA
 #include "native_llama_backend.h"
 #endif
@@ -15,6 +16,7 @@ void initialize_real_politics_module(ModuleInitializationLevel p_level) {
 		return;
 	}
 	GDREGISTER_CLASS(NativeCore);
+	GDREGISTER_CLASS(NativeLogger);
 #ifdef REAL_POLITICS_WITH_LLAMA
 	GDREGISTER_CLASS(NativeLlamaBackend);
 #endif

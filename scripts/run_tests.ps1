@@ -1,0 +1,43 @@
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $PSScriptRoot
+$project = Join-Path $root "games\retro_rpg\godot-projects\real-politics"
+$gdext = Join-Path $project "gdextension"
+
+$python = Get-Command python -ErrorAction SilentlyContinue
+if (-not $python) { throw "python no está en PATH" }
+
+$godot = $env:GODOT_BIN
+if (-not $godot) {
+    $candidates = @(
+        "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe",
+        "E:\Programa\bin\Godot\Godot_v4.8-stable_win64.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) { $godot = $candidate; break }
+    }
+}
+if (-not $godot) { throw "GODOT_BIN no está definido y no se encontró Godot 4.8" }
+
+Push-Location $gdext
+try {
+    & $python.Source -m SCons tests -j8
+    if ($LASTEXITCODE -ne 0) { throw "falló la compilación de tests C++" }
+    $testExe = Join-Path $gdext "_build\tests\jsonl_logger_tests.exe"
+    if (-not (Test-Path -LiteralPath $testExe)) { throw "no se encontró $testExe" }
+    & $testExe
+    if ($LASTEXITCODE -ne 0) { throw "fallaron los tests C++" }
+} finally {
+    Pop-Location
+}
+
+& $godot --headless --path $project --import | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "falló godot --import" }
+
+$smokeOutput = & $godot --headless --path $project --script res://tests/phase0_smoke.gd 2>&1 | Out-String
+Write-Output $smokeOutput
+if ($LASTEXITCODE -ne 0 -or $smokeOutput -notmatch "PHASE0_SMOKE_OK") {
+    throw "falló el smoke test de Godot/C++"
+}
+
+Write-Output "TESTS_OK"

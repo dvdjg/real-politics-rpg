@@ -22,6 +22,29 @@ env.Append(CPPPATH=["src/"])
 VariantDir("_build", "src", duplicate=0)
 sources = Glob("_build/*.cpp")
 
+test_env = env.Clone()
+test_env["LIBS"] = []
+test_env["LIBPATH"] = []
+test_env["CPPDEFINES"] = []
+test_env["CPPPATH"] = ["tests/third_party", "src"]
+test_env["CCFLAGS"] = []
+test_env["LINKFLAGS"] = []
+if env.get("is_msvc", False):
+	test_env["CXXFLAGS"] = ["/std:c++20", "/EHsc"]
+else:
+	test_env["CXXFLAGS"] = ["-std=c++20", "-fexceptions"]
+if env["platform"] == "windows":
+	test_env.Append(LIBS=["psapi"])
+else:
+	test_env.Append(LIBS=["pthread"])
+test_main_object = test_env.Object("_build/tests/test_jsonl_logger", "tests/test_jsonl_logger.cpp")
+test_logger_object = test_env.Object("_build/tests/jsonl_logger_test", "src/jsonl_logger.cpp")
+test_program = test_env.Program(
+	"_build/tests/jsonl_logger_tests",
+	[test_main_object, test_logger_object],
+)
+Alias("tests", test_program)
+
 if env["platform"] == "windows":
 	llama_build = "_build/llama-windows"
 	if not os.path.isdir(os.path.join(llama_build, "src")):
@@ -31,9 +54,11 @@ if env["platform"] == "windows":
 	env.Append(CPPPATH=["deps/llama.cpp/include", "deps/llama.cpp/ggml/include"])
 	env.Append(CPPDEFINES=["REAL_POLITICS_WITH_LLAMA"])
 	env.Append(LIBPATH=[os.path.join(llama_build, "src"), os.path.join(llama_build, "ggml", "src")])
-	env.Append(LIBS=["llama", "ggml", "ggml-cpu", "ggml-base", "advapi32"])
+	env.Append(LIBS=["llama", "ggml", "ggml-cpu", "ggml-base", "advapi32", "psapi"])
 else:
 	sources = [source for source in sources if not str(source).endswith("native_llama_backend.cpp")]
+	if env["platform"] == "linux":
+		env.Append(LIBS=["pthread"])
 
 suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
 lib_filename = "{}{}{}{}".format(env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX"))
