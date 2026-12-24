@@ -66,6 +66,12 @@ def main() -> int:
     if PRESET_NAME not in MANIFEST.read_text(encoding="utf-8"):
         print(f"PHASE6_PC_FAIL preset_ausente={PRESET_NAME}")
         return 1
+    expected_main_scene = "res://scenes/scn_town_phase2_smoke.tscn"
+    project_text_before = (PROJECT_DIR / "project.godot").read_text(encoding="utf-8")
+    main_scene_match = re.search(r'run/main_scene="([^"]+)"', project_text_before)
+    if main_scene_match is None or main_scene_match.group(1) != expected_main_scene:
+        print(f"PHASE6_PC_FAIL main_scene_inesperado={main_scene_match.group(1) if main_scene_match else 'ausente'}; se esperaba {expected_main_scene}")
+        return 1
     gdext = PROJECT_DIR / "gdextension"
     if not args.skip_ext:
         scons = run([sys.executable, "-m", "SCons", "platform=windows", "target=template_release", "arch=x86_64", f"-j{args.jobs}"], gdext, 900.0)

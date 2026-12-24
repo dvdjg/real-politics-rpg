@@ -210,6 +210,25 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:]}
 
 
+def run_hardware_mode(godot: Path, mode_env: str, marker_ok: str, marker_fail: str, timeout: float) -> dict:
+    env = voice_environment()
+    env[mode_env] = "1"
+    selected_exe = active_exe()
+    if selected_exe.is_file():
+        command = [str(selected_exe), "--", "--voice-spike"]
+        runner = selected_exe.name
+    else:
+        command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
+        runner = "godot"
+    result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    output = (result.stdout or "") + (result.stderr or "")
+    markers = [line for line in output.splitlines() if line.startswith("VOICE_SPIKE_")]
+    ok = result.returncode == 0 and marker_ok in output and marker_fail not in output
+    if not ok:
+        markers = [line for line in output.splitlines() if marker_fail in line or "WASAPI" in line or "ERROR" in line][-6:] + markers[-4:]
+    return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": markers[-8:]}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install-voice", action="store_true")
@@ -217,6 +236,7 @@ def main() -> int:
     parser.add_argument("--selftest", action="store_true")
     parser.add_argument("--skip-llm", action="store_true")
     parser.add_argument("--skip-ui", action="store_true")
+    parser.add_argument("--skip-hardware", action="store_true", help="No ejecutar captura/PTT con micrófono real")
     parser.add_argument("--use-exe", action="store_true", help="Probar el .exe exportado (si existe) para la UI")
     parser.add_argument("--godot", type=Path, default=DEFAULT_GODOT)
     parser.add_argument("--ui-timeout", type=float, default=150.0)
@@ -253,11 +273,19 @@ def main() -> int:
     if not args.skip_ui:
         report["ui"] = run_ui_autoplay(args.godot, args.use_exe, args.ui_timeout)
         print(f"VOICE_SELFTEST ui={report['ui']['ok']} runner={report['ui']['runner']} markers={report['ui']['markers']}")
+    if not args.skip_hardware:
+        report["switch_capture"] = run_hardware_mode(args.godot, "RP_VOICE_SWITCH_CAPTURE_TEST", "VOICE_SPIKE_SWITCH_CAPTURE_OK", "VOICE_SPIKE_SWITCH_CAPTURE_FAIL", 90.0)
+        print(f"VOICE_SELFTEST switch_capture={report['switch_capture']['ok']} runner={report['switch_capture']['runner']} markers={report['switch_capture']['markers']}")
+        report["ptt_flow"] = run_hardware_mode(args.godot, "RP_VOICE_PTT_FLOW_TEST", "VOICE_SPIKE_PTT_FLOW_OK", "VOICE_SPIKE_PTT_FLOW_FAIL", 60.0)
+        print(f"VOICE_SELFTEST ptt_flow={report['ptt_flow']['ok']} runner={report['ptt_flow']['runner']} markers={report['ptt_flow']['markers']}")
     checks = [report["rules"]["ok"], report["audio_loop"]["ok"]]
     if "llm" in report:
         checks.append(report["llm"]["ok"])
     if "ui" in report:
         checks.append(report["ui"]["ok"])
+    for key in ("switch_capture", "ptt_flow"):
+        if key in report:
+            checks.append(report[key]["ok"])
     ok = all(checks)
     report["ok"] = ok
     REPORT.parent.mkdir(parents=True, exist_ok=True)
