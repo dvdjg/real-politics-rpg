@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import agent_coord
+
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "games" / "retro_rpg" / "godot-projects" / "real-politics"
 LOG_DIR = PROJECT / "builds" / "logs"
@@ -32,6 +34,7 @@ WINGET_LINKS = r"C:\Users\David\AppData\Local\Microsoft\WinGet\Links"
 GODOT_AI_HTTP_PORT = 8642
 GODOT_AI_WS_PORT = 9500
 BLENDER_MCP_PORT = 9876
+GAME_CONTROL_PORT = 8766
 TRACE_ERROR_MARKERS = {
     "blender": ["Traceback (most recent call last)"],
     "godot-editor": [
@@ -120,13 +123,15 @@ def find_godot_editor() -> dict[str, object] | None:
     return None
 
 
-def find_godot_game(scene: str = DEFAULT_GAME_SCENE) -> dict[str, object] | None:
+def find_godot_game(scene: str = "") -> dict[str, object] | None:
     scene_lower = scene.lower()
     for proc in list_ui_processes():
         if not is_godot(proc) or not is_visible(proc):
             continue
         cmd = command_of(proc)
-        if "--headless" not in cmd and "--scene" in cmd and scene_lower in cmd:
+        if "--headless" in cmd or "--scene" not in cmd:
+            continue
+        if scene_lower == "" or scene_lower in cmd:
             return proc
     return None
 
@@ -137,7 +142,7 @@ def find_existing(target: str, scene: str = DEFAULT_GAME_SCENE) -> dict[str, obj
     if target == "godot-editor":
         return find_godot_editor()
     if target == "godot-game":
-        return find_godot_game(scene)
+        return find_godot_game("")
     return None
 
 
@@ -149,17 +154,18 @@ def log_path_for(target: str) -> Path:
     return GODOT_GAME_LOG
 
 
-def build_child_environment() -> dict[str, str]:
+def build_child_environment(extra: dict[str, str] | None = None) -> dict[str, str]:
     environment = os.environ.copy()
-    if os.name != "nt":
-        return environment
-    parts = [part for part in environment.get("PATH", "").split(";") if part]
-    filtered = [part for part in parts if part.lower() != WINGET_LINKS.lower()]
-    environment["PATH"] = ";".join([WINGET_LINKS, *filtered])
+    if os.name == "nt":
+        parts = [part for part in environment.get("PATH", "").split(";") if part]
+        filtered = [part for part in parts if part.lower() != WINGET_LINKS.lower()]
+        environment["PATH"] = ";".join([WINGET_LINKS, *filtered])
+    if extra:
+        environment.update(extra)
     return environment
 
 
-def launch_detached(command: list[str], log_path: Path) -> None:
+def launch_detached(command: list[str], log_path: Path, extra_env: dict[str, str] | None = None) -> int:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     flags = 0
     if os.name == "nt":
@@ -168,16 +174,65 @@ def launch_detached(command: list[str], log_path: Path) -> None:
         header = f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} | {command} ===\n"
         log_file.write(header.encode("utf-8"))
         log_file.flush()
-        subprocess.Popen(
+        process = subprocess.Popen(
             command,
             cwd=str(ROOT),
-            env=build_child_environment(),
+            env=build_child_environment(extra_env),
             stdin=subprocess.DEVNULL,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             creationflags=flags,
             close_fds=True,
         )
+    return int(process.pid)
+
+
+def register_session_instance(target: str, proc: dict[str, object], purpose: str = "") -> str:
+    purposes = {
+        "blender": "Blender visible de trabajo/qa",
+        "godot-editor": "Editor Godot visible del proyecto",
+        "godot-game": "Ventana visible del juego para QA/simulación",
+    }
+    return agent_coord.register_instance(
+        program=target,
+        pid=int(proc.get("id", 0) or 0),
+        owner=os.environ.get("RP_AGENT_ID", "").strip() or "unassigned",
+        purpose=purpose or purposes.get(target, target),
+        command=str(proc.get("command_line") or ""),
+        log=str(log_path_for(target).relative_to(ROOT)),
+        reuse_key=target,
+        control_port=GAME_CONTROL_PORT if target == "godot-game" else None,
+        instance_id=target,
+    )
+
+
+def control_command(command: str, params: dict[str, object] | None = None, timeout: float = 120.0) -> dict[str, object]:
+    request_id = f"rp-{time.time_ns()}"
+    payload = {"id": request_id, "command": command, "params": params or {}}
+    with socket.create_connection(("127.0.0.1", GAME_CONTROL_PORT), timeout=3.0) as connection:
+        connection.settimeout(timeout)
+        connection.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+        buffer = b""
+        while b"\n" not in buffer:
+            chunk = connection.recv(65536)
+            if not chunk:
+                break
+            buffer += chunk
+        if not buffer:
+            raise RuntimeError("la instancia de juego cerró la conexión de control")
+        line = buffer.split(b"\n", 1)[0].decode("utf-8", errors="replace")
+    response = json.loads(line)
+    if not isinstance(response, dict):
+        raise RuntimeError("respuesta de control inválida")
+    return response
+
+
+def control_available() -> bool:
+    try:
+        response = control_command("ping", timeout=3.0)
+        return bool(response.get("ok", False))
+    except (OSError, RuntimeError, json.JSONDecodeError):
+        return False
 
 
 def port_open(port: int, host: str = "127.0.0.1", timeout: float = 0.5) -> bool:
@@ -219,11 +274,13 @@ def verify_target(target: str, timeout: float = 30.0) -> tuple[bool, str]:
         proc = find_godot_game()
         if proc is None:
             return False, "ventana de juego ausente"
+        if not wait_for_port(GAME_CONTROL_PORT, min(timeout, 8.0)):
+            return False, f"control de instancia no escucha en {GAME_CONTROL_PORT} (relanzar con ui_sessions para habilitar reuso)"
         log_text = read_log_tail(GODOT_GAME_LOG)
         for marker in TRACE_ERROR_MARKERS["godot-game"]:
             if marker in log_text:
                 return False, f"log contiene {marker!r}"
-        return True, f"pid={proc.get('id')} log={GODOT_GAME_LOG.relative_to(ROOT)}"
+        return True, f"pid={proc.get('id')} control={GAME_CONTROL_PORT} log={GODOT_GAME_LOG.relative_to(ROOT)}"
     if target == "blender":
         if not wait_for_port(BLENDER_MCP_PORT, timeout):
             return False, f"MCP Blender no escucha en {BLENDER_MCP_PORT}"
@@ -253,21 +310,24 @@ def verify_target(target: str, timeout: float = 30.0) -> tuple[bool, str]:
 def ensure(target: str, blender_bin: str, godot_bin: str, blend_path: str, scene: str, wait: float) -> int:
     existing = find_existing(target, scene)
     if existing is not None:
+        register_session_instance(target, existing)
         print(f"UI_REUSE {target} pid={existing.get('id')} window={existing.get('window')!r}")
     else:
+        extra_env: dict[str, str] = {}
         if target == "blender":
             command = [blender_bin, blend_path]
         elif target == "godot-editor":
             command = [godot_bin, "--path", str(PROJECT), "--editor"]
         elif target == "godot-game":
             command = [godot_bin, "--path", str(PROJECT), "--scene", scene]
+            extra_env = {"RP_SESSION_CONTROL": "1", "RP_SESSION_CONTROL_PORT": str(GAME_CONTROL_PORT)}
         else:
             raise ValueError(f"target UI desconocido: {target}")
-        launch_detached(command, log_path_for(target))
+        launched_pid = launch_detached(command, log_path_for(target), extra_env)
         opened = wait_for_window(target, scene, wait)
         if opened is None:
-            print(f"UI_OPEN_FAILED {target} log={log_path_for(target)}", file=sys.stderr)
-            return 1
+            opened = {"id": launched_pid, "window": "", "command_line": " ".join(command)}
+        register_session_instance(target, opened)
         print(f"UI_OPENED {target} pid={opened.get('id')} window={opened.get('window')!r} log={log_path_for(target)}")
     verified, detail = verify_target(target, timeout=max(wait, 5.0))
     if not verified:
@@ -340,21 +400,27 @@ def print_status() -> int:
     processes = list_ui_processes()
     if not processes:
         print("UI_STATUS none")
-        return 0
-    for proc in processes:
-        print(
-            "UI_PROCESS name=%s pid=%s visible=%s window=%r command=%s"
-            % (proc.get("name"), proc.get("id"), is_visible(proc), proc.get("window"), proc.get("command_line"))
-        )
+    else:
+        for proc in processes:
+            print(
+                "UI_PROCESS name=%s pid=%s visible=%s window=%r command=%s"
+                % (proc.get("name"), proc.get("id"), is_visible(proc), proc.get("window"), proc.get("command_line"))
+            )
+        for target in ("blender", "godot-editor", "godot-game"):
+            existing = find_existing(target)
+            if existing is not None:
+                register_session_instance(target, existing)
+    print(agent_coord.status_text())
     return 0
 
 
 def run_trace_check() -> int:
     failures = 0
-    print("TRACE_STATUS ports: blender=%s godot_ai_http=%s godot_ai_ws=%s" % (
+    print("TRACE_STATUS ports: blender=%s godot_ai_http=%s godot_ai_ws=%s game_control=%s" % (
         port_open(BLENDER_MCP_PORT),
         port_open(GODOT_AI_HTTP_PORT),
         port_open(GODOT_AI_WS_PORT),
+        port_open(GAME_CONTROL_PORT),
     ))
     for target in ("blender", "godot-editor", "godot-game"):
         if find_existing(target) is None:
@@ -403,7 +469,7 @@ def main() -> int:
     if args.command == "trace":
         return run_trace_check()
     if args.command == "ensure":
-        targets = ["blender", "godot-editor"] if args.target == "all" else [args.target]
+        targets = ["blender", "godot-editor", "godot-game"] if args.target == "all" else [args.target]
         status = 0
         for target in targets:
             status = max(status, ensure(target, args.blender_bin, args.godot_bin, args.blend_path, args.scene, args.wait))

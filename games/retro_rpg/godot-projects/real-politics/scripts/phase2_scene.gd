@@ -715,7 +715,7 @@ func _run_autotest() -> void:
 	for required_token in ["\"event_id\":\"scene_loaded\"", "\"event_id\":\"interaction\"", "\"event_id\":\"save\"", "\"event_id\":\"load\"", "\"event_id\":\"fps\"", "\"event_id\":\"telemetry\"", "load_ms=", "\"ram_mb\":", "favor=1"]:
 		if trace_text.find(required_token) < 0:
 			_record_error("traza JSONL sin token requerido: %s" % required_token)
-	var screenshot_path := OS.get_environment("PHASE2_SCREENSHOT")
+	var screenshot_path := _screenshot_path()
 	if screenshot_path != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		var image := get_viewport().get_texture().get_image()
@@ -723,18 +723,41 @@ func _run_autotest() -> void:
 		var save_error := image.save_png(screenshot_path)
 		if save_error != OK:
 			_record_error("captura falló: %s" % error_string(save_error))
+	var summary := ""
+	var exit_code := 1
 	if _errors.is_empty():
-		print("PHASE2_SMOKE_OK favor=%d interactions=%d data=%s door=%s trace=%s" % [
+		summary = "PHASE2_SMOKE_OK favor=%d interactions=%d data=%s door=%s trace=%s" % [
 			int(_rule.call("get_favor")),
 			int(_rule.call("get_interactions")),
 			str(_rule.call("is_data_unlocked")),
 			str(_rule.call("is_door_unlocked")),
 			TRACE_PATH,
-		])
+		]
+		print(summary)
+		exit_code = 0
 	else:
-		push_error("PHASE2_SMOKE_FAIL: " + "; ".join(_errors))
+		summary = "PHASE2_SMOKE_FAIL: " + "; ".join(_errors)
+		push_error(summary)
 	_shutdown_logger()
-	get_tree().quit(0 if _errors.is_empty() else 1)
+	_finish_autotest(exit_code, summary)
+
+func _session_control() -> Node:
+	return get_node_or_null("/root/SessionControl")
 
 func _is_autotest() -> bool:
-	return OS.get_cmdline_user_args().has("--autotest") or OS.get_environment("PHASE2_AUTOTEST") == "1"
+	if OS.get_cmdline_user_args().has("--autotest") or OS.get_environment("PHASE2_AUTOTEST") == "1":
+		return true
+	var control := _session_control()
+	return control != null and control.has_method("is_autotest_requested") and bool(control.call("is_autotest_requested"))
+
+func _screenshot_path() -> String:
+	var control := _session_control()
+	if control != null and control.has_method("is_autotest_requested") and bool(control.call("is_autotest_requested")):
+		return str(control.call("get_screenshot_path"))
+	return OS.get_environment("PHASE2_SCREENSHOT")
+
+func _finish_autotest(exit_code: int, summary: String) -> void:
+	var control := _session_control()
+	if control != null and control.has_method("finish_autotest") and bool(control.call("finish_autotest", exit_code, summary)):
+		return
+	get_tree().quit(exit_code)

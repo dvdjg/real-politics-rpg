@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""Ejecuta una escena Godot, captura una captura visible y la revisa con VLM local (Legion-IA).
+"""Captura una escena Godot y la revisa con VLM local, reutilizando la instancia visible abierta.
 
-Uso:
-  python scripts/tools/visual_feedback.py \
-      --scene res://scenes/scn_town_phase2_smoke.tscn \
-      --context "Escena Fase 2 tras ajustar UI" \
-      --focus "¿Hay solapamientos o elementos flotantes?"
-
-Por defecto ejecuta la escena visible con `--autotest`, guarda la captura en
-`builds/reviews/<escena>.png`, el log de Godot en `builds/logs/visual_feedback.log`
-y el informe VLM en `builds/reviews/<escena>.md`. No usa servicios en la nube.
+No abre una ventana nueva por captura: usa SessionControl (puerto 8766) de la ventana
+gestionada por `ui_sessions.py`, ejecuta el autotest dentro de esa misma instancia, guarda
+la captura y restaura la escena original. Después lanza la revisión VLM local de Legion-IA.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -23,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "games" / "retro_rpg" / "godot-projects" / "real-politics"
 TOOLS = ROOT / "scripts" / "tools"
 REVIEW_DIR = ROOT / "builds" / "reviews"
-LOG_PATH = PROJECT / "builds" / "logs" / "visual_feedback.log"
+LOG_DIR = PROJECT / "builds" / "logs"
+LOG_PATH = LOG_DIR / "visual_feedback.log"
 DEFAULT_GODOT = r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe"
 
 
@@ -35,13 +31,16 @@ def scene_slug(scene: str) -> str:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scene", default="res://scenes/scn_town_phase2_smoke.tscn")
     parser.add_argument("--godot-bin", default=os.environ.get("GODOT_BIN", DEFAULT_GODOT))
     parser.add_argument("--screenshot", type=Path, default=None)
     parser.add_argument("--report", type=Path, default=None)
-    parser.add_argument("--no-capture", action="store_true", help="Revisar una captura existente sin relanzar Godot")
-    parser.add_argument("--expect", default=None, help="Marcador de éxito en stdout de Godot (por defecto se infiere)")
+    parser.add_argument("--no-capture", action="store_true", help="Revisar una captura existente sin ejecutar la escena")
+    parser.add_argument("--expect", default=None, help="Marcador de éxito (por defecto se infiere)")
     parser.add_argument("--preset", default="scene")
     parser.add_argument("--context", default="")
     parser.add_argument("--focus", default="")
@@ -58,47 +57,44 @@ def main() -> int:
     report = report if report.is_absolute() else ROOT / report
     screenshot.parent.mkdir(parents=True, exist_ok=True)
     report.parent.mkdir(parents=True, exist_ok=True)
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
 
     if not args.no_capture:
+        import ui_sessions
+
+        ensured = ui_sessions.ensure("godot-game", ui_sessions.DEFAULT_BLENDER, args.godot_bin, str(ui_sessions.DEFAULT_BLEND), ui_sessions.DEFAULT_GAME_SCENE, 30.0)
+        if ensured != 0:
+            print("VISUAL_FEEDBACK_FAIL no hay instancia visible con SessionControl; ejecuta ui_sessions.py ensure godot-game", file=sys.stderr)
+            return 1
+        try:
+            response = ui_sessions.control_command(
+                "run_autotest",
+                {"scene": args.scene, "screenshot": str(screenshot)},
+                timeout=args.timeout,
+            )
+        except (OSError, RuntimeError, json.JSONDecodeError) as exc:
+            print(f"VISUAL_FEEDBACK_FAIL control de instancia: {exc}", file=sys.stderr)
+            return 1
+        LOG_PATH.write_text(json.dumps(response, ensure_ascii=False, indent=2), encoding="utf-8")
+        result = response.get("result", {}) if isinstance(response, dict) else {}
+        marker = str(result.get("marker", ""))
+        if not bool(response.get("ok", False)) or int(result.get("exit_code", 1)) != 0:
+            print(marker or json.dumps(response, ensure_ascii=False), file=sys.stderr)
+            print(f"VISUAL_FEEDBACK_FAIL autotest en instancia reutilizada log={LOG_PATH}", file=sys.stderr)
+            return 1
         expected = args.expect
         if expected is None:
             expected = "PHASE2_SMOKE_OK" if "phase2" in slug else "PHASE1_SMOKE_OK"
-        environment = os.environ.copy()
-        environment["PHASE1_SCREENSHOT"] = str(screenshot)
-        environment["PHASE2_SCREENSHOT"] = str(screenshot)
-        command = [
-            args.godot_bin,
-            "--path",
-            str(PROJECT),
-            "--scene",
-            args.scene,
-            "--",
-            "--autotest",
-        ]
-        result = subprocess.run(
-            command,
-            cwd=str(ROOT),
-            env=environment,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=args.timeout,
-        )
-        LOG_PATH.write_text(result.stdout or "", encoding="utf-8")
-        if result.returncode != 0 or expected not in (result.stdout or ""):
-            print(result.stdout or "")
-            print(f"VISUAL_FEEDBACK_FAIL: Godot no confirmó {expected} (rc={result.returncode}) log={LOG_PATH}", file=sys.stderr)
+        if expected not in marker:
+            print(f"VISUAL_FEEDBACK_FAIL marcador esperado {expected} no encontrado: {marker}", file=sys.stderr)
             return 1
         if not screenshot.is_file():
-            print(f"VISUAL_FEEDBACK_FAIL: no se creó la captura {screenshot}", file=sys.stderr)
+            print(f"VISUAL_FEEDBACK_FAIL no se creó la captura {screenshot}", file=sys.stderr)
             return 1
-        print(f"VISUAL_CAPTURE_OK scene={args.scene} screenshot={screenshot} log={LOG_PATH}")
+        print(f"VISUAL_CAPTURE_OK scene={args.scene} screenshot={screenshot} reused=true pid={result.get('pid', '')} log={LOG_PATH}")
 
     if not screenshot.is_file():
-        print(f"VISUAL_FEEDBACK_FAIL: no existe la captura {screenshot}", file=sys.stderr)
+        print(f"VISUAL_FEEDBACK_FAIL no existe la captura {screenshot}", file=sys.stderr)
         return 1
 
     command = [
@@ -133,7 +129,7 @@ def main() -> int:
     )
     print(review.stdout or "")
     if review.returncode != 0:
-        print(f"VISUAL_FEEDBACK_FAIL: falló la revisión VLM report={report}", file=sys.stderr)
+        print(f"VISUAL_FEEDBACK_FAIL falló la revisión VLM report={report}", file=sys.stderr)
         return 1
     print(f"VISUAL_FEEDBACK_OK screenshot={screenshot} report={report} meta={report.with_suffix('.json')}")
     return 0

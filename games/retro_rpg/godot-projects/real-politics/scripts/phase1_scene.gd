@@ -225,8 +225,9 @@ func _run_verification() -> void:
 			_target = _pawn.position
 			if _status_label != null:
 				_status_label.text = "Fase 1 · toca/arrastra el suelo para mover al personaje"
-		print("PHASE1_SMOKE_OK models=%d textures=%d" % [_models.size(), _textures.size()])
-		var screenshot_path := OS.get_environment("PHASE1_SCREENSHOT")
+		var summary := "PHASE1_SMOKE_OK models=%d textures=%d" % [_models.size(), _textures.size()]
+		print(summary)
+		var screenshot_path := _screenshot_path()
 		if screenshot_path != "" and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 			var image := get_viewport().get_texture().get_image()
@@ -235,11 +236,30 @@ func _run_verification() -> void:
 			if save_error == OK:
 				print("PHASE1_SCREENSHOT %s" % screenshot_path)
 		if _is_autotest():
-			get_tree().quit(0)
+			_finish_autotest(0, summary)
 	else:
-		push_error("PHASE1_SMOKE_FAIL: " + "; ".join(errors))
+		var failure := "PHASE1_SMOKE_FAIL: " + "; ".join(errors)
+		push_error(failure)
 		if _is_autotest():
-			get_tree().quit(1)
+			_finish_autotest(1, failure)
+
+func _session_control() -> Node:
+	return get_node_or_null("/root/SessionControl")
 
 func _is_autotest() -> bool:
-	return OS.get_cmdline_user_args().has("--autotest") or OS.get_environment("PHASE1_AUTOTEST") == "1"
+	if OS.get_cmdline_user_args().has("--autotest") or OS.get_environment("PHASE1_AUTOTEST") == "1":
+		return true
+	var control := _session_control()
+	return control != null and control.has_method("is_autotest_requested") and bool(control.call("is_autotest_requested"))
+
+func _screenshot_path() -> String:
+	var control := _session_control()
+	if control != null and control.has_method("is_autotest_requested") and bool(control.call("is_autotest_requested")):
+		return str(control.call("get_screenshot_path"))
+	return OS.get_environment("PHASE1_SCREENSHOT")
+
+func _finish_autotest(exit_code: int, summary: String) -> void:
+	var control := _session_control()
+	if control != null and control.has_method("finish_autotest") and bool(control.call("finish_autotest", exit_code, summary)):
+		return
+	get_tree().quit(exit_code)
