@@ -54,15 +54,17 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 - Comparar calidad y coste del modo reglas frente al modo LLM y fijar umbrales de cuándo se llama al modelo.
 - **Avance PC (2026-12-24)**: `NativeLLMBackend` con Qwen2.5-0.5B Q4 integrado en el turno de Marcelino de la app nativa (ChatML + GBNF + contrato C++20, fallback por reglas), turno en `Thread` con cancelación atómica; 10/10 JSON válidos y ~21 t/s en el spike aislado; `PC_APP_SMOKE_OK ... async_tested=true` en el `.exe`. Falta benchmark en Steam Deck y umbrales de calidad/coste. Evidencia en `docs/references/local_llm_phase5.md` y `pc_native_app.md`.
 
-### Fase 3 — Ampliación del MVP
+### Fase 3 — Ampliación del MVP (avance PC 2026-12-24: Amo del Calabozo en HUD)
 
 - Poblar el MVP con 10-20 NPCs y conversaciones 1 a 1 y en grupo pequeño.
 - Activar la evolución de relaciones, emociones y memoria entre sesiones.
 - Conectar el Amo del Calabozo a un backend y validar que no rompe hechos consolidados y que respeta el límite de 2 acciones por tick.
+- **Avance PC (2026-12-24)**: `DirectorAgent.run_tick` añade fallback determinista `rule_based_fallback` (`nudge_goal`/`inject_event`) cuando hay hilo estancado y el LLM no devuelve acciones válidas; el HUD PC tiene `Pulso del Amo del Calabozo` y el autotest exige 1–2 acciones (`DIRECTOR_AGENT_SMOKE_OK`, `PC_APP_SMOKE_OK ... director_actions=1`). Los 12 NPCs del lore están cargados y validados; falta usarlos en el turno/selector y conectar el LLM propio del Amo.
 
-### Fase 4 — Endurecimiento multiplataforma
+### Fase 4 — Endurecimiento multiplataforma (Steam Deck vía Proton con build Windows)
 
 - Añadir preset y pruebas de PC de escritorio; revisar Steam Deck, Android de gama alta y navegador.
+- **Decisión Steam Deck (2026-12-24)**: Steam Deck ejecuta la **versión Windows x86_64 mediante Proton** (Vulkan + CPU/AVX2); no se exige build Linux nativo. Pendiente: probar el `.exe`/DLL en la Steam Deck real y medir FPS/RAM/latencia; el preset Linux nativo queda opcional.
 - Medir FPS, RAM pico, tamaño de descarga y arranque en cada plataforma; optimizar carga de recursos y prompts.
 - Resolver firma release Android, PWA y publicación web.
 

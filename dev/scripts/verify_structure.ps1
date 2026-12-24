@@ -122,6 +122,7 @@ $required = @(
   "scripts\tools\export_lore_npcs.py",
   "games\retro_rpg\godot-projects\real-politics\scripts\core\npc_lore_loader.gd",
   "games\retro_rpg\godot-projects\real-politics\tests\npc_lore_loader_smoke.gd",
+  "games\retro_rpg\godot-projects\real-politics\tests\director_agent_smoke.gd",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\manifest.json",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\profiles.json",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\bonifacio.md",

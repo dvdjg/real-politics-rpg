@@ -79,6 +79,10 @@ var _pc_speed_button: Button
 var _pc_save_button: Button
 var _pc_load_button: Button
 var _pc_turn_button: Button
+var _pc_director_button: Button
+var _pc_director_label: Label
+var _pc_director: DirectorAgent
+var _pc_last_director_actions: int = 0
 var _pc_turn_thread: Thread
 var _pc_turn_in_progress: bool = false
 var _pc_turn_cancel_requested: bool = false
@@ -877,6 +881,7 @@ func _initialize_pc_app() -> void:
 	if not llm_ready:
 		_pc_backend = LLMBackend.new()
 	_pc_cycle = AgentDecisionCycle.new(_pc_backend)
+	_pc_director = DirectorAgent.new()
 	_build_pc_panel()
 	_update_pc_ui()
 	_log_event("pc_app_ready", "llm_ready=%s model=%s speed=x%.0f" % [str(llm_ready), model_path, PC_SPEEDS[_pc_speed_index]])
@@ -1051,11 +1056,25 @@ func _build_pc_panel() -> void:
 	_style_button(_pc_load_button, false)
 	_pc_load_button.pressed.connect(_on_pc_load_pressed)
 
+	_pc_director_button = Button.new()
+	_pc_director_button.name = "PcDirectorButton"
+	_pc_director_button.text = "Pulso del Amo del Calabozo"
+	column.add_child(_pc_director_button)
+	_style_button(_pc_director_button, false)
+	_pc_director_button.pressed.connect(_on_pc_director_pressed)
+
+	_pc_director_label = Label.new()
+	_pc_director_label.name = "PcDirectorLabel"
+	_pc_director_label.add_theme_font_size_override("font_size", 12)
+	_pc_director_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pc_director_label.text = "Amo del Calabozo: sin pulsos"
+	column.add_child(_pc_director_label)
+
 	_pc_dialogue_label = Label.new()
 	_pc_dialogue_label.name = "PcDialogueLabel"
 	_pc_dialogue_label.add_theme_font_size_override("font_size", 14)
 	_pc_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pc_dialogue_label.custom_minimum_size = Vector2(300.0, 74.0)
+	_pc_dialogue_label.custom_minimum_size = Vector2(300.0, 54.0)
 	_pc_dialogue_label.text = "Pulsa el turno de Marcelino para consultar su decisión."
 	column.add_child(_pc_dialogue_label)
 
@@ -1143,6 +1162,37 @@ func _on_pc_load_pressed() -> void:
 	else:
 		if _pc_dialogue_label != null:
 			_pc_dialogue_label.text = "No se pudo cargar la partida."
+
+func _on_pc_director_pressed() -> void:
+	run_pc_director_pulse()
+
+func run_pc_director_pulse() -> Dictionary:
+	if _pc_director == null or _pc_profile == null:
+		_record_error("Amo del Calabozo o perfil PC sin inicializar")
+		return {"acted": false, "actions": [], "backend": "none"}
+	var world_state := {
+		"chapter_id": "pc_demo",
+		"threads": [{"id": "tramite_puerta", "status": "active", "last_advanced_minute": _sim_minute - 300, "summary": "El trámite de la licencia de obra sigue atascado en la puerta"}],
+		"focus_character_ids": [_pc_profile.id],
+		"recent_key_events": ["El ciudadano espera respuesta junto a la puerta del ayuntamiento."],
+		"player_context": {"location_id": _pc_profile.current_location_id},
+		"trigger_reason": "pulso_pc",
+	}
+	var result := _pc_director.run_tick(_sim_minute, world_state, [_pc_profile])
+	var actions_value: Variant = result.get("actions", [])
+	var actions: Array = actions_value if actions_value is Array else []
+	_pc_last_director_actions = actions.size()
+	var types: Array[String] = []
+	for raw_action in actions:
+		if raw_action is Dictionary:
+			types.append(str((raw_action as Dictionary).get("type", "")))
+	if _pc_director_label != null:
+		_pc_director_label.text = "Amo: %d acción(es) [%s] · backend=%s" % [actions.size(), ", ".join(types), str(result.get("backend", ""))]
+	if _pc_dialogue_label != null and actions.is_empty():
+		_pc_dialogue_label.text = "El Amo del Calabozo no propone cambios en este pulso."
+		_pc_last_dialogue = _pc_dialogue_label.text
+	_log_event("director_pulse", "backend=%s actions=%d types=%s" % [str(result.get("backend", "")), actions.size(), str(types)])
+	return result
 
 func _build_pc_world_context() -> Dictionary:
 	return {
@@ -1285,6 +1335,16 @@ func _run_pc_autotest() -> void:
 			elif _pc_last_dialogue.strip_edges() == "":
 				_record_error("diálogo vacío tras cancelar el turno")
 			print("PC_APP_ASYNC_OK backend=%s action=%s" % [_pc_last_backend, _pc_last_action])
+	var director_actions := 0
+	if _pc_director != null and _pc_profile != null:
+		var director_result := run_pc_director_pulse()
+		var director_value: Variant = director_result.get("actions", [])
+		var director_list: Array = director_value if director_value is Array else []
+		director_actions = director_list.size()
+		if not bool(director_result.get("acted", false)):
+			_record_error("el Amo del Calabozo no actuó con el hilo estancado")
+		if director_actions < 1 or director_actions > DirectorAgent.MAX_ACTIONS_PER_TICK:
+			_record_error("acciones del Amo fuera de rango: %d" % director_actions)
 	if _pc_profile != null:
 		var saved_minute := _sim_minute
 		var saved_day := _sim_day
@@ -1313,7 +1373,7 @@ func _run_pc_autotest() -> void:
 		if capture_error != OK:
 			_record_error("captura PC falló: %s" % error_string(capture_error))
 	if _errors.is_empty():
-		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s lore_npcs=%d" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested), _pc_lore_profiles.size()])
+		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s lore_npcs=%d director_actions=%d" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested), _pc_lore_profiles.size(), director_actions])
 		_shutdown_logger()
 		get_tree().quit(0)
 		return

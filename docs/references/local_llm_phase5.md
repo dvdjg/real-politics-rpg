@@ -41,6 +41,10 @@ python scripts/tools/phase5_llm_spike.py --no-grammar --json-out builds/reviews/
 bash scripts/run_tests.sh
 ```
 
+## Steam Deck (decisión 2026-12-24)
+
+- Steam Deck se valida con la **versión Windows x86_64 ejecutada mediante Proton**, no con un build Linux nativo obligatorio. El binario Windows ya enlaza llama.cpp estático CPU/AVX2 y se ejecuta desde Steam como juego no-Steam. La compilación Linux nativa de llama.cpp/GDExtension queda opcional y sin iniciar; sigue pendiente medir tokens/s, RAM y latencia en la Steam Deck real.
+
 ## Límites y siguientes pasos
 
 - Respuestas del modelo de 0,5B: el JSON es válido con gramática, pero el diálogo y la elección de acción son pobres/repetitivos (mayoría `wait`); es un banco de pruebas de contrato, no calidad narrativa.

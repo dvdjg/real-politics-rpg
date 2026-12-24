@@ -8,7 +8,7 @@ status: "draft"
 
 ## Visión
 
-Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/retro_rpg/godot-projects/real-politics/`) y una línea creciente de capacidades de IA aplicables a aplicaciones PC y Android. El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compatible con **Android** (compilación nativa y export); la opción de navegador queda pospuesta y se replanteará más adelante. La hoja de ruta general coordina ambas líneas y sirve de punto de entrada a los roadmaps específicos, que se guardan en esta misma carpeta `roadmaps/`.
+Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/retro_rpg/godot-projects/real-politics/`) y una línea creciente de capacidades de IA aplicables a aplicaciones PC y Android. El foco actual de desarrollo es la **versión PC** (Windows low-spec y Steam Deck ejecutando la versión Windows vía Proton; Linux nativo opcional), manteniendo todo preparado y compatible con **Android** (compilación nativa y export); la opción de navegador queda pospuesta y se replanteará más adelante. La hoja de ruta general coordina ambas líneas y sirve de punto de entrada a los roadmaps específicos, que se guardan en esta misma carpeta `roadmaps/`.
 
 ## Estado actual (diciembre de 2026)
 

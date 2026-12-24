@@ -29,6 +29,13 @@ if ! printf '%s' "$SMOKE_OUTPUT" | grep -q "PHASE0_SMOKE_OK"; then
   exit 1
 fi
 
+DIRECTOR_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/director_agent_smoke.gd 2>&1)"
+printf '%s\n' "$DIRECTOR_OUTPUT"
+if ! printf '%s' "$DIRECTOR_OUTPUT" | grep -q "DIRECTOR_AGENT_SMOKE_OK"; then
+  echo "falló el smoke del Amo del Calabozo" >&2
+  exit 1
+fi
+
 LORE_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/npc_lore_loader_smoke.gd 2>&1)"
 printf '%s\n' "$LORE_OUTPUT"
 if ! printf '%s' "$LORE_OUTPUT" | grep -q "NPC_LORE_LOADER_OK"; then

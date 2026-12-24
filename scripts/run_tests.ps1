@@ -40,6 +40,12 @@ if ($LASTEXITCODE -ne 0 -or $smokeOutput -notmatch "PHASE0_SMOKE_OK") {
     throw "falló el smoke test de Godot/C++"
 }
 
+$directorOutput = & $godot --headless --path $project --script res://tests/director_agent_smoke.gd 2>&1 | Out-String
+Write-Output $directorOutput
+if ($LASTEXITCODE -ne 0 -or $directorOutput -notmatch "DIRECTOR_AGENT_SMOKE_OK") {
+    throw "falló el smoke del Amo del Calabozo"
+}
+
 $loreOutput = & $godot --headless --path $project --script res://tests/npc_lore_loader_smoke.gd 2>&1 | Out-String
 Write-Output $loreOutput
 if ($LASTEXITCODE -ne 0 -or $loreOutput -notmatch "NPC_LORE_LOADER_OK") {

@@ -127,6 +127,12 @@ func run_tick(sim_minute: int, world_state: Dictionary, profiles: Array) -> Dict
 		else:
 			backend_used = "rule_based_fallback"
 	var accepted_actions := validate_actions(raw_actions, view)
+	if accepted_actions.is_empty() and stagnation_detected:
+		var fallback_action := _fallback_stagnation_action(view)
+		var fallback_actions := validate_actions([fallback_action], view)
+		if not fallback_actions.is_empty():
+			accepted_actions = fallback_actions
+			backend_used = "rule_based_fallback"
 	var record := {
 		"sim_minute": sim_minute,
 		"actions": accepted_actions,
@@ -141,6 +147,31 @@ func run_tick(sim_minute: int, world_state: Dictionary, profiles: Array) -> Dict
 		"prompt": prompt,
 		"actions": accepted_actions,
 		"backend": backend_used,
+	}
+
+func _fallback_stagnation_action(view: Dictionary) -> Dictionary:
+	var characters_value: Variant = view.get("characters", [])
+	if characters_value is Array:
+		for raw_character in characters_value:
+			if raw_character is Dictionary:
+				var character_id := str((raw_character as Dictionary).get("id", ""))
+				if character_id != "":
+					return {
+						"type": ACTION_NUDGE_GOAL,
+						"character_id": character_id,
+						"goal": "Investigar el estancamiento de la trama y buscar una salida",
+						"priority": 6,
+						"duration_minutes": 60,
+						"reason": "Hilo estancado detectado por el fallback determinista del Amo del Calabozo",
+					}
+	return {
+		"type": ACTION_INJECT_EVENT,
+		"event_type": "stagnation_rumor",
+		"target_ids": [],
+		"severity": 1,
+		"payload": {"source": "director_rule_fallback"},
+		"duration_minutes": 30,
+		"reason": "Hilo estancado detectado por el fallback determinista del Amo del Calabozo",
 	}
 
 func build_prompt(view: Dictionary, deep_review: bool) -> Dictionary:

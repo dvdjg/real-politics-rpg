@@ -11,6 +11,11 @@ fecha_referencia: "2026-12"
 
 El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Steam Deck), manteniendo todo preparado y compilable para **Android** (consolas portátiles chinas con Snapdragon 8 Gen 2 o superior y 8 GB+ de RAM, y móviles). La opción de navegador (WebGPU/WebLLM) queda pospuesta y se replanteará más adelante; se conserva la nota técnica en [[roadmap_ia_generativa_web_android|roadmap_ia_generativa_web_android]].
 
+## Decisión Steam Deck 2026-12-24: build Windows vía Proton
+
+- El usuario confirmó que Steam Deck debe ejecutar la **versión Windows** del juego mediante **Proton** (Vulkan + CPU/AVX2), no un build Linux nativo obligatorio. El `.exe` release Windows ya existe (`builds/windows/real-politics.exe`, PCK incrustado + GDExtension con llama.cpp estático) y es el artefacto a probar en Steam Deck como juego no-Steam.
+- El build Linux nativo de llama.cpp/GDExtension y el preset Linux quedan **opcionales y no bloqueantes**; las menciones a Linux en este roadmap se conservan como alternativa, pero la validación de Steam Deck se hace con Proton sobre el binario Windows.
+
 ## Decisión propuesta: un solo runtime portable basado en llama.cpp + GGUF
 
 La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam Deck y Android es usar **llama.cpp con modelos GGUF** detrás de una interfaz propia `LLMBackend` (ya existente en el esqueleto Godot), con un wrapper nativo común y selección de backend por plataforma en tiempo de ejecución.

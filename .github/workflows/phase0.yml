@@ -62,6 +62,11 @@ jobs:
           OUTPUT="$(godot --headless --path "$PROJECT" --script res://tests/phase0_smoke.gd 2>&1)"
           echo "$OUTPUT"
           echo "$OUTPUT" | grep -q "PHASE0_SMOKE_OK"
+      - name: Run DirectorAgent smoke
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          godot --headless --path "$PROJECT" --script res://tests/director_agent_smoke.gd 2>&1 | tee /tmp/director_agent.log
+          grep -q "DIRECTOR_AGENT_SMOKE_OK" /tmp/director_agent.log
       - name: Run NPC lore loader smoke
         run: |
           PROJECT=games/retro_rpg/godot-projects/real-politics
