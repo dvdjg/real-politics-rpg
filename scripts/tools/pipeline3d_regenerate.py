@@ -47,10 +47,12 @@ GENERATED_GLBS = [
     "msh_prop_official_car_lod00.glb",
     "msh_char_knight_lod00.glb",
     "msh_char_mage_lod00.glb",
+    "msh_char_marcelino_lod00.glb",
 ]
 CHARACTER_SUBRESOURCE = {
     "msh_char_knight_lod00.glb": "PATH:GEO_Char_Knight/Rig/Skeleton3D",
     "msh_char_mage_lod00.glb": "PATH:GEO_Char_Mage/Rig/Skeleton3D",
+    "msh_char_marcelino_lod00.glb": "PATH:GEO_Char_Marcelino/Rig/Skeleton3D",
 }
 BONE_MAP_RES = "res://assets/rigs/res_rig_kaykit_humanoid.tres"
 
@@ -114,6 +116,7 @@ def blender_arguments() -> list[str]:
         "--mage-source", str(RAW_DIR / "Mage.glb"),
         "--knight-output", str(MODELS / GENERATED_GLBS[2]),
         "--mage-output", str(MODELS / GENERATED_GLBS[3]),
+        "--marcelino-output", str(MODELS / GENERATED_GLBS[4]),
         "--manifest", str(PIPELINE_ASSETS / "blender_manifest.json"),
     ]
 
@@ -215,6 +218,9 @@ def main() -> int:
             raise RuntimeError("Godot no confirmó PIPELINE3D_SETUP_OK")
         configure_godot_imports()
         run_godot(args.godot_bin, ["--import"], "import-2", timeout=180.0)
+        marcelino_setup = run_godot(args.godot_bin, ["--script", "res://tests/marcelino_setup.gd"], "marcelino-setup", timeout=120.0)
+        if "MARCELINO_SETUP_OK" not in (marcelino_setup.stdout or ""):
+            raise RuntimeError("Godot no confirmó MARCELINO_SETUP_OK")
         godot_result = run_godot(args.godot_bin, ["--scene", "res://scenes/scn_pipeline3d_smoke.tscn", "--", "--autotest"], "pipeline3d-smoke", timeout=120.0)
         output = godot_result.stdout or ""
         lines = [line for line in output.splitlines() if "PIPELINE3D_SMOKE_OK" in line]
@@ -244,6 +250,7 @@ def main() -> int:
             "machine": str((MODELS / GENERATED_GLBS[1]).relative_to(ROOT)),
             "knight": str((MODELS / GENERATED_GLBS[2]).relative_to(ROOT)),
             "mage": str((MODELS / GENERATED_GLBS[3]).relative_to(ROOT)),
+            "marcelino": str((MODELS / GENERATED_GLBS[4]).relative_to(ROOT)),
             "bone_map": "games/retro_rpg/godot-projects/real-politics/assets/rigs/res_rig_kaykit_humanoid.tres",
         },
         "blender": blender_manifest,
@@ -253,6 +260,8 @@ def main() -> int:
             "log": str(GODOT_LOG.relative_to(ROOT)),
             "retarget_node": "GeneralSkeleton",
             "shared_clips": ["idle", "walk", "talk"],
+            "marcelino_animation": "res://assets/animations/res_anim_humanoid_core.tres",
+            "marcelino_setup": "tests/marcelino_setup.gd",
         },
     }
     manifest_path = PIPELINE_ASSETS / "pipeline_manifest.json"

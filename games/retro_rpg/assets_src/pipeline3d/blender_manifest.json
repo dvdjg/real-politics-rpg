@@ -78,6 +78,66 @@
       "MAT_Car_Trim"
     ]
   },
+  "marcelino": {
+    "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_marcelino_lod00.glb",
+    "root": "GEO_Char_Marcelino",
+    "armature": "Rig",
+    "mesh": "GEO_Marcelino_Body",
+    "materials": [
+      "MAT_Marcelino_Blush",
+      "MAT_Marcelino_BrowMoustache",
+      "MAT_Marcelino_CapBlue",
+      "MAT_Marcelino_CapVisor",
+      "MAT_Marcelino_EyeWhite",
+      "MAT_Marcelino_Gold",
+      "MAT_Marcelino_HairGrey",
+      "MAT_Marcelino_IrisBlue",
+      "MAT_Marcelino_Mouth",
+      "MAT_Marcelino_Pupil",
+      "MAT_Marcelino_Shirt",
+      "MAT_Marcelino_Shoes",
+      "MAT_Marcelino_Skin",
+      "MAT_Marcelino_SkinNose",
+      "MAT_Marcelino_SuitNavy",
+      "MAT_Marcelino_TieBlue",
+      "MAT_Marcelino_Trouser"
+    ],
+    "bones": [
+      "root",
+      "hips",
+      "spine",
+      "chest",
+      "head",
+      "upperarm.l",
+      "upperarm.r",
+      "lowerarm.l",
+      "lowerarm.r",
+      "wrist.l",
+      "wrist.r",
+      "upperleg.l",
+      "upperleg.r",
+      "lowerleg.l",
+      "lowerleg.r",
+      "foot.l",
+      "foot.r",
+      "toes.l",
+      "toes.r"
+    ],
+    "bounds": {
+      "min": [
+        -0.8979,
+        -0.3539,
+        -0.0
+      ],
+      "max": [
+        0.8979,
+        0.235,
+        1.785
+      ]
+    },
+    "reference": "games/retro_rpg/assets_src/storyboards/sb_town_marcelino_estados_v01.png",
+    "animations_in_blender": false
+  },
   "characters": [
     {
       "source": "E:\\Programa\\AI\\real-politics-rpg\\builds\\downloads\\kaykit-adventurers-1.0\\Knight.glb",

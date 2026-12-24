@@ -50,6 +50,13 @@ if ! printf '%s' "$PIPELINE3D_OUTPUT" | grep -q "PIPELINE3D_SMOKE_OK"; then
   exit 1
 fi
 
+MARCELINO_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --scene res://scenes/scn_marcelino_showcase.tscn -- --autotest 2>&1)"
+printf '%s\n' "$MARCELINO_OUTPUT"
+if ! printf '%s' "$MARCELINO_OUTPUT" | grep -q "MARCELINO_SHOWCASE_OK"; then
+  echo "falló el smoke del modelo Marcelino" >&2
+  exit 1
+fi
+
 PLAYER_SIM_OUTPUT="$("$PYTHON_BIN" "$ROOT/scripts/tools/player_simulate.py" --headless --godot-bin "$GODOT_BIN" 2>&1)"
 printf '%s\n' "$PLAYER_SIM_OUTPUT"
 if ! printf '%s' "$PLAYER_SIM_OUTPUT" | grep -q "PLAYER_SIM_OK"; then

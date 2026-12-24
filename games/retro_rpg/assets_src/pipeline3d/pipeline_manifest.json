@@ -1,7 +1,7 @@
 {
   "tool": "pipeline3d_regenerate",
-  "created_at": "2026-12-24T16:20:21",
-  "elapsed_seconds": 36.15,
+  "created_at": "2026-12-24T17:46:11",
+  "elapsed_seconds": 26.14,
   "third_party": {
     "pack": "KayKit Character Pack: Adventurers 1.0",
     "author": "Kay Lousberg (kaylousberg.com)",
@@ -33,6 +33,7 @@
     "machine": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_prop_official_car_lod00.glb",
     "knight": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_knight_lod00.glb",
     "mage": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_mage_lod00.glb",
+    "marcelino": "games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_marcelino_lod00.glb",
     "bone_map": "games/retro_rpg/godot-projects/real-politics/assets/rigs/res_rig_kaykit_humanoid.tres"
   },
   "blender": {
@@ -114,6 +115,66 @@
         "MAT_Car_Beacon",
         "MAT_Car_Trim"
       ]
+    },
+    "marcelino": {
+      "output": "E:\\Programa\\AI\\real-politics-rpg\\games\\retro_rpg\\godot-projects\\real-politics\\assets\\models\\msh_char_marcelino_lod00.glb",
+      "root": "GEO_Char_Marcelino",
+      "armature": "Rig",
+      "mesh": "GEO_Marcelino_Body",
+      "materials": [
+        "MAT_Marcelino_Blush",
+        "MAT_Marcelino_BrowMoustache",
+        "MAT_Marcelino_CapBlue",
+        "MAT_Marcelino_CapVisor",
+        "MAT_Marcelino_EyeWhite",
+        "MAT_Marcelino_Gold",
+        "MAT_Marcelino_HairGrey",
+        "MAT_Marcelino_IrisBlue",
+        "MAT_Marcelino_Mouth",
+        "MAT_Marcelino_Pupil",
+        "MAT_Marcelino_Shirt",
+        "MAT_Marcelino_Shoes",
+        "MAT_Marcelino_Skin",
+        "MAT_Marcelino_SkinNose",
+        "MAT_Marcelino_SuitNavy",
+        "MAT_Marcelino_TieBlue",
+        "MAT_Marcelino_Trouser"
+      ],
+      "bones": [
+        "root",
+        "hips",
+        "spine",
+        "chest",
+        "head",
+        "upperarm.l",
+        "upperarm.r",
+        "lowerarm.l",
+        "lowerarm.r",
+        "wrist.l",
+        "wrist.r",
+        "upperleg.l",
+        "upperleg.r",
+        "lowerleg.l",
+        "lowerleg.r",
+        "foot.l",
+        "foot.r",
+        "toes.l",
+        "toes.r"
+      ],
+      "bounds": {
+        "min": [
+          -0.8979,
+          -0.3539,
+          -0.0
+        ],
+        "max": [
+          0.8979,
+          0.235,
+          1.785
+        ]
+      },
+      "reference": "games/retro_rpg/assets_src/storyboards/sb_town_marcelino_estados_v01.png",
+      "animations_in_blender": false
     },
     "characters": [
       {
@@ -197,6 +258,8 @@
       "idle",
       "walk",
       "talk"
-    ]
+    ],
+    "marcelino_animation": "res://assets/animations/res_anim_humanoid_core.tres",
+    "marcelino_setup": "tests/marcelino_setup.gd"
   }
 }

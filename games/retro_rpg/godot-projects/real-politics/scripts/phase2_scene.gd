@@ -5,6 +5,8 @@ const MODEL_PATHS := {
 	"tree": "res://assets/models/msh_prop_tree_lod00.glb",
 	"pawn": "res://assets/models/msh_char_pawn_lod00.glb",
 }
+const MARCELINO_PATH := "res://assets/models/msh_char_marcelino_lod00.glb"
+const MARCELINO_ANIMATION_PATH := "res://assets/animations/res_anim_humanoid_core.tres"
 const TEXTURE_PATHS := {
 	"icon": "res://assets/textures/tex_ui_icon_town_256.png",
 	"portrait": "res://assets/textures/tex_ui_portrait_npc_256.png",
@@ -200,7 +202,12 @@ func _build_world() -> void:
 		_record_error("no se pudo cargar el GLB del peón")
 	else:
 		_player = _instantiate_pawn(pawn_scene, "Player", PLAYER_START, "Tú")
-		_npc = _instantiate_pawn(pawn_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+		var marcelino_scene := load(MARCELINO_PATH) as PackedScene
+		if marcelino_scene != null:
+			_npc = _instantiate_marcelino(marcelino_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+		else:
+			_record_error("no se pudo cargar el GLB de Marcelino; usando peón de reserva")
+			_npc = _instantiate_pawn(pawn_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
 	if _player != null:
 		_target = _player.position
 
@@ -237,15 +244,39 @@ func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3,
 	instance.name = node_name
 	instance.position = position
 	add_child(instance)
+	_add_name_label(instance, label_text, 2.4)
+	return instance
+
+func _add_name_label(parent: Node3D, label_text: String, height: float) -> void:
 	var label := Label3D.new()
 	label.name = "NameLabel"
 	label.text = label_text
-	label.position = Vector3(0.0, 2.4, 0.0)
+	label.position = Vector3(0.0, height, 0.0)
 	label.font_size = 34
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color.WHITE
-	instance.add_child(label)
+	parent.add_child(label)
+
+func _instantiate_marcelino(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
+	var instance := scene.instantiate() as Node3D
+	if instance == null:
+		_record_error("no se pudo instanciar a Marcelino")
+		return null
+	instance.name = node_name
+	instance.position = position
+	add_child(instance)
+	_add_name_label(instance, label_text, 2.25)
+	var player := AnimationPlayer.new()
+	player.name = "AnimationPlayer"
+	instance.add_child(player)
+	player.root_node = NodePath("..")
+	var library := load(MARCELINO_ANIMATION_PATH) as AnimationLibrary
+	if library == null:
+		_record_error("no se pudo cargar la librería de animación de Marcelino")
+	else:
+		player.add_animation_library("shared", library)
+		player.play("shared/idle")
 	return instance
 
 func _build_ui() -> void:

@@ -49,7 +49,7 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 
 - Un comando `python scripts/tools/pipeline3d_regenerate.py` (CI con `--background-blender`) descarga/verifica KayKit Adventurers (CC0, commit/SHA256 fijados), ejecuta Blender procedural y Godot.
 - Entregables: edificio modular 100 % script (34 piezas, un solo atlas/material, base en y=0), coche oficial con 13 piezas separadas (`wheel_*`, `beacon`, `body`) animado por código sin keyframes de Blender, y Knight/Mage con retargeting `SkeletonProfileHumanoid` + `BoneMap` compartiendo `idle/walk/talk` (`shared` AnimationLibrary).
-- Evidencia: `PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton`; documentado en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y `docs/references/godot_retargeting_3d_pipeline.md`.
+- Evidencia: `PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton` y `MARCELINO_SHOWCASE_OK bones=19 clips=idle,walk,talk model=Marcelino`; Marcelino procedural inspirado en el storyboard ComfyUI integrado como NPC de Fase 2; documentado en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y `docs/references/godot_retargeting_3d_pipeline.md`.
 
 ### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato») — completada
 

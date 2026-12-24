@@ -174,7 +174,7 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - **ComfyUI/storyboard** para referencias y texturas 2D; **Blender** procedural para edificios/props/máquinas con piezas separadas y pivotes correctos (1 m = 1 unidad, base en el suelo); los objetos rígidos se animan por código en Godot, no con keyframes de Blender.
 - **Personajes**: base limpia normalizada (pivote en pies), rig humanoid estándar y retargeting Godot con `SkeletonProfileHumanoid` + `BoneMap`; compartir una `AnimationLibrary` entre personajes en vez de duplicar keyframes. Ruta Image-to-3D local (Hunyuan3D/TripoSR/InstantMesh) pendiente de instalar/validar; si se usa, pasa por limpieza en Blender y QA visual.
 - Comparar licencias/fuentes antes de descargar recursos (preferir CC0; KayKit Adventurers elegido; Mixamo no apto para pipeline offline), fijar commit/SHA256 y conservar licencia/manifiesto. Un comando reproducible: `python scripts/tools/pipeline3d_regenerate.py`; smoke incluido en `run_tests`.
-- Todo cambio 3D requiere captura visible + VLM local y, si procede, comparación con storyboard.
+- Todo cambio 3D requiere captura visible + VLM local y, si procede, comparación con storyboard. Los personajes modelados desde storyboards (p. ej. `msh_char_marcelino_lod00.glb`) deben mantener nombres de huesos KayKit para reutilizar `res_rig_kaykit_humanoid.tres` y la librería filtrada `res_anim_humanoid_core.tres`.
 
 ## Sesiones UI persistentes (regla del usuario)
 

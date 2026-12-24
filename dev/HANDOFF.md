@@ -75,6 +75,12 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Marcelino modelado desde ComfyUI (2026-12-24)
+
+- `scripts/tools/blender_pipeline3d_assets.py::build_marcelino` modela en procedural un Marcelino low-poly inspirado en `sb_town_marcelino_estados_v01.png` y `tex_ui_portrait_npc_256.png`: gorra azul con placa dorada, ojos grandes, bigote, mejillas, traje/camisa/corbata/botones, 19 huesos KayKit compatibles y skinning rígido. GLB `assets/models/msh_char_marcelino_lod00.glb` (~443 KB, 17 materiales PBR).
+- `tests/marcelino_setup.gd` filtra `idle/walk/talk` al rig de Marcelino y genera `assets/animations/res_anim_humanoid_core.tres`; import Godot con `retarget/bone_map` (mismo BoneMap KayKit). Fase 2 usa ya a Marcelino como `NPC_Marcelino` y reproduce `shared/idle`; jugador sigue con peón provisional.
+- Showcase: `scenes/scn_marcelino_showcase.tscn` → `MARCELINO_SHOWCASE_OK bones=19 clips=idle,walk,talk model=Marcelino`; captura `builds/reviews/marcelino_model_v1.png` y `marcelino_compare_sheet.png`. Añadido a `run_tests`/CI; pipeline3d completo verificado (`PIPELINE3D_OK`, ~26 s) y Fase 2/player sim siguen verdes. Comparativa VLM con storyboard pendiente por ocupación de Ollama; no usada como evidencia.
+
 ## Fase 4 preparada — Android Gradle + GDExtension (2026-12-24)
 
 - `SConstruct` y `.gdextension` usan `libreal_politics_native.android.template_debug.arm64.so` (Godot 4.8 rechaza `.so` sin prefijo `lib`); extensión Android debug arm64 recompilada con NDK 29.0.14206865 (182 KB) tras añadir `NativeSocialRule`/`SocialRule`/`NativeLogger`.

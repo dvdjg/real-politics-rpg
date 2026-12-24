@@ -58,6 +58,12 @@ if ($LASTEXITCODE -ne 0 -or $pipeline3dOutput -notmatch "PIPELINE3D_SMOKE_OK") {
     throw "falló el smoke test del pipeline 3D"
 }
 
+$marcelinoOutput = & $godot --headless --path $project --scene res://scenes/scn_marcelino_showcase.tscn -- --autotest 2>&1 | Out-String
+Write-Output $marcelinoOutput
+if ($LASTEXITCODE -ne 0 -or $marcelinoOutput -notmatch "MARCELINO_SHOWCASE_OK") {
+    throw "falló el smoke del modelo Marcelino"
+}
+
 $playerSimOutput = & $python.Source (Join-Path $root "scripts\tools\player_simulate.py") --headless --godot-bin $godot 2>&1 | Out-String
 Write-Output $playerSimOutput
 if ($LASTEXITCODE -ne 0 -or $playerSimOutput -notmatch "PLAYER_SIM_OK") {

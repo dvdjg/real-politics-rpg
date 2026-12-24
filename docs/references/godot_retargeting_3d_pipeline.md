@@ -67,3 +67,10 @@ gltf/embedded_image_handling=2
 - `python scripts/tools/pipeline3d_regenerate.py --background-blender` → `PIPELINE3D_OK`.
 - `godot --headless --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_pipeline3d_smoke.tscn -- --autotest` → `PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton`.
 - Informes VLM: `builds/reviews/pipeline3d_scene_v1.md` (detectó texto cortado/solapamientos) y `pipeline3d_scene_v2.md` (sin defectos graves tras corregir composición).
+
+
+## Marcelino: modelo propio con esqueleto compatible y animación filtrada
+
+- `msh_char_marcelino_lod00.glb` usa un armature propio de 19 huesos con los nombres KayKit (`root, hips, spine, chest, head, upperarm.l/r, ...`) para reutilizar `res_rig_kaykit_humanoid.tres` y el mismo `retarget/bone_map` en `PATH:GEO_Char_Marcelino/Rig/Skeleton3D`. Godot lo reimporta como `GeneralSkeleton` con huesos renombrados (`Root`, `LeftUpperArm`, ...).
+- Como el rig de Marcelino no tiene los huesos auxiliares/IK de KayKit, `tests/marcelino_setup.gd` filtra las pistas de `idle/walk/talk` a los 19 huesos presentes y guarda `assets/animations/res_anim_humanoid_core.tres` (51 pistas). Se asigna a un `AnimationPlayer` hijo con `root_node = ..` y se reproduce `shared/idle`.
+- `scn_marcelino_showcase.tscn` valida el resultado (`MARCELINO_SHOWCASE_OK bones=19 clips=idle,walk,talk model=Marcelino`) y permite captura retrato con `MARCELINO_SCREENSHOT`.

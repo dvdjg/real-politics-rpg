@@ -25,6 +25,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mage-source", required=True)
     parser.add_argument("--knight-output", required=True)
     parser.add_argument("--mage-output", required=True)
+    parser.add_argument("--marcelino-output", required=True)
     parser.add_argument("--manifest", required=True)
     return parser.parse_args(argv)
 
@@ -516,11 +517,182 @@ def process_character(source: Path, output: Path, root_name: str, animation_map:
     }
 
 
+def build_marcelino(output: Path) -> dict:
+    reset_scene()
+    collection = new_collection("COL_Pipeline3D_Marcelino")
+
+    def material(label: str, color: tuple[float, float, float, float], roughness: float = 0.68, metallic: float = 0.0) -> bpy.types.Material:
+        return make_material(f"MAT_Marcelino_{label}", color, roughness, metallic)
+
+    mats = {
+        "skin": material("Skin", (0.93, 0.69, 0.54, 1.0), 0.62),
+        "skin_dark": material("SkinNose", (0.86, 0.56, 0.44, 1.0), 0.64),
+        "blush": material("Blush", (0.90, 0.43, 0.38, 1.0), 0.70),
+        "suit": material("SuitNavy", (0.055, 0.085, 0.20, 1.0), 0.54),
+        "trouser": material("Trouser", (0.035, 0.045, 0.075, 1.0), 0.62),
+        "cap": material("CapBlue", (0.11, 0.23, 0.58, 1.0), 0.48),
+        "cap_dark": material("CapVisor", (0.025, 0.035, 0.07, 1.0), 0.40),
+        "shirt": material("Shirt", (0.94, 0.94, 0.90, 1.0), 0.58),
+        "tie": material("TieBlue", (0.08, 0.24, 0.60, 1.0), 0.44),
+        "gold": material("Gold", (0.94, 0.70, 0.16, 1.0), 0.30, 0.65),
+        "eye_white": material("EyeWhite", (0.97, 0.97, 0.94, 1.0), 0.35),
+        "iris": material("IrisBlue", (0.07, 0.24, 0.50, 1.0), 0.32),
+        "pupil": material("Pupil", (0.012, 0.012, 0.015, 1.0), 0.30),
+        "brow": material("BrowMoustache", (0.20, 0.12, 0.06, 1.0), 0.75),
+        "mouth": material("Mouth", (0.48, 0.13, 0.12, 1.0), 0.60),
+        "hair": material("HairGrey", (0.50, 0.50, 0.50, 1.0), 0.78),
+        "shoe": material("Shoes", (0.025, 0.025, 0.03, 1.0), 0.42),
+    }
+
+    root = bpy.data.objects.new("GEO_Char_Marcelino", None)
+    collection.objects.link(root)
+    armature_data = bpy.data.armatures.new("MarcelinoRigData")
+    rig = bpy.data.objects.new("Rig", armature_data)
+    collection.objects.link(rig)
+    rig.parent = root
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_bones = armature_data.edit_bones
+
+    def bone(name: str, head: tuple[float, float, float], tail: tuple[float, float, float], parent: str | None = None, connect: bool = False) -> None:
+        edit_bone = edit_bones.new(name)
+        edit_bone.head = head
+        edit_bone.tail = tail
+        if parent is not None:
+            edit_bone.parent = edit_bones[parent]
+            edit_bone.use_connect = connect
+
+    bone("root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.12))
+    bone("hips", (0.0, 0.0, 0.78), (0.0, 0.0, 0.92), "root")
+    bone("spine", (0.0, 0.0, 0.92), (0.0, 0.0, 1.10), "hips", True)
+    bone("chest", (0.0, 0.0, 1.10), (0.0, 0.0, 1.30), "spine", True)
+    bone("head", (0.0, 0.0, 1.30), (0.0, 0.0, 1.70), "chest", True)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        bone(f"upperarm.{side}", (0.20 * sign, 0.0, 1.20), (0.47 * sign, 0.0, 1.20), "chest")
+        bone(f"lowerarm.{side}", (0.47 * sign, 0.0, 1.20), (0.72 * sign, 0.0, 1.20), f"upperarm.{side}", True)
+        bone(f"wrist.{side}", (0.72 * sign, 0.0, 1.20), (0.88 * sign, 0.0, 1.20), f"lowerarm.{side}", True)
+        bone(f"upperleg.{side}", (0.125 * sign, 0.0, 0.78), (0.125 * sign, 0.0, 0.44), "hips")
+        bone(f"lowerleg.{side}", (0.125 * sign, 0.0, 0.44), (0.125 * sign, 0.0, 0.12), f"upperleg.{side}", True)
+        bone(f"foot.{side}", (0.125 * sign, 0.0, 0.12), (0.125 * sign, -0.20, 0.06), f"lowerleg.{side}", True)
+        bone(f"toes.{side}", (0.125 * sign, -0.20, 0.06), (0.125 * sign, -0.30, 0.04), f"foot.{side}", True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    parts: list[bpy.types.Object] = []
+
+    def add_part(name: str, kind: str, location: tuple[float, float, float], scale: tuple[float, float, float], material: bpy.types.Material, bone_name: str, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), segments: int = 14, rings: int = 8) -> bpy.types.Object:
+        bpy.ops.object.select_all(action="DESELECT")
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1.0, location=location)
+        elif kind == "cube":
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=location)
+        elif kind == "cylinder":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=segments, radius=1.0, depth=2.0, location=location)
+        else:
+            raise ValueError(kind)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.rotation_euler = rotation
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if kind in {"sphere", "cylinder"}:
+            bpy.ops.object.shade_smooth()
+        obj.data.materials.append(material)
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        modifier = obj.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+        move_to_collection(obj, collection)
+        obj.parent = rig
+        parts.append(obj)
+        return obj
+
+    add_part("GEO_Marcelino_Torso", "sphere", (0.0, -0.01, 1.07), (0.29, 0.20, 0.25), mats["suit"], "chest")
+    add_part("GEO_Marcelino_Waist", "sphere", (0.0, -0.01, 0.93), (0.26, 0.185, 0.18), mats["suit"], "spine")
+    add_part("GEO_Marcelino_Pelvis", "sphere", (0.0, 0.0, 0.81), (0.24, 0.17, 0.13), mats["trouser"], "hips")
+    add_part("GEO_Marcelino_Shirt", "sphere", (0.0, -0.176, 1.13), (0.105, 0.045, 0.17), mats["shirt"], "chest")
+    add_part("GEO_Marcelino_Neck", "sphere", (0.0, 0.0, 1.29), (0.095, 0.095, 0.075), mats["skin"], "head")
+    add_part("GEO_Marcelino_Tie", "sphere", (0.0, -0.205, 1.08), (0.045, 0.025, 0.155), mats["tie"], "chest")
+    add_part("GEO_Marcelino_TieKnot", "sphere", (0.0, -0.20, 1.215), (0.04, 0.03, 0.038), mats["tie"], "chest")
+    for index, z in enumerate((1.00, 0.925)):
+        add_part(f"GEO_Marcelino_Button_{index + 1}", "sphere", (0.02, -0.202, z), (0.024, 0.018, 0.024), mats["gold"], "chest" if index == 0 else "spine")
+    add_part("GEO_Marcelino_LapelL", "cube", (0.075, -0.175, 1.17), (0.05, 0.018, 0.13), mats["suit"], "chest", (0.0, 0.28, 0.0))
+    add_part("GEO_Marcelino_LapelR", "cube", (-0.075, -0.175, 1.17), (0.05, 0.018, 0.13), mats["suit"], "chest", (0.0, -0.28, 0.0))
+
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Marcelino_UpperArm_{side}", "sphere", (0.39 * sign, 0.0, 1.18), (0.17, 0.115, 0.115), mats["suit"], f"upperarm.{side}")
+        add_part(f"GEO_Marcelino_LowerArm_{side}", "sphere", (0.61 * sign, 0.0, 1.18), (0.14, 0.10, 0.10), mats["suit"], f"lowerarm.{side}")
+        add_part(f"GEO_Marcelino_Cuff_{side}", "sphere", (0.725 * sign, 0.0, 1.18), (0.055, 0.078, 0.078), mats["shirt"], f"wrist.{side}")
+        add_part(f"GEO_Marcelino_Hand_{side}", "sphere", (0.815 * sign, 0.0, 1.18), (0.085, 0.075, 0.075), mats["skin"], f"wrist.{side}")
+        add_part(f"GEO_Marcelino_Thigh_{side}", "sphere", (0.125 * sign, 0.0, 0.60), (0.12, 0.13, 0.21), mats["trouser"], f"upperleg.{side}")
+        add_part(f"GEO_Marcelino_Shin_{side}", "sphere", (0.125 * sign, 0.0, 0.29), (0.105, 0.115, 0.19), mats["trouser"], f"lowerleg.{side}")
+        add_part(f"GEO_Marcelino_Shoe_{side}", "sphere", (0.125 * sign, -0.09, 0.075), (0.11, 0.19, 0.075), mats["shoe"], f"foot.{side}")
+
+    add_part("GEO_Marcelino_Head", "sphere", (0.0, -0.015, 1.47), (0.225, 0.215, 0.215), mats["skin"], "head", segments=20, rings=12)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Marcelino_Ear_{side}", "sphere", (0.225 * sign, -0.01, 1.45), (0.055, 0.045, 0.075), mats["skin"], "head")
+        add_part(f"GEO_Marcelino_Hair_{side}", "sphere", (0.205 * sign, 0.015, 1.56), (0.045, 0.085, 0.075), mats["hair"], "head")
+        add_part(f"GEO_Marcelino_Cheek_{side}", "sphere", (0.115 * sign, -0.188, 1.395), (0.045, 0.025, 0.033), mats["blush"], "head")
+        add_part(f"GEO_Marcelino_EyeWhite_{side}", "sphere", (0.085 * sign, -0.205, 1.505), (0.058, 0.045, 0.07), mats["eye_white"], "head")
+        add_part(f"GEO_Marcelino_Iris_{side}", "sphere", (0.085 * sign, -0.243, 1.505), (0.031, 0.02, 0.038), mats["iris"], "head")
+        add_part(f"GEO_Marcelino_Pupil_{side}", "sphere", (0.085 * sign, -0.257, 1.505), (0.016, 0.012, 0.022), mats["pupil"], "head")
+        add_part(f"GEO_Marcelino_Glint_{side}", "sphere", (0.076 * sign, -0.266, 1.522), (0.008, 0.006, 0.009), mats["eye_white"], "head")
+        add_part(f"GEO_Marcelino_Brow_{side}", "sphere", (0.085 * sign, -0.222, 1.59), (0.062, 0.022, 0.018), mats["brow"], "head", (0.0, 0.18 * sign, 0.0))
+        add_part(f"GEO_Marcelino_Moustache_{side}", "sphere", (0.043 * sign, -0.245, 1.383), (0.068, 0.03, 0.028), mats["brow"], "head", (0.0, 0.22 * sign, 0.0))
+    add_part("GEO_Marcelino_HairBack", "sphere", (0.0, 0.115, 1.56), (0.19, 0.11, 0.11), mats["hair"], "head")
+    add_part("GEO_Marcelino_Nose", "sphere", (0.0, -0.225, 1.435), (0.052, 0.062, 0.052), mats["skin_dark"], "head")
+    add_part("GEO_Marcelino_Mouth", "sphere", (0.0, -0.222, 1.332), (0.078, 0.025, 0.024), mats["mouth"], "head")
+
+    add_part("GEO_Marcelino_CapBand", "cylinder", (0.0, -0.005, 1.61), (0.232, 0.225, 0.045), mats["cap_dark"], "head", segments=24)
+    add_part("GEO_Marcelino_CapCrown", "sphere", (0.0, -0.005, 1.68), (0.25, 0.24, 0.105), mats["cap"], "head", segments=20, rings=10)
+    add_part("GEO_Marcelino_CapTop", "cylinder", (0.0, -0.005, 1.755), (0.205, 0.195, 0.022), mats["cap"], "head", segments=24)
+    add_part("GEO_Marcelino_CapVisor", "sphere", (0.0, -0.205, 1.605), (0.225, 0.15, 0.03), mats["cap_dark"], "head", (-0.12, 0.0, 0.0), segments=20)
+    add_part("GEO_Marcelino_CapBadge", "sphere", (0.0, -0.238, 1.655), (0.052, 0.022, 0.058), mats["gold"], "head")
+    add_part("GEO_Marcelino_CapBadgeCrest", "sphere", (0.0, -0.254, 1.674), (0.03, 0.015, 0.025), mats["gold"], "head")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    body = bpy.context.object
+    body.name = "GEO_Marcelino_Body"
+    body.data.name = "GEO_Marcelino_Body"
+    body.parent = rig
+    for modifier in list(body.modifiers):
+        if modifier.type != "ARMATURE":
+            body.modifiers.remove(modifier)
+    if not any(modifier.type == "ARMATURE" for modifier in body.modifiers):
+        modifier = body.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+    minimum, maximum = evaluated_bounds([body])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    export_selected([root, rig, body], output, animations=False, apply=False)
+    return {
+        "output": str(output),
+        "root": "GEO_Char_Marcelino",
+        "armature": "Rig",
+        "mesh": "GEO_Marcelino_Body",
+        "materials": sorted(material.name for material in mats.values()),
+        "bones": ["root", "hips", "spine", "chest", "head", "upperarm.l", "upperarm.r", "lowerarm.l", "lowerarm.r", "wrist.l", "wrist.r", "upperleg.l", "upperleg.r", "lowerleg.l", "lowerleg.r", "foot.l", "foot.r", "toes.l", "toes.r"],
+        "bounds": {
+            "min": [round(minimum.x, 4), round(minimum.y, 4), round(minimum.z, 4)],
+            "max": [round(maximum.x, 4), round(maximum.y, 4), round(maximum.z, 4)],
+        },
+        "reference": "games/retro_rpg/assets_src/storyboards/sb_town_marcelino_estados_v01.png",
+        "animations_in_blender": False,
+    }
+
+
 def main() -> int:
     args = parse_args()
     building_output = Path(args.building_output).resolve()
     atlas_path = Path(args.building_atlas).resolve()
     machine_output = Path(args.machine_output).resolve()
+    marcelino_output = Path(args.marcelino_output).resolve()
     manifest_path = Path(args.manifest).resolve()
 
     manifest = {
@@ -528,6 +700,7 @@ def main() -> int:
         "blender": bpy.app.version_string,
         "building": build_building(building_output, atlas_path),
         "machine": build_machine(machine_output),
+        "marcelino": build_marcelino(marcelino_output),
         "characters": [],
     }
     manifest["characters"].append(process_character(
