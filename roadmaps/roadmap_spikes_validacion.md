@@ -34,9 +34,9 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Estructura adaptada al repo existente: GDExtension en `games/retro_rpg/godot-projects/real-politics/gdextension/`, proyecto Godot en el mismo árbol, scripts raíz en `scripts/`, tests Godot en `tests/`, tests C++ en `gdextension/tests/` (doctest 2.4.11), CI en `.github/workflows/phase0.yml`.
 - Logger C++20 `JsonlLogger` + wrapper `NativeLogger`: salida JSONL con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb`, `message`; escribe en `user://logs/...` o ruta absoluta; usable sin Godot en tests.
 - Script único de tests: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (tests C++ + smoke Godot que llama a C++20 y verifica la traza).
-- Workflow GitHub Actions `phase0.yml`: tests C++ en Ubuntu, build de GDExtension Linux y smoke Godot/C++ (descarga Godot 4.8 Linux); pendiente de verificar en la primera ejecución remota.
+- Workflow GitHub Actions `phase0.yml`: tests C++ en Ubuntu, build de GDExtension Linux y smoke Godot/C++ (descarga Godot 4.8 Linux); verificado en remoto (run `51545837807`, ambos jobs en success).
 - Cloudflare: Worker `real-politics-online` desplegado con `/api/health`, `/api/server-info`, `/api/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; assets grandes en GitHub Releases/Pages. Ver `dev/cloudflare.md`.
-- **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++20 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; falta confirmar CI remoto.
+- **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++20 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; CI remoto verde (run `51545837807`).
 
 ### Fase 1 — Pipeline Blender → Godot + ComfyUI (2D)
 
@@ -84,5 +84,5 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 
 ## Estado actual (2026-12-24)
 
-- Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local; workflow CI añadido; Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: confirmar CI remoto en el primer push y probar WebSocket en producción si se amplía el hub.
+- Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local y en GitHub Actions (run `51545837807`, ambos jobs verdes); Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: probar WebSocket en producción si se amplía el hub.
 - Fases 1–7: no iniciadas.

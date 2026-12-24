@@ -35,7 +35,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 | IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
 | Voz local, minijuegos comunitarios, editor PC y online | Diseño inicial y roadmap | [[roadmap_online_minijuegos_editor\|roadmap_online_minijuegos_editor]] |
-| Spikes de validación técnica (Fase 0–7) antes del MVP | Fase 0 base local + Cloudflare inicial; CI pendiente de push | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
+| Spikes de validación técnica (Fase 0–7) antes del MVP | Fase 0 verde en local y CI; Cloudflare inicial desplegado | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
 | Base técnica, toolchain Godot y publicación | Operativa para Web y Android debug | `dev/godot.md` |
 
 ## Fases generales

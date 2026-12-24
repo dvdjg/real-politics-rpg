@@ -92,7 +92,7 @@ Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backe
 - Tests C++: `gdextension/tests/test_jsonl_logger.cpp` con doctest 2.4.11 (`tests/third_party/doctest.h`), compilados con `python -m SCons tests` en `gdextension` (objetos en `_build/tests`, ignorados por Godot/Git).
 - Smoke Godot/C++: `games/retro_rpg/godot-projects/real-politics/tests/phase0_smoke.gd` ejecutado con `godot --headless --path <proyecto> --script res://tests/phase0_smoke.gd`; exige `NativeCore` y `NativeLogger`, escribe `user://logs/phase0_smoke.jsonl` y verifica campos.
 - Script único: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (C++ + import + smoke Godot) → `TESTS_OK`.
-- CI: `.github/workflows/phase0.yml` (Ubuntu; tests C++, build Linux GDExtension y smoke Godot 4.8 headless). Pendiente de confirmar en el primer push remoto.
+- CI: `.github/workflows/phase0.yml` (Ubuntu; tests C++, build Linux GDExtension y smoke Godot 4.8 headless). Verificado en remoto: run `51545837807`, ambos jobs en success.
 
 ## Notas de compatibilidad
 

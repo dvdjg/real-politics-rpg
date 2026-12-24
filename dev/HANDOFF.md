@@ -62,7 +62,7 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 
 - Plan de 7 spikes antes del MVP en `roadmaps/roadmap_spikes_validacion.md`; tiempo real confirmado y presupuesto objetivo Ayn Thor 8 GB → 7 GB útiles (pico de trabajo propuesto ≤6 GB con margen ≥1 GB).
 - Fase 0: implementado logger C++20 JSONL (`gdextension/src/jsonl_logger.*`), wrapper `NativeLogger`, tests C++ con doctest (`gdextension/tests/test_jsonl_logger.cpp`), smoke Godot (`tests/phase0_smoke.gd`), scripts `scripts/run_tests.ps1` y `.sh`, y workflow `.github/workflows/phase0.yml`.
-- Evidencia local: `jsonl_logger_tests` 3 tests/30 asserts OK; `PHASE0_SMOKE_OK` escribiendo `user://logs/phase0_smoke.jsonl`; `scripts/run_tests.ps1` termina con `TESTS_OK`. Pendiente verificar CI en el primer push.
+- Evidencia local: `jsonl_logger_tests` 3 tests/30 asserts OK; `PHASE0_SMOKE_OK` escribiendo `user://logs/phase0_smoke.jsonl`; `scripts/run_tests.ps1` termina con `TESTS_OK`. CI remoto verde en GitHub Actions (run `51545837807`: `C++20 tests` y `Godot + C++20 native JSONL trace` en success).
 - Cloudflare: Worker `real-politics-online` desplegado (OAuth Wrangler) con `/api/health`, `/api/server-info`, `/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; ver `dev/cloudflare.md` y `deploy/cloudflare/`. Assets grandes irán en GitHub Releases/Pages.
 
 ## Decisiones de diseño actualizadas (2026-12-24)
@@ -93,7 +93,7 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 ## Próximos pasos y orden de spikes
 
 Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
-1. **Fase 0** (cerrar): confirmar CI remoto (`phase0.yml`) en el primer push; mantener `scripts/run_tests` en verde.
+1. **Fase 0** (cerrada): mantener CI remoto (`phase0.yml`) y `scripts/run_tests` en verde en cada cambio.
 2. **Fase 1**: Blender (3 primitivas low-poly) + ComfyUI Legion-IA (icono, retrato, textura) + escena isométrica mínima con tap-to-move.
 3. **Fase 2**: mini-juego de humo «un NPC, una puerta, un dato» en tiempo real con regla C++20, guardado JSON y telemetría JSONL.
 4. **Fase 3**: export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
