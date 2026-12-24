@@ -1,5 +1,9 @@
 class_name CharacterProfile
 extends Resource
+## Para qué sirve: perfil estructurado de un NPC (identidad, narrativa base, memoria, relaciones y estado de ejecución).
+## Quién la usa: AgentDecisionCycle, DirectorAgent, simulación de mundo y UI de depuración.
+## Necesita: recursos PersonalityProfile, CharacterNeeds, CharacterRelation, MemoryItem y PlanBlock; id único y estable.
+## Límites: no ejecuta LLM ni escribe la verdad objetiva (timeline); solo almacena datos y expone helpers de acceso.
 
 @export var id: String = ""
 @export var display_name: String = ""

@@ -11,6 +11,12 @@ struct llama_model;
 struct llama_context;
 struct llama_vocab;
 
+/**
+ * Para qué sirve: wrapper C++ de llama.cpp para cargar un GGUF y generar texto/JSON localmente.
+ * Quién la usa: NativeLLMBackend (GDScript) y pruebas de la Fase 5; no está enlazado todavía en Android.
+ * Necesita: librerías estáticas de llama.cpp y un archivo GGUF válido; la instancia es dueña del modelo/contexto.
+ * No hace: no valida el contrato de memoria/relaciones, no aplica reglas de juego y no es asíncrono ni thread-safe.
+ */
 class NativeLlamaBackend : public godot::RefCounted {
 	GDCLASS(NativeLlamaBackend, RefCounted)
 

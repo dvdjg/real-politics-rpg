@@ -1,5 +1,9 @@
 class_name AgentDecisionCycle
 extends RefCounted
+## Para qué sirve: ciclo de decisión de un NPC (percibir, recuperar memoria, construir prompt, consultar backend, validar y aplicar).
+## Quién la usa: simulación de mundo/UI y pruebas; se le inyecta un LLMBackend o usa el fallback por reglas.
+## Necesita: CharacterProfile válido, world_context con sim_minute/available_actions/location_id y backend conforme a LLMBackend.
+## Límites: no escribe la verdad objetiva; acota acciones/deltas y delega la ejecución del mundo en el host.
 
 enum Trigger { SCHEDULED, NEED_THRESHOLD, INTERACTION, PLAN_BROKEN, DIRECTOR_NUDGE }
 

@@ -1,5 +1,9 @@
 class_name NativeLLMBackend
 extends LLMBackend
+## Para qué sirve: adaptador GDScript que envuelve NativeLlamaBackend (C++/GDExtension) detrás de LLMBackend.
+## Quién la usa: AgentDecisionCycle/DirectorAgent cuando se configura un GGUF local con NativeLlamaBackend.
+## Necesita: clase nativa NativeLlamaBackend registrada, modelo GGUF cargado y respuestas JSON parseables.
+## Límites: `generate` nativo es síncrono y bloquea el hilo llamante; sin modelo devuelve ok=false y no muta estado.
 
 var context_size: int = 2048
 var max_tokens: int = 192

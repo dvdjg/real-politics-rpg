@@ -1,5 +1,9 @@
 class_name CharacterNeeds
 extends Resource
+## Para qué sirve: necesidades de un NPC (0..100, valor bajo = urgente) con decaimiento por hora de simulación.
+## Quién la usa: AgentDecisionCycle, simulación de mundo y DirectorAgent.
+## Necesita: valores dentro de 0..100; `advance()` recibe minutos de simulación >= 0.
+## Límites: no modifica relaciones, memoria ni estado del mundo; no aplica reglas de acción.
 
 const DECAY_PER_HOUR := {
 	"hunger": 6.0,

@@ -1,5 +1,9 @@
 class_name DirectorAgent
 extends RefCounted
+## Para qué sirve: meta-agente Amo del Calabozo que resume el mundo, detecta estancamiento y propone intervenciones narrativas acotadas.
+## Quién la usa: orquestador de simulación (aplica las acciones validadas) y pruebas de la Fase 2.
+## Necesita: world_state (threads, focus_character_ids, player_context, recent_key_events), perfiles y backend LLM opcional.
+## Límites: no muta directamente el mundo ni el timeline objetivo; máximo 2 acciones por tick, todas validadas por lista blanca.
 
 const ACTION_INJECT_EVENT := "inject_event"
 const ACTION_NUDGE_GOAL := "nudge_goal"

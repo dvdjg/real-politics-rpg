@@ -1,5 +1,9 @@
 class_name MemoryItem
 extends Resource
+## Para qué sirve: recuerdo episódico recuperable con importancia, valencia emocional, participantes y embedding opcional.
+## Quién la usa: CharacterProfile.memory_stream, AgentDecisionCycle.retrieve_memories y NativeLLMBackend.
+## Necesita: content legible; importance 1..10; emotional_valence -1..1; sim_minute de simulación.
+## Límites: no interpreta la memoria ni decide acciones; retrieval_score solo puntúa recencia/similitud/importancia.
 
 @export var id: String = ""
 @export var sim_minute: int = 0

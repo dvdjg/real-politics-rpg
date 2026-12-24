@@ -5,6 +5,12 @@
 #include <mutex>
 #include <string>
 
+/**
+ * Para qué sirve: logger C++20 puro que escribe una línea JSON por evento con timestamp y RSS de proceso.
+ * Quién la usa: NativeLogger y los tests unitarios de la Fase 0.
+ * Necesita: ruta de archivo escribible; usa mutex interno y flush por línea; no lanza excepciones a Godot.
+ * No hace: no rota archivos, no envía telemetría remota y no conoce conceptos del juego.
+ */
 class JsonlLogger {
 public:
 	JsonlLogger() = default;

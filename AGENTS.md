@@ -159,7 +159,8 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 6. Validar el resultado con Ollama (visión) cuando haya salida visual; una captura estática no
    basta para movimiento.
 7. No commitear cambios salvo que el usuario lo pida explícitamente.
-8. Mantener respuestas concisas; no añadir comentarios al código salvo que se pidan.
+8. Mantener respuestas concisas; no añadir comentarios decorativos. Los contratos de clase y API exigidos por `docs/style/CODE_STYLE.md` (bloques `Para qué sirve`, `Quién la usa`, `Necesita`, `Límites`/`No hace`) son obligatorios y se validan con `python scripts/validate_style.py`.
+20. Seguir la guía de estilo de `docs/style/` (`CODE_STYLE.md`, `ASSET_NAMING.md`, `DOC_CONTRACTS.md`); activar una vez por clon `git config core.hooksPath .githooks`. No renombrar assets legacy sin tarea explícita de migración.
 9. Al crear NPCs, seguir `docs/decisions/convencion_npcs.md` y `templates/template_npc.md`.
 10. Los documentos deben enlazarse estilo Obsidian (`[[...]]`) para navegabilidad.
 11. Usar `world/characters/relaciones_dinamicas.md` como mapa central de relaciones.

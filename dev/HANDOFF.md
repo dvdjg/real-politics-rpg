@@ -58,6 +58,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Verificado en vivo: HTTP 200 en `/system_stats` (ComfyUI 0.42.0, RTX 5080 Laptop 16 GB VRAM) y cola vacía. Se puede usar para imágenes 2D de prueba (conceptos, sprites provisionales, retratos, UI) cuando se necesite, sin exponer la API fuera de la LAN ni asumir que hay autenticación.
 - No se ha generado ninguna imagen para el juego todavía.
 
+## Guía de estilo y contratos (2026-12-24)
+
+- Documentación: `docs/style/CODE_STYLE.md`, `docs/style/ASSET_NAMING.md`, `docs/style/DOC_CONTRACTS.md`. La estructura real manda: no crear `src_cpp/` ni `godot_project/` en la raíz; usar `gdextension/`, `godot-projects/real-politics/`, `games/retro_rpg/assets_src/` y `scripts/`.
+- Validación: `python scripts/validate_style.py` comprueba contratos de clase en `scripts/**/*.gd` y `gdextension/src/*.h`, nombres de assets y artefactos binarios/modelos prohibidos. Hook local `.githooks/pre-commit`; activar con `git config core.hooksPath .githooks` (ya configurado localmente).
+- Contratos de clase aplicados a todos los `class_name` actuales y a `NativeCore`, `NativeLogger`, `NativeLlamaBackend` y `JsonlLogger`. Los métodos públicos nuevos de frontera deben llevar el bloque de contrato de `DOC_CONTRACTS.md`; el validador actual comprueba contratos de clase y nombres, no todos los métodos.
+- CI: `phase0.yml` ejecutará `validate_style.py` antes de los tests.
+
 ## Fase 0 y spikes de validación (2026-12-24)
 
 - Plan de 7 spikes antes del MVP en `roadmaps/roadmap_spikes_validacion.md`; tiempo real confirmado y presupuesto objetivo Ayn Thor 8 GB → 7 GB útiles (pico de trabajo propuesto ≤6 GB con margen ≥1 GB).
