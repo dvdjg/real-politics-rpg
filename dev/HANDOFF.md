@@ -75,6 +75,14 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Fase 3 completada — Web/WASM + Cloudflare (2026-12-24)
+
+- Emscripten SDK 6.0.12 instalado en `E:\Programa	ools\emsdk` (fuera del repo); las plantillas oficiales `web_dlink_nothreads_*` de Godot 4.8 ya usan 6.0.12 (no se compiló Godot).
+- `scripts/tools/phase3_web_regenerate.py`: compila GDExtension web (`platform=web target=template_release arch=wasm32 threads=no` → `real_politics_native...nothreads.wasm` 164 KB), parchea temporalmente `project.godot` (sin autoloads `MCPRuntime`/`_mcp_game_helper`/`SessionControl` y sin `[editor_plugins]` porque MCPRuntime se reinyecta y falla en Web por `EditorPlugin`), exporta el preset Web (`extensions_support=true`, `thread_support=false`, excluye `addons/*,scripts/dev/*`) y restaura `project.godot` en `finally`. `project.godot` usa ahora `scn_town_phase2_smoke.tscn` como main scene y `rendering_method.web=gl_compatibility`.
+- `deploy/cloudflare/build.mjs` copia el export a `public/play/`; `index.side.wasm` (36 MB) supera el límite de 25 MiB de Workers Assets → se parte en 3 ficheros de 12 MiB (`side-wasm-parts.json`) y el Worker (`src/index.js`) los concatena en streaming en `/play/index.side.wasm` con COOP/COEP/CORP. Se descartó Brotli manual (el navegador no descompuso el fetch wasm). Deploy verificado (`DEPLOY_RC=0`), landing `/` enlaza `/play/`.
+- Verificación visible con `agent-browser` en la URL privada `/play/` (`phase3remote`): 0 errores de consola; recursos 200 (`index.js` 2,1 MB decoded, `index.side.wasm` 36.021.148 bytes magia wasm, extensión 167.234 bytes); FPS ~74; clic en suelo → acercarse, clic Hablar → menú, clic Pedir favor → `Favor: 1 · Interacciones: 1 · Dato: revelado · Puerta: abierta`; capturas `builds/reviews/web_remote_after_favor.png`, `web_local_after_favor.png`. Sesión de navegador visible `phase3remote` abierta.
+- Detalle y límites en `docs/references/web_wasm_cloudflare.md`; actualizar `dev/godot.md`, `dev/cloudflare.md`, `docs/tools/README.md`, `roadmaps/roadmap_spikes_validacion.md`.
+
 ## Mini-reto pipeline 3D completado (2026-12-24)
 
 - Decisión y receta por capas (ComfyUI/storyboard → Blender procedural → Godot) en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y referencia local `docs/references/godot_retargeting_3d_pipeline.md`.
@@ -146,8 +154,8 @@ Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
 1. **Fase 0** (cerrada): mantener CI remoto (`phase0.yml`) y `scripts/run_tests` en verde en cada cambio.
 2. **Fase 1** (cerrada): assets 3D/2D generados con tools paramétricas y escena isométrica mínima validada; ver bloque de Fase 1 arriba.
 3. **Fase 2** (completada): mini-juego de humo «un NPC, una puerta, un dato» con regla C++20, guardado JSON y telemetría JSONL; ver bloque de Fase 2.
-4. **Fase 3** (siguiente): export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
-5. **Fase 4**: APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles).
+4. **Fase 3** (completada): Web/WASM GDExtension + Cloudflare `/play/`; ver bloque de Fase 3 arriba y `docs/references/web_wasm_cloudflare.md`.
+5. **Fase 4** (siguiente): APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles); requiere dispositivo configurado por el usuario.
 6. **Fase 5**: spike aislado LLM local con contrato JSON y 10 llamadas válidas/fallback sin OOM.
 7. **Fase 6**: spike aislado de voz `whisper.cpp` + Piper (push-to-talk ES → texto → LLM → voz) midiendo picos de RAM.
 8. **Fase 7**: MVP del pueblo de 8 lugares ensamblando lo validado.

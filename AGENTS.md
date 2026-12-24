@@ -155,6 +155,13 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - **Control de instancias**: todo programa abierto se registra en `agent_coord`/`ui_sessions.py`. No se abren instancias nuevas si ya hay una reutilizable para el mismo propósito; no se cierra/relanza una sesión de otro agente o del usuario sin permiso.
 - Las pruebas visuales y de jugador en local reutilizan la ventana de juego abierta (`SessionControl` en `127.0.0.1:8766`): `player_simulate.py` y `visual_feedback.py` ejecutan y recargan escenas/scripts dentro de esa misma instancia, que permanece abierta. Solo CI o `--headless` usan workers efímeros registrados; `ui_sessions.py ensure` solo lanza si la ventana se cerró.
 
+## Web/WASM y Cloudflare (regla del usuario)
+
+- Exportar Web solo con `python scripts/tools/phase3_web_regenerate.py` (Emscripten **6.0.12** en `E:\Programa\tools\emsdk`, extensión `threads=no`, preset Web con `extensions_support=true`). No compilar plantillas Godot si ya están las `web_dlink_nothreads_*` oficiales.
+- El tool parchea temporalmente `project.godot`: retira los autoloads de desarrollo (`MCPRuntime`, `_mcp_game_helper`, `SessionControl`) y vacía `[editor_plugins]` porque el plugin MCP reinyecta `MCPRuntime` (falla en web por `EditorPlugin`); restaura el archivo en `finally`. Excluir `addons/*` y `scripts/dev/*` del PCK. No usar overrides `.web` de autoload.
+- `/play/` en Cloudflare debe llevar COOP/COEP/CORP; `index.side.wasm` supera el límite de 25 MiB de Workers Assets: dividir en partes de 12 MiB y concatenarlas en streaming desde el Worker (`deploy/cloudflare/build.mjs` + `src/index.js`).
+- Verificar con navegador visible (`agent-browser`) en local y en la URL privada del Worker: 0 errores de consola, petición del `.wasm` de la extensión y flujo de interacción. No commitear builds `builds/web` ni `deploy/cloudflare/public`.
+
 ## Pipeline 3D por capas (regla del usuario)
 
 - No pedir a un LLM que «esculpa» anatomía o máquinas desde cero en Python: usar el pipeline por capas documentado en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y `docs/references/godot_retargeting_3d_pipeline.md`.

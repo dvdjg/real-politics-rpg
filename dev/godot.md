@@ -15,7 +15,7 @@ status: "reference"
 ## Proyecto
 
 - Ruta: `E:\Programa\AI\real-politics-rpg\games\retro_rpg\godot-projects\real-politics`
-- `project.godot`: renderer `mobile`, override web `rendering/renderer/rendering_method.web="gl_compatibility"`, `rendering/textures/vram_compression/import_etc2_astc=true`, escena principal `res://scenes/main.tscn`, viewport 1280x720 con stretch `canvas_items`/`expand`.
+- `project.godot`: renderer `mobile`, override web `rendering/renderer/rendering_method.web="gl_compatibility"` (en `[rendering]` como `rendering_method.web`), `rendering/textures/vram_compression/import_etc2_astc=true`, escena principal `res://scenes/scn_town_phase2_smoke.tscn` (mini-juego), viewport 1280x720 con stretch `canvas_items`/`expand`. Autoloads de desarrollo `MCPRuntime`, `_mcp_game_helper`, `SessionControl` no se exportan a Web (ver `phase3_web_regenerate.py`).
 - Estructura de scripts: `scripts/core/` (recursos de dominio: `CharacterProfile`, `PersonalityProfile`, `CharacterNeeds`, `MemoryItem`, `CharacterRelation`, `PlanBlock`) y `scripts/ai/` (`LLMBackend`, `AgentDecisionCycle`, `DirectorAgent`).
 - Escena de humo: `scenes/main.tscn` + `scripts/main.gd`; muestra el estado del MVP y ejecuta un ciclo de decisión y un pulso del director.
 - `builds/` contiene las salidas de exportación, está ignorada por Git y lleva `.gdignore` para que Godot no la escanee ni la incluya en exports.
@@ -41,7 +41,7 @@ Instaladas en `C:\Users\David\AppData\Roaming\Godot\export_templates\4.8.stable\
 
 `export_presets.cfg` define dos presets:
 
-- **Web** (`Web`): salida `builds/web/index.html`, sin soporte de hilos (`variant/thread_support=false`) para servir sin cabeceras COOP/COEP especiales, renderer compatibility forzado por proyecto, compresión ETC2/ASTC activada.
+- **Web** (`Web`, Fase 3): salida `builds/web/index.html`; `variant/extensions_support=true`, `variant/thread_support=false`, `exclude_filter="addons/*,scripts/dev/*"`, renderer compatibility; requiere COOP/COEP/CORP porque GDExtension dlink las necesita. Exportar con `python scripts/tools/phase3_web_regenerate.py` (Emscripten 6.0.12, plantilla oficial `web_dlink_nothreads_release.zip`); no lanzar `godot --export-release` directamente sin quitar autoloads/plugins de desarrollo (el plugin MCP reinyecta `MCPRuntime` y falla en Web). Detalle en `docs/references/web_wasm_cloudflare.md`.
 - **Android** (`Android`): salida `builds/android/real-politics-debug.apk`, paquete `com.realpolitics.rpg`, versión `0.1.0` (código 1), `arm64-v8a` únicamente, sin Gradle (`gradle_build/use_gradle_build=false`), firmado con keystore de depuración. El APK declara `minSdk 24` y `targetSdk 36` según la plantilla.
 
 ## Comandos
@@ -72,7 +72,7 @@ mkdir -p "$proj/builds/web" "$proj/builds/android"
 "$godot" --headless --path "$proj" --export-debug "Android" "builds/android/real-politics-debug.apk"
 ```
 
-Para servir la build web en local: `python -m http.server 8000` dentro de `builds/web` y abrir `http://localhost:8000/`. No hacen falta cabeceras COOP/COEP porque el preset exporta sin hilos.
+Para servir la build web en local: `python scripts/tools/serve_web.py --port 8060` (añade COOP/COEP/CORP y MIME wasm) y abrir `http://127.0.0.1:8060/`; desplegada en Cloudflare `/play/` (partes del side wasm <25 MiB).
 
 ## Evidencia de la prueba de humo (2026-12-23)
 

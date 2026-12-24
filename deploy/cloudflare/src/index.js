@@ -60,7 +60,71 @@ export default {
       const base = (env.DOWNLOADS_BASE || "https://github.com/dvdjg/real-politics-rpg/releases/latest/download").replace(/\/+$/, "");
       return Response.redirect(`${base}/${filename}`, 302);
     }
-    return env.ASSETS.fetch(request);
+    if (url.pathname === "/play") {
+      return Response.redirect(new URL("/play/", url).toString(), 308);
+    }
+    if (url.pathname === "/play/index.side.wasm") {
+      const manifestUrl = new URL("/play/side-wasm-parts.json", url);
+      const manifestResponse = await env.ASSETS.fetch(
+        new Request(manifestUrl.toString(), { method: "GET", headers: { "Accept-Encoding": "identity" } })
+      );
+      if (!manifestResponse.ok) {
+        return manifestResponse;
+      }
+      const manifest = await manifestResponse.json();
+      const parts = [];
+      for (const partName of manifest.parts || []) {
+        const partUrl = new URL(`/play/${partName}`, url);
+        const partResponse = await env.ASSETS.fetch(
+          new Request(partUrl.toString(), { method: "GET", headers: { "Accept-Encoding": "identity" } })
+        );
+        if (!partResponse.ok) {
+          return partResponse;
+        }
+        parts.push(partResponse);
+      }
+      const stream = new ReadableStream({
+        async start(controller) {
+          for (const part of parts) {
+            const reader = part.body.getReader();
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) {
+                break;
+              }
+              controller.enqueue(value);
+            }
+          }
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/wasm",
+          "Content-Length": String(manifest.size),
+          "Content-Encoding": "identity",
+          "Cross-Origin-Opener-Policy": "same-origin",
+          "Cross-Origin-Embedder-Policy": "require-corp",
+          "Cross-Origin-Resource-Policy": "same-origin",
+          "Cache-Control": "public, max-age=300",
+        },
+      });
+    }
+    const response = await env.ASSETS.fetch(request);
+    if (url.pathname.startsWith("/play/")) {
+      const headers = new Headers(response.headers);
+      headers.set("Cross-Origin-Opener-Policy", "same-origin");
+      headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+      headers.set("Cross-Origin-Resource-Policy", "same-origin");
+      headers.set("Cache-Control", "no-cache");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+    return response;
   },
 };
 

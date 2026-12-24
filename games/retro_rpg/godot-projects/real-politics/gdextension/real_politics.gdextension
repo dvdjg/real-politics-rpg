@@ -12,3 +12,4 @@ linux.debug.x86_64 = "res://gdextension/bin/linux/libreal_politics_native.linux.
 linux.release.x86_64 = "res://gdextension/bin/linux/libreal_politics_native.linux.template_release.x86_64.so"
 android.debug.arm64 = "res://gdextension/bin/android/real_politics_native.android.template_debug.arm64.so"
 android.release.arm64 = "res://gdextension/bin/android/real_politics_native.android.template_release.arm64.so"
+web.release.wasm32 = "res://gdextension/bin/web/real_politics_native.web.template_release.wasm32.nothreads.wasm"

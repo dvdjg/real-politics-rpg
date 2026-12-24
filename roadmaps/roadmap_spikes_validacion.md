@@ -56,11 +56,12 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: mover al jugador, acercarse al NPC Marcelino, abrir menú, pulsar «Pedir un favor» (regla C++20 `NativeSocialRule`/`SocialRule`), desbloquear dato y puerta, guardar/cargar estado JSON (`user://saves/phase2_state.json`) y emitir telemetría JSONL (`scene_loaded`, `interaction`, `save`, `load`, `fps`, `telemetry` con `load_ms`, FPS medio y `ram_mb`).
 - Criterio de éxito verificado: `--scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest` headless → `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true`; tests C++ 6 casos/65 asserts; `scripts/run_tests.ps1` → `TESTS_OK`.
 
-### Fase 3 — Web/WASM y Cloudflare
+### Fase 3 — Web/WASM y Cloudflare — completada (2026-12-24)
 
-- Export web de Godot 4.8 + GDExtension C++20 WASM/Emscripten; cabeceras COOP/COEP (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`) si se usan hilos/SharedArrayBuffer.
-- Publicar la build del mini-juego en Cloudflare (Worker con Assets ya creado; añadir `_headers` o configuración equivalente). Web queda pospuesta como producto; este spike puede hacerse más tarde.
-- **Criterio de éxito**: URL de Cloudflare carga el módulo WASM C++20 y el mini-juego responde sin errores de consola en navegador moderno.
+- Emscripten SDK 6.0.12 en `E:\Programa\tools\emsdk` (coincide con las plantillas oficiales `web_dlink_nothreads_*` de Godot 4.8; no se recompiló Godot). GDExtension web `platform=web target=template_release arch=wasm32 threads=no` → side module de 164 KB enlazado en `.gdextension` como `web.release.wasm32`.
+- `scripts/tools/phase3_web_regenerate.py`: compila extensión (o `--skip-ext`), retira temporalmente autoloads de desarrollo y `[editor_plugins]` de `project.godot` (el plugin MCP reinyecta `MCPRuntime`, que falla en Web por `EditorPlugin`), exporta preset Web con `extensions_support=true`, `thread_support=false`, `exclude_filter="addons/*,scripts/dev/*"`, y restaura el proyecto en `finally`.
+- Cloudflare Workers Assets limita 25 MiB/archivo: `index.side.wasm` (36 MB) se divide en 3 partes de 12 MiB y el Worker las concatena en streaming en `/play/index.side.wasm`; `/play/` y el wasm llevan COOP/COEP/CORP. `deploy/cloudflare/build.mjs` copia `builds/web` + landing; `npm run deploy` publicado.
+- Criterio verificado en remoto `/play/` con `agent-browser` visible (sesión `phase3remote`): 0 errores de consola; `index.side.wasm` 36.021.148 bytes y extensión nativa 167.234 bytes servidos 200; clic en suelo → acercarse a Marcelino → Hablar → Pedir favor (regla C++) → `Favor: 1`, `Dato: revelado`, `Puerta: abierta`. Capturas en `builds/reviews/web_remote_*.png`; detalle en `docs/references/web_wasm_cloudflare.md`.
 
 ### Fase 4 — Pipeline Android remoto (Ayn Thor, dispositivo real)
 
@@ -94,4 +95,4 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
 - Pipeline de feedback añadido (2026-12-24): `vlm_review.py`/`visual_feedback.py` (VLM local Legion-IA), `player_simulate.py` + `PlayerInputSimulator` (eventos sintéticos; bug real de clics bloqueados por UI corregido), `comfyui_storyboard.py` (storyboard `sb_town_marcelino_estados_v01.png`), poda de logs >24 h y documentación en `feedback_visual_expresividad_y_simulacion_jugador.md`.
 - Mini-reto 3D completado: `pipeline3d_regenerate.py` (Blender procedural + retargeting Godot 4.8 + smoke `PIPELINE3D_SMOKE_OK`); decisión en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; ruta Image-to-3D local pendiente de instalar/validar.
-- Fases 3–7: no iniciadas.
+- Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4 pendiente de dispositivo Android configurado por el usuario; Fases 5–7 no iniciadas.
