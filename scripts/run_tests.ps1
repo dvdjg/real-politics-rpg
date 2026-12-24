@@ -46,6 +46,12 @@ if ($LASTEXITCODE -ne 0 -or $directorOutput -notmatch "DIRECTOR_AGENT_SMOKE_OK")
     throw "falló el smoke del Amo del Calabozo"
 }
 
+$voiceRulesOutput = & $godot --headless --path $project --script res://tests/voice_spike_autotest.gd 2>&1 | Out-String
+Write-Output ($voiceRulesOutput -split "`n" | Select-String -Pattern "VOICE_SPIKE_").Line
+if ($LASTEXITCODE -ne 0 -or $voiceRulesOutput -notmatch "VOICE_SPIKE_RULES_OK") {
+    throw "falló la matriz de reglas del spike de voz PC"
+}
+
 $loreOutput = & $godot --headless --path $project --script res://tests/npc_lore_loader_smoke.gd 2>&1 | Out-String
 Write-Output $loreOutput
 if ($LASTEXITCODE -ne 0 -or $loreOutput -notmatch "NPC_LORE_LOADER_OK") {

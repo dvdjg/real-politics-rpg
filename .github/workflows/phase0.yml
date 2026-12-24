@@ -67,6 +67,11 @@ jobs:
           PROJECT=games/retro_rpg/godot-projects/real-politics
           godot --headless --path "$PROJECT" --script res://tests/director_agent_smoke.gd 2>&1 | tee /tmp/director_agent.log
           grep -q "DIRECTOR_AGENT_SMOKE_OK" /tmp/director_agent.log
+      - name: Run voice spike rules matrix
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          godot --headless --path "$PROJECT" --script res://tests/voice_spike_autotest.gd 2>&1 | tee /tmp/voice_spike_rules.log
+          grep -q "VOICE_SPIKE_RULES_OK" /tmp/voice_spike_rules.log
       - name: Run NPC lore loader smoke
         run: |
           PROJECT=games/retro_rpg/godot-projects/real-politics

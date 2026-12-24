@@ -36,6 +36,13 @@ if ! printf '%s' "$DIRECTOR_OUTPUT" | grep -q "DIRECTOR_AGENT_SMOKE_OK"; then
   exit 1
 fi
 
+VOICE_RULES_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/voice_spike_autotest.gd 2>&1)"
+printf '%s\n' "$VOICE_RULES_OUTPUT" | grep -E "VOICE_SPIKE_" || true
+if ! printf '%s' "$VOICE_RULES_OUTPUT" | grep -q "VOICE_SPIKE_RULES_OK"; then
+  echo "falló la matriz de reglas del spike de voz PC" >&2
+  exit 1
+fi
+
 LORE_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/npc_lore_loader_smoke.gd 2>&1)"
 printf '%s\n' "$LORE_OUTPUT"
 if ! printf '%s' "$LORE_OUTPUT" | grep -q "NPC_LORE_LOADER_OK"; then

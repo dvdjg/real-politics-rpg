@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Banco de pruebas del spike de voz PC «El expediente de la fuente vacía».
+
+Uso:
+  python scripts/tools/voice_spike_pc.py --install-voice
+  python scripts/tools/voice_spike_pc.py --selftest
+  python scripts/tools/voice_spike_pc.py --play
+
+Dependencias locales (ignoradas por Git) en builds/voice/:
+- whisper.cpp v1.9.6 compilado (whisper-cli.exe) + ggml-base-q5_1.bin (MIT).
+- Piper 1.9.2 en builds/voice/piper_wheel + voz es_ES-davefx-medium (CC0, dataset CC0).
+El GGUF Qwen2.5-0.5B Q4_K_M del proyecto se reutiliza para el color LLM.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT = ROOT / "games/retro_rpg/godot-projects/real-politics"
+EXE = PROJECT / "builds/windows/real-politics.exe"
+VOICE_DIR = ROOT / "builds/voice"
+WHISPER_DIR = VOICE_DIR / "whisper.cpp-1.9.6"
+WHISPER_BUILD = VOICE_DIR / "whisper-build"
+WHISPER_BIN = WHISPER_BUILD / "bin/whisper-cli.exe"
+WHISPER_MODEL = VOICE_DIR / "ggml-base-q5_1.bin"
+PIPER_DIR = VOICE_DIR / "piper_wheel"
+PIPER_BIN = PIPER_DIR / "bin/piper.exe"
+PIPER_VOICE = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx"
+PIPER_VOICE_JSON = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx.json"
+MODEL = ROOT / "builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+DEFAULT_GODOT = Path(r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe")
+DEFAULT_EXE = EXE
+REPORT = ROOT / "builds/reviews/voice_spike_selftest.json"
+WHISPER_ZIP_URL = "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.zip"
+WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin?download=true"
+PIPER_WHEEL_URL = "https://github.com/OHF-Voice/piper1-gpl/releases/download/v1.9.2/piper_tts-1.9.2-cp39-abi3-win_amd64.whl"
+PIPER_VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium"
+
+
+def exists_voice_deps() -> list[str]:
+    checks = {
+        "whisper_bin": WHISPER_BIN,
+        "whisper_model": WHISPER_MODEL,
+        "piper_bin": PIPER_BIN,
+        "piper_voice": PIPER_VOICE,
+        "piper_voice_json": PIPER_VOICE_JSON,
+    }
+    return [name for name, path in checks.items() if not path.is_file()]
+
+
+def download(url: str, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file() and destination.stat().st_size > 0:
+        print(f"VOICE_DEP_OK existente={destination.relative_to(ROOT)}")
+        return
+    print(f"VOICE_DEP_DOWNLOAD {url.split('?')[0]} -> {destination.relative_to(ROOT)}")
+    request = urllib.request.Request(url, headers={"User-Agent": "real-politics-voice-spike/1.0"})
+    temporary = destination.with_suffix(destination.suffix + ".part")
+    with urllib.request.urlopen(request, timeout=180) as response, temporary.open("wb") as handle:
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            handle.write(chunk)
+    temporary.replace(destination)
+
+
+def install_voice() -> int:
+    try:
+        VOICE_DIR.mkdir(parents=True, exist_ok=True)
+        if not WHISPER_DIR.is_dir():
+            archive = VOICE_DIR / "whisper.cpp.zip"
+            download(WHISPER_ZIP_URL, archive)
+            with zipfile.ZipFile(archive) as zip_handle:
+                zip_handle.extractall(VOICE_DIR)
+        download(WHISPER_MODEL_URL, WHISPER_MODEL)
+        if not WHISPER_BIN.is_file():
+            vs_where = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe")
+            vs_path = subprocess.run([str(vs_where), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], capture_output=True, text=True, check=True).stdout.strip()
+            vcvars = Path(vs_path) / "VC/Auxiliary/Build/vcvars64.bat"
+            script = VOICE_DIR / "build_whisper.ps1"
+            script.write_text(
+                "$ErrorActionPreference = 'Stop'\n"
+                f"$command = 'call \"{vcvars}\" >nul && cmake -S \"{WHISPER_DIR}\" -B \"{WHISPER_BUILD}\" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF -DBUILD_SHARED_LIBS=OFF && cmake --build \"{WHISPER_BUILD}\" --target whisper-cli -j 8'\n"
+                "& cmd.exe /c $command\n"
+                "if ($LASTEXITCODE -ne 0) { throw \"whisper build failed\" }\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if result.returncode != 0 or not WHISPER_BIN.is_file():
+                print((result.stdout + result.stderr)[-2500:])
+                raise RuntimeError("falló la compilación de whisper.cpp")
+        if not PIPER_BIN.is_file():
+            result = subprocess.run([sys.executable, "-m", "pip", "install", "--target", str(PIPER_DIR), PIPER_WHEEL_URL], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if result.returncode != 0 or not PIPER_BIN.is_file():
+                print((result.stdout + result.stderr)[-2500:])
+                raise RuntimeError("falló la instalación de Piper")
+        download(f"{PIPER_VOICE_BASE}/es_ES-davefx-medium.onnx", PIPER_VOICE)
+        download(f"{PIPER_VOICE_BASE}/es_ES-davefx-medium.onnx.json", PIPER_VOICE_JSON)
+    except Exception as error:  # noqa: BLE001
+        print(f"VOICE_INSTALL_FAIL {error}")
+        return 1
+    missing = exists_voice_deps()
+    if missing:
+        print(f"VOICE_INSTALL_FAIL faltan={','.join(missing)}")
+        return 1
+    print("VOICE_INSTALL_OK whisper=v1.9.6 piper=1.9.2 voice=es_ES-davefx-medium")
+    return 0
+
+
+def voice_environment() -> dict[str, str]:
+    env = os.environ.copy()
+    if MODEL.is_file():
+        env["RP_VOICE_MODEL"] = str(MODEL)
+    env["RP_WHISPER_BIN"] = str(WHISPER_BIN)
+    env["RP_WHISPER_MODEL"] = str(WHISPER_MODEL)
+    env["RP_PIPER_BIN"] = str(PIPER_BIN)
+    env["RP_PIPER_VOICE"] = str(PIPER_VOICE)
+    env["RP_PIPER_PYTHONPATH"] = str(PIPER_DIR)
+    previous_pythonpath = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(PIPER_DIR) + (os.pathsep + previous_pythonpath if previous_pythonpath else "")
+    return env
+
+
+def clean_whisper_output(text: str) -> str:
+    lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(("whisper_", "ggml_", "system_info", "main:", "read_audio", "error:", "warning:")):
+            continue
+        lines.append(stripped)
+    return " ".join(lines).strip()
+
+
+def audio_loop_test() -> dict:
+    if exists_voice_deps():
+        return {"ok": False, "error": "missing " + ",".join(exists_voice_deps())}
+    env = voice_environment()
+    wav_path = VOICE_DIR / "selftest_tts.wav"
+    phrase = "Por favor, vengo a auditar la fuente del ayuntamiento."
+    tts_start = time.monotonic()
+    piper = subprocess.run([str(PIPER_BIN), "--model", str(PIPER_VOICE), "--output_file", str(wav_path)], input=phrase, text=True, capture_output=True, env=env, timeout=120)
+    tts_ms = round((time.monotonic() - tts_start) * 1000)
+    if piper.returncode != 0 or not wav_path.is_file():
+        return {"ok": False, "error": "piper_failed", "stderr": (piper.stderr or "")[-500:]}
+    stt_start = time.monotonic()
+    stt_base = VOICE_DIR / "selftest_stt"
+    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-l", "es", "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    stt_ms = round((time.monotonic() - stt_start) * 1000)
+    transcript_path = stt_base.with_suffix(".txt")
+    transcript = transcript_path.read_text(encoding="utf-8", errors="replace").strip() if transcript_path.is_file() else ""
+    if transcript == "":
+        transcript = clean_whisper_output(whisper.stdout or "")
+    words = set(re.findall(r"[a-záéíóúüñ]+", transcript.lower()))
+    expected = {"por", "favor", "vengo", "auditar", "fuente"}
+    overlap = len(words & expected)
+    ok = whisper.returncode == 0 and len(transcript) > 5 and overlap >= 2
+    return {"ok": ok, "phrase": phrase, "transcript": transcript, "tts_ms": tts_ms, "stt_ms": stt_ms, "tts_wav_bytes": wav_path.stat().st_size, "overlap": overlap}
+
+
+def run_autotest(godot: Path, llm: bool) -> dict:
+    env = voice_environment()
+    if llm:
+        env["RP_VOICE_LLM_TEST"] = "1"
+    command = [str(godot), "--headless", "--path", str(PROJECT), "--script", "res://tests/voice_spike_autotest.gd"]
+    result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    output = (result.stdout or "") + (result.stderr or "")
+    marker = "VOICE_SPIKE_LLM_OK" if llm else "VOICE_SPIKE_RULES_OK"
+    ok = result.returncode == 0 and marker in output
+    lines = [line for line in output.splitlines() if line.startswith(("VOICE_SPIKE_", "SCRIPT ERROR", "ERROR:"))]
+    return {"ok": ok, "mode": "llm" if llm else "rules", "returncode": result.returncode, "markers": lines[-8:]}
+
+
+def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
+    env = voice_environment()
+    env["RP_VOICE_AUTOPLAY"] = "1"
+    env["RP_VOICE_SCREENSHOT"] = str(ROOT / "builds/reviews/voice_spike_selftest.png")
+    env["RP_VOICE_REPORT_DIR"] = str(ROOT / "builds/reviews")
+    if use_exe and EXE.is_file():
+        command = [str(EXE), "--", "--voice-spike"]
+        runner = "exe"
+    else:
+        command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
+        runner = "godot"
+    result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    output = (result.stdout or "") + (result.stderr or "")
+    lines = [line for line in output.splitlines() if line.startswith("VOICE_SPIKE_")]
+    ok = result.returncode == 0 and "VOICE_SPIKE_UI_OK" in output
+    return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:]}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install-voice", action="store_true")
+    parser.add_argument("--play", action="store_true")
+    parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--skip-llm", action="store_true")
+    parser.add_argument("--skip-ui", action="store_true")
+    parser.add_argument("--use-exe", action="store_true", help="Probar el .exe exportado (si existe) para la UI")
+    parser.add_argument("--godot", type=Path, default=DEFAULT_GODOT)
+    parser.add_argument("--ui-timeout", type=float, default=150.0)
+    args = parser.parse_args()
+    if args.install_voice:
+        return install_voice()
+    if args.play:
+        env = voice_environment()
+        if EXE.is_file():
+            subprocess.Popen([str(EXE), "--", "--voice-spike"], env=env, cwd=str(EXE.parent))
+            print(f"VOICE_SPIKE_PLAY exe={EXE}")
+        else:
+            subprocess.Popen([str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"], env=env, cwd=str(ROOT))
+            print("VOICE_SPIKE_PLAY godot_proyecto")
+        return 0
+    if not args.selftest:
+        parser.print_help()
+        return 2
+    if not args.godot.is_file() and not (args.use_exe and EXE.is_file()):
+        print("VOICE_SELFTEST_FAIL godot_no_encontrado")
+        return 1
+    report: dict = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "voice_deps_missing": exists_voice_deps()}
+    if report["voice_deps_missing"]:
+        print("VOICE_SELFTEST_FAIL missing_voice_deps=" + ",".join(report["voice_deps_missing"]))
+        return 1
+    report["rules"] = run_autotest(args.godot, llm=False)
+    print(f"VOICE_SELFTEST rules={report['rules']['ok']} markers={report['rules']['markers']}")
+    if not args.skip_llm:
+        report["llm"] = run_autotest(args.godot, llm=True)
+        print(f"VOICE_SELFTEST llm={report['llm']['ok']} markers={report['llm']['markers']}")
+    report["audio_loop"] = audio_loop_test()
+    print(f"VOICE_SELFTEST audio_loop={report['audio_loop']['ok']} tts_ms={report['audio_loop'].get('tts_ms')} stt_ms={report['audio_loop'].get('stt_ms')} transcript={report['audio_loop'].get('transcript', '')[:120]}")
+    if not args.skip_ui:
+        report["ui"] = run_ui_autoplay(args.godot, args.use_exe, args.ui_timeout)
+        print(f"VOICE_SELFTEST ui={report['ui']['ok']} runner={report['ui']['runner']} markers={report['ui']['markers']}")
+    checks = [report["rules"]["ok"], report["audio_loop"]["ok"]]
+    if "llm" in report:
+        checks.append(report["llm"]["ok"])
+    if "ui" in report:
+        checks.append(report["ui"]["ok"])
+    ok = all(checks)
+    report["ok"] = ok
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not ok:
+        print("VOICE_SELFTEST_FAIL report=" + str(REPORT.relative_to(ROOT)))
+        return 1
+    print("VOICE_SELFTEST_OK report=" + str(REPORT.relative_to(ROOT)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

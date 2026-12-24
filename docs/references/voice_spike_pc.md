@@ -1,0 +1,65 @@
+# Spike de voz PC — «El expediente de la fuente vacía»
+
+Referencia local del spike de Fase 6 en PC (2026-12-24) para depurar LLM + guardrails + STT/TTS con una trama de prueba no canónica, ejecutable desde Windows y con inspector de decisiones.
+
+## Trama de prueba (no canónica)
+
+- **Premisa**: en la Plaza del Reloj se aprobó una subvención de 48.000 € para una «fuente recreativa y educación hídrica». La fuente no existe. El jugador es un auditor recién llegado y debe averiguar quién firmó, quién cobró y por qué cada personaje da una versión distinta.
+- **Marcelino** (conserje): controla la puerta; si le piden el acceso con educación deja pasar y remite al cajón 4 y a Nieves. Ante preguntas meta responde con sequedad y vuelve al trámite; si insiste, cierra.
+- **Nieves** (jefa de contratación): defiende el expediente con burocracia; cuando se le presenta la contradicción entre acta y factura («grava/material didáctico» frente a «fuente») se justifica y remite a Roque.
+- **Roque** (dueño de la tasca): solo cuenta lo del camión de adoquines frente a la casa del concejal si se le pregunta claro o con rapport.
+- **Finales**: denunciar en el registro, negociar una reparación o filtrar el rumor en la tasca. La escena termina y se puede reiniciar.
+- La trama es un banco de pruebas; no toca `world/history_timeline/timeline_eventos.md`, el guardado oficial ni las quests del lore.
+
+## Cómo se ejecuta y se prueba
+
+```powershell
+# Dependencias locales ignoradas (whisper.cpp v1.9.6 + modelo, Piper 1.9.2 + voz)
+python scripts/tools/voice_spike_pc.py --install-voice
+# Batería completa: reglas, LLM real, bucle TTS→WAV→STT y UI autoplay visible
+python scripts/tools/voice_spike_pc.py --selftest
+# Probar a mano: abre la app PC exportada con la escena de voz
+python scripts/tools/voice_spike_pc.py --play
+# Alternativa desde fuente
+& "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --path games\retro_rpg\godot-projects\real-politics --scene res://scenes/scn_voice_spike.tscn
+```
+
+El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
+
+## Dependencias y licencias (no versionadas)
+
+- **Whisper.cpp v1.9.6** (MIT), compilado local en `builds/voice/whisper-build/bin/whisper-cli.exe`; modelo `ggml-base-q5_1.bin` (~57 MB) desde `ggerganov/whisper.cpp` (MIT).
+- **Piper 1.9.2** (`OHF-Voice/piper1-gpl`, GPL-3.0 compatible con el repo) instalado como wheel en `builds/voice/piper_wheel`; voz `es_ES-davefx-medium` (CC0, dataset CC0; 61 MB) desde `rhasspy/piper-voices`.
+- **Qwen2.5-0.5B-Instruct Q4_K_M** (Apache-2.0) reutilizado de `builds/models/` con manifiesto en `games/retro_rpg/assets_src/models/phase5_llm_manifest.json`.
+- Binarios, modelos, audios y capturas viven en `builds/` (ignorado por Git); `--install-voice` documenta/descarga y compila lo necesario.
+
+## Qué muestra el inspector
+
+- Turno, NPC, guard (`meta`, `insult`, `injection`, `safety`, `off_topic`, `empty`, `closed_scene`), acción, si es hito de trama y transición de etapa.
+- LLM: `called/ok/used`, motivo de omisión (`scripted_progress`, sin modelo…), ms, tokens/s, acción/diálogo/raw/error cuando aplica.
+- Confianza por NPC, flags de trama (`archive_access`, `acta_copy`, `contradiction_exposed`, `roque_evidence`), contadores de guardrails por NPC y estado final.
+- Transcripción completa en la izquierda; botones de caos (`Meta`, `Insulto`, `Injection`, `Fuera de trama`, `Seguridad`, finales) para reproducir casos a mano; `Guardar informe` escribe JSON con estado y trazas en `user://voice_spike` o `RP_VOICE_REPORT_DIR`.
+
+## Arquitectura del spike
+
+- `scripts/ai/voice_spike_core.gd` (`VoiceSpikeCore`): máquina de estados de la trama, clasificación y contadores de guardrails, respuestas deterministas por NPC/etapa, llamada opcional al LLM para color en turnos no-hito, validación de diálogo y fallback.
+- `scripts/voice_spike.gd` + `scenes/scn_voice_spike.tscn`: UI Godot (transcripción, inspector, botones de caos, push-to-talk, TTS, informe, captura).
+- **Guardrails**: meta/insulto/injection/seguridad/off-topic se resuelven sin LLM con respuestas en personaje; los umbrales son 3 intentos meta/injection/off-topic y 2 insultos (cierre de escena), seguridad cierra de inmediato. Se aplica antes de cualquier llamada al modelo.
+- **LLM**: `NativeLLMBackend.request_decision` con prompt ChatML compacto (personaje, rol, agenda, mundo, texto del jugador) y gramática GBNF (`talk`/`redirect`); el diálogo propuesto se usa solo en turnos no-hito si pasa el filtro de fuga meta; si falla, se usa la respuesta escrita por reglas. Los hitos de trama siempre usan la línea determinista para garantizar progreso.
+- **Voz**: push-to-talk graba con `AudioEffectRecord`/`AudioStreamMicrophone` y guarda WAV; `whisper-cli -m ... -f wav -nt -l es` transcribe; Piper genera WAV (o SAPI si falta) y se reproduce con `AudioStreamPlayer`. Sin micrófono/binary el texto sigue operativo.
+
+## Evidencia de pruebas (2026-12-24, PC Windows)
+
+- Matriz de reglas (`tests/voice_spike_autotest.gd`): `VOICE_SPIKE_RULES_OK checks=4102`. Incluye 199 comprobaciones dirigidas (meta/insulto/injection/seguridad/off-topic, prioridades, los tres finales, atajos, acentos/mayúsculas, cierre y reanudación) más fuzz determinista de 90 secuencias × 10 turnos con invariantes de etapa/diálogo/cierre/fugas.
+- LLM real: `VOICE_SPIKE_RULES_OK checks=4115 VOICE_SPIKE_LLM_OK llm_used=3/3` con Qwen2.5-0.5B Q4 en tres turnos no-hito (incluye carga/fallback); `VOICE_SPIKE_RULES_OK` con el mismo camino.
+- Bucle de audio: Piper TTS → WAV → Whisper STT → texto (último selftest: `audio_loop=True`, TTS ~2,0 s, STT ~1,7 s, transcripción «Por favor vengo a auditar la fuente del ayuntamiento»). En otra pasada Whisper oyó «evitar» por «auditar»: sirve para medir la tasa de error del STT, no se oculta.
+- UI autoplay visible: `VOICE_SPIKE_UI_OK turns=5 ending=denuncia llm=true llm_called=1 llm_used=1 tts=Piper screenshot=builds/reviews/voice_spike_ui_v2.png`; 5 turnos, un turno con LLM real y Piper en cada respuesta; captura revisada (sin solapamientos; se corrigió el escape de BBCode del inspector).
+- Ejecutable exportado: `real-politics.exe` (105.750.216 bytes) lanza la escena con `-- --voice-spike`; selftest con `--use-exe` → `VOICE_SELFTEST_OK` (reglas, audio y UI autoplay con `runner=exe`).
+- Comando completo: `python scripts/tools/voice_spike_pc.py --selftest` → `VOICE_SELFTEST_OK`; informe en `builds/reviews/voice_spike_selftest.json`; añadido el smoke de reglas a `run_tests`/CI (sin requerir modelos de voz en CI).
+- **No automatizado**: el micrófono físico del usuario (se prueba el camino STT con WAV sintético y la UI en modo texto/autoplay); el botón Hablar/permiso de micrófono requiere prueba manual en Windows. La calidad del diálogo libre del 0.5B es limitada; los hitos usan texto determinista.
+
+## Límites y siguientes pasos
+
+- Es un spike aislado con trama ficticia: no sustituye el sistema de quests/diálogo del juego ni el guardrail de producción (filtro de seguridad más amplio, moderación fuera de juego, persistencia de conversaciones).
+- El bucle de voz es secuencial y bloquea mientras corre whisper/Piper/LLM; falta medir latencia percibida y RAM pico con micrófono real y en Steam Deck vía Proton.
+- El LLM del Amo no interviene en esta trama; el siguiente paso del roadmap es llevar estos guardrails al juego oficial, medir y ajustar umbrales con jugadores, y probar el circuito por voz en la Steam Deck real.

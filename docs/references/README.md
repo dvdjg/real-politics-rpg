@@ -15,6 +15,7 @@ Documentación de referencia descargada o copiada al repositorio para consulta o
 | `godot_retargeting_3d_pipeline.md` | Docs oficiales Godot 4.8 + código fuente del importador + KayKit Adventurers (2026-12-24) | `SkeletonProfileHumanoid`/`BoneMap`, configuración `.glb.import`, KayKit CC0 y comparativa de fuentes 3D. |
 | `local_llm_phase5.md` | Pruebas Fase 5 (llama.cpp + Qwen2.5-0.5B-Instruct Q4_K_M + contrato JSON C++20, 2026-12-24) | Modelo/licencia, gramática GBNF, `NativeDecisionContract`, métricas PC (10/10 JSON, ~21 t/s, ~670 MB RSS) y pendiente Android. |
 | `pc_native_app.md` | App nativa PC (preset Windows Desktop, `phase6_pc_export.py`, HUD/ticks y LLM local, 2026-12-24) | Exportación `.exe` verificada, `PC_APP_SMOKE_OK ... backend=llm`, ChatML+GBNF en juego, capturas y límites PC. |
+| `voice_spike_pc.md` | Spike de voz PC Fase 6 «El expediente de la fuente vacía» (2026-12-24) | Trama de prueba no canónica, guardrails/caos, inspector LLM, Whisper.cpp+Piper, matriz de 4102 comprobaciones, bucle TTS→STT y lanzador Windows. |
 
 ## APIs y herramientas consultadas localmente
 

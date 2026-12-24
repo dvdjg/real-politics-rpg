@@ -76,10 +76,11 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Evidencia PC (Windows CPU, 4 hilos): `PHASE5_SPIKE_OK ... calls=10 valid=10 fallbacks=0 tokens_per_s=21.13 peak_rss_mb=670.0 unloaded=true`; sin gramática: `valid=3 fallbacks=7 tokens_per_s=69.43` (fallback determinista); `PHASE5_CONTRACT_SMOKE_OK` en `run_tests`/CI. Detalle en `docs/references/local_llm_phase5.md`.
 - **Criterio de éxito Android pendiente**: compilar/enlazar llama.cpp arm64 y repetir las 10 llamadas en Ayn Thor sin OOM, con pico PSS ≤6 GB y fallback determinista si el contrato falla.
 
-### Fase 6 — Spike aislado de voz (`whisper.cpp` + Piper)
+### Fase 6 — Spike aislado de voz (`whisper.cpp` + Piper) — spike PC inicial completado (2026-12-24)
 
 - STT push-to-talk 3–5 s en español con `whisper.cpp` (`base-q5_1`/`small-q5_1`); TTS Piper con frase corta.
 - Medir pico de RAM del ciclo STT → liberar/pausar → LLM → TTS en el mismo Android; decidir qué se carga/descarga bajo demanda.
+- **Avance PC (2026-12-24)**: escena de banco de pruebas `scn_voice_spike.tscn` con la trama no canónica «El expediente de la fuente vacía», Whisper.cpp v1.9.6 + Piper 1.9.2 + voz CC0, guardrails/LLM/inspector y lanzador Windows (`scripts/tools/voice_spike_pc.py`); `VOICE_SPIKE_RULES_OK checks=4102`, `VOICE_SPIKE_LLM_OK llm_used=3/3`, bucle TTS→STT y `VOICE_SPIKE_UI_OK` con `tts=Piper` y LLM real; `VOICE_SELFTEST_OK` sobre el `.exe` exportado. Falta probar el micrófono físico, medir pico de RAM del ciclo completo y validar en Steam Deck vía Proton/Android.
 - **Criterio de éxito**: pregunta por voz en español en el mini-juego y respuesta hablada del LLM sin colgar la app y dentro del presupuesto de 7 GB.
 
 ### Fase 7 — MVP del pueblo de 8 lugares
