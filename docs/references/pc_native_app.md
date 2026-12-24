@@ -11,11 +11,12 @@ Referencia de la exportación Windows x86_64 del mini-juego, su HUD de simulaci�
 ## App nativa PC dentro de `phase2_scene.gd`
 
 - Se activa con la feature `pc_app` (preset Windows), `RP_PC_MODE=1` en desarrollo o `--pc-autotest`; no cambia el flujo de los smokes/player-sim existentes.
-- HUD lateral: reloj de simulación (`Día · HH:MM · velocidad/pausa`), estado del LLM local (`activo`/fallback por reglas), necesidades de Marcelino (hambre, descanso, social, logro), botón `Turno de Marcelino`, pausa y velocidad `x1/x4/x12`.
-- Tick real: `_process` avanza minutos de simulación, decae las necesidades con `CharacterNeeds.advance()` y actualiza el HUD. El botón de turno ejecuta `AgentDecisionCycle.run()` sobre un `CharacterProfile` de Marcelino (personalidad, necesidades, emociones, dos recuerdos y relación con `player`) y aplica la decisión validada.
+- HUD lateral: reloj de simulación (`Día · HH:MM · velocidad/pausa`), estado del LLM local (`activo`/fallback por reglas), necesidades de Marcelino (hambre, descanso, social, logro), botón `Turno de Marcelino` (pasa a `Cancelar pensamiento` mientras el worker está activo), pausa/velocidad `x1/x4/x12` y botones `Guardar`/`Cargar`.
+- Tick real: `_process` avanza minutos de simulación, decae las necesidades con `CharacterNeeds.advance()` y actualiza el HUD. El botón de turno con LLM lanza `AgentDecisionCycle.run()` en un `Thread` de Godot y el hilo principal sigue pintando y puede cancelar; `NativeLlamaBackend.request_cancel()` usa un flag atómico que el bucle de tokens de llama.cpp consulta en cada paso (la cancelación provoca fallback determinista si no hay JSON válido). Sin modelo, el turno es síncrono por reglas. El perfil de Marcelino incluye personalidad, necesidades, emociones, dos recuerdos y relación con `player`.
 - LLM local: `NativeLLMBackend` construye un prompt ChatML de Qwen2.5 con el contexto compacto y una gramática GBNF dinámica para las acciones disponibles; `NativeDecisionContract` (C++20) valida la salida. Si no hay modelo, la configuración falla, la gramática no está disponible o el contrato rechaza la respuesta, el ciclo devuelve `rule_based_fallback` y el juego sigue.
 - Resolución del modelo: `RP_LLM_MODEL`/`PHASE5_MODEL`, `user://models/qwen2.5-0.5b-instruct-q4_k_m.gguf`, `builds/models/` del repo en desarrollo y `../../../../../builds/models/` relativo al `.exe` exportado. El GGUF no se empaqueta en el PCK.
 - Los `llama.cpp` logs van a stdout/stderr; `run_tests.ps1` tolera stderr nativo durante el smoke PC para no confundirlo con un fallo.
+- Guardado (`save_game`/`load_game`): conserva favor/interacciones/dato/puerta/posición y añade `sim` (día y minuto flotante) y `marcelino` (necesidades, emociones, actividad, ubicación, recuerdos y relación con el jugador). Los guardados v1 antiguos sin esas claves siguen cargando.
 
 ## Evidencia
 
@@ -38,8 +39,8 @@ RP_PC_MODE=1 "E:/Programa/bin/Godot/Godot_v4.8-stable_win64_console.exe" --path 
 
 ## Límites y siguientes pasos
 
-- El turno LLM es síncrono en el hilo de UI (bloquea ~2–4 s con el 0.5B en 4 hilos); falta worker/hilo y cancelación.
+- El turno LLM ya usa worker/cancelación cooperativa; la cancelación no interrumpe el prompt decode (solo el bucle de generación) y el modelo sigue siendo el 0.5B; falta medir latencia percibida y añadir timeout duro.
 - Solo existe preset Windows x86_64; Linux/Steam Deck y el empaquetado de modelos/descarga bajo demanda quedan pendientes.
-- El guardado actual persiste favor/interacciones/dato/puerta/posición del jugador, no aún el reloj, necesidades ni el perfil de Marcelino.
+- El guardado PC persiste reloj, necesidades, emociones, recuerdos y relación de Marcelino; falta persistir también el estado de la escena/otros NPCs cuando existan.
 - Hay un solo NPC (Marcelino) creado en código; falta cargar 10–20 NPCs desde Markdown/lore y el Amo del Calabozo conectado al backend.
 - Calidad del modelo 0.5B: respuestas JSON válidas por gramática, pero elección de acción y diálogo pobres; el fallback por reglas sigue siendo la red de seguridad.

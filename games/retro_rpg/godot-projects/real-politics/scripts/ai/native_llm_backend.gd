@@ -78,6 +78,10 @@ func get_last_stats() -> Dictionary:
 		return {}
 	return _native.call("get_last_stats")
 
+func cancel_generation() -> void:
+	if _native != null:
+		_native.call("request_cancel")
+
 func unload_model() -> void:
 	if _native != null:
 		_native.call("unload_model")

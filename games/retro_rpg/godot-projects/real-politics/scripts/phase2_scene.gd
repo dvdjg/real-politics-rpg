@@ -74,6 +74,12 @@ var _pc_needs_label: Label
 var _pc_dialogue_label: Label
 var _pc_pause_button: Button
 var _pc_speed_button: Button
+var _pc_save_button: Button
+var _pc_load_button: Button
+var _pc_turn_button: Button
+var _pc_turn_thread: Thread
+var _pc_turn_in_progress: bool = false
+var _pc_turn_cancel_requested: bool = false
 var _pc_ui_timer: float = 0.0
 var _pc_last_backend: String = ""
 var _pc_last_action: String = ""
@@ -107,8 +113,11 @@ func _process(delta: float) -> void:
 	if delta > 0.0:
 		_frame_seconds_total += delta
 		_frames_sampled += 1
-	if _pc_mode and not _pc_autotest_running and not _pc_paused:
-		_advance_pc_world(delta * 60.0 * _pc_speed_value())
+	if _pc_mode:
+		if _pc_turn_in_progress:
+			_poll_pc_turn()
+		elif not _pc_autotest_running and not _pc_paused:
+			_advance_pc_world(delta * 60.0 * _pc_speed_value())
 		_pc_ui_timer += delta
 		if _pc_ui_timer >= 0.25:
 			_pc_ui_timer = 0.0
@@ -595,6 +604,8 @@ func save_game() -> bool:
 			"y": _player.position.y,
 			"z": _player.position.z,
 		},
+		"sim": {"day": _sim_day, "minute_float": _sim_minute_f},
+		"marcelino": _serialize_pc_profile(),
 		"saved_at_unix": Time.get_unix_time_from_system(),
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -636,9 +647,19 @@ func load_game() -> bool:
 			float(position_value.get("z", PLAYER_START.z))
 		)
 		_target = _player.position
+	var sim_value: Variant = payload.get("sim", {})
+	if sim_value is Dictionary:
+		_sim_day = maxi(1, int((sim_value as Dictionary).get("day", _sim_day)))
+		_sim_minute_f = fposmod(float((sim_value as Dictionary).get("minute_float", _sim_minute_f)), 1440.0)
+		_sim_minute = int(floor(_sim_minute_f))
+	var marcelino_value: Variant = payload.get("marcelino", {})
+	if marcelino_value is Dictionary:
+		_restore_pc_profile(marcelino_value)
 	_apply_rule_visuals()
 	_update_status_ui()
 	_update_proximity_ui()
+	if _pc_mode:
+		_update_pc_ui()
 	_log_event(
 		"load",
 		"path=%s favor=%d interactions=%d data=%s door=%s" % [
@@ -976,26 +997,48 @@ func _build_pc_panel() -> void:
 	_pc_needs_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_pc_needs_label)
 
-	var turn_button := Button.new()
-	turn_button.name = "PcTurnButton"
-	turn_button.text = "Turno de Marcelino (LLM local / reglas)"
-	column.add_child(turn_button)
-	_style_button(turn_button, true)
-	turn_button.pressed.connect(_on_pc_turn_pressed)
+	_pc_turn_button = Button.new()
+	_pc_turn_button.name = "PcTurnButton"
+	_pc_turn_button.text = "Turno de Marcelino (LLM local / reglas)"
+	column.add_child(_pc_turn_button)
+	_style_button(_pc_turn_button, true)
+	_pc_turn_button.pressed.connect(_on_pc_turn_pressed)
 
+	var control_row := HBoxContainer.new()
+	control_row.add_theme_constant_override("separation", 8)
+	column.add_child(control_row)
 	_pc_pause_button = Button.new()
 	_pc_pause_button.name = "PcPauseButton"
-	_pc_pause_button.text = "Pausar simulación"
-	column.add_child(_pc_pause_button)
+	_pc_pause_button.text = "Pausar"
+	_pc_pause_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control_row.add_child(_pc_pause_button)
 	_style_button(_pc_pause_button, false)
 	_pc_pause_button.pressed.connect(_on_pc_pause_pressed)
-
 	_pc_speed_button = Button.new()
 	_pc_speed_button.name = "PcSpeedButton"
 	_pc_speed_button.text = "Velocidad x1"
-	column.add_child(_pc_speed_button)
+	_pc_speed_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control_row.add_child(_pc_speed_button)
 	_style_button(_pc_speed_button, false)
 	_pc_speed_button.pressed.connect(_on_pc_speed_pressed)
+
+	var save_row := HBoxContainer.new()
+	save_row.add_theme_constant_override("separation", 8)
+	column.add_child(save_row)
+	_pc_save_button = Button.new()
+	_pc_save_button.name = "PcSaveButton"
+	_pc_save_button.text = "Guardar"
+	_pc_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_row.add_child(_pc_save_button)
+	_style_button(_pc_save_button, false)
+	_pc_save_button.pressed.connect(_on_pc_save_pressed)
+	_pc_load_button = Button.new()
+	_pc_load_button.name = "PcLoadButton"
+	_pc_load_button.text = "Cargar"
+	_pc_load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_row.add_child(_pc_load_button)
+	_style_button(_pc_load_button, false)
+	_pc_load_button.pressed.connect(_on_pc_load_pressed)
 
 	_pc_dialogue_label = Label.new()
 	_pc_dialogue_label.name = "PcDialogueLabel"
@@ -1030,7 +1073,9 @@ func _update_pc_ui() -> void:
 		return
 	_pc_clock_label.text = _format_pc_clock()
 	var llm_loaded := _pc_backend != null and _pc_backend.is_available()
-	if llm_loaded:
+	if _pc_turn_in_progress:
+		_pc_backend_label.text = "LLM local: pensando… (puedes cancelar el turno)"
+	elif llm_loaded:
 		_pc_backend_label.text = "LLM local: activo (%s)" % _pc_backend.get_model_path().get_file()
 	else:
 		_pc_backend_label.text = "LLM local: no disponible · fallback por reglas"
@@ -1042,14 +1087,23 @@ func _update_pc_ui() -> void:
 			_pc_profile.needs.achievement,
 		]
 	if _pc_pause_button != null:
-		_pc_pause_button.text = "Reanudar simulación" if _pc_paused else "Pausar simulación"
+		_pc_pause_button.text = "Reanudar" if _pc_paused else "Pausar"
+		_pc_pause_button.disabled = _pc_turn_in_progress
 	if _pc_speed_button != null:
 		_pc_speed_button.text = "Velocidad x%.0f" % _pc_speed_value()
+		_pc_speed_button.disabled = _pc_turn_in_progress
+	if _pc_turn_button != null:
+		_pc_turn_button.text = "Cancelar pensamiento" if _pc_turn_in_progress else "Turno de Marcelino (LLM local / reglas)"
 	if _pc_dialogue_label != null and _pc_last_dialogue != "":
 		_pc_dialogue_label.text = "Marcelino [%s/%s]: «%s»" % [_pc_last_backend, _pc_last_action, _pc_last_dialogue]
 
 func _on_pc_turn_pressed() -> void:
-	run_pc_npc_turn()
+	if _pc_turn_in_progress:
+		cancel_pc_npc_turn()
+	elif _pc_backend != null and _pc_backend.is_available():
+		start_pc_npc_turn()
+	else:
+		run_pc_npc_turn()
 
 func _on_pc_pause_pressed() -> void:
 	_pc_paused = not _pc_paused
@@ -1059,11 +1113,23 @@ func _on_pc_speed_pressed() -> void:
 	_pc_speed_index = (_pc_speed_index + 1) % PC_SPEEDS.size()
 	_update_pc_ui()
 
-func run_pc_npc_turn() -> Dictionary:
-	if _pc_cycle == null or _pc_profile == null:
-		_record_error("ciclo o perfil PC sin inicializar")
-		return {"backend": "none", "decision": {}}
-	var world_context := {
+func _on_pc_save_pressed() -> void:
+	if save_game():
+		if _pc_dialogue_label != null:
+			_pc_dialogue_label.text = "Partida guardada con reloj, necesidades y perfil."
+	else:
+		if _pc_dialogue_label != null:
+			_pc_dialogue_label.text = "No se pudo guardar la partida."
+
+func _on_pc_load_pressed() -> void:
+	if load_game():
+		_update_pc_ui()
+	else:
+		if _pc_dialogue_label != null:
+			_pc_dialogue_label.text = "No se pudo cargar la partida."
+
+func _build_pc_world_context() -> Dictionary:
+	return {
 		"sim_minute": _sim_minute,
 		"location_id": _pc_profile.current_location_id,
 		"nearby_character_ids": PackedStringArray(["player"]),
@@ -1076,18 +1142,78 @@ func run_pc_npc_turn() -> Dictionary:
 			{"id": "observe", "description": "Mirar la calle y tomar nota de lo que ocurre"},
 		],
 	}
-	var result := _pc_cycle.run(_pc_profile, world_context)
+
+func _apply_pc_turn_result(result: Dictionary, was_cancelled: bool = false) -> void:
 	var decision: Dictionary = result.get("decision", {})
 	_pc_last_backend = str(result.get("backend", "rule_based"))
 	_pc_last_action = str(decision.get("action", "wait"))
 	_pc_last_dialogue = str(decision.get("dialogue", "")).strip_edges()
 	if _pc_last_dialogue == "":
 		_pc_last_dialogue = "Marcelino guarda silencio y vigila la puerta."
+	if was_cancelled and _pc_last_backend != "llm":
+		_pc_last_dialogue = "Turno cancelado; Marcelino responde por reglas: " + _pc_last_dialogue
 	_update_pc_ui()
-	_log_event("npc_decision", "backend=%s action=%s dialogue=%s" % [_pc_last_backend, _pc_last_action, _pc_last_dialogue])
+	_log_event("npc_decision", "backend=%s action=%s cancelled=%s dialogue=%s" % [_pc_last_backend, _pc_last_action, str(was_cancelled), _pc_last_dialogue])
 	if _pc_last_action == "talk" and _is_near_npc():
 		open_interaction_menu()
+
+func run_pc_npc_turn() -> Dictionary:
+	if _pc_cycle == null or _pc_profile == null:
+		_record_error("ciclo o perfil PC sin inicializar")
+		return {"backend": "none", "decision": {}}
+	var result := _pc_cycle.run(_pc_profile, _build_pc_world_context())
+	_apply_pc_turn_result(result)
 	return result
+
+func start_pc_npc_turn() -> void:
+	if _pc_turn_in_progress:
+		return
+	if _pc_cycle == null or _pc_profile == null:
+		_record_error("ciclo o perfil PC sin inicializar")
+		return
+	if _pc_backend == null or not _pc_backend.is_available():
+		run_pc_npc_turn()
+		return
+	_pc_turn_thread = Thread.new()
+	_pc_turn_cancel_requested = false
+	_pc_turn_in_progress = true
+	_update_pc_ui()
+	var start_error := _pc_turn_thread.start(Callable(self, "_pc_turn_worker").bind(_pc_profile, _build_pc_world_context()))
+	if start_error != OK:
+		_pc_turn_thread = null
+		_pc_turn_in_progress = false
+		_record_error("no se pudo iniciar el hilo del turno LLM: %s" % error_string(start_error))
+		run_pc_npc_turn()
+		return
+	_log_event("npc_turn_started", "async=true sim_minute=%d" % _sim_minute)
+
+func _pc_turn_worker(profile: CharacterProfile, context: Dictionary) -> Dictionary:
+	if _pc_cycle == null:
+		return {"backend": "rule_based_fallback", "decision": {}}
+	return _pc_cycle.run(profile, context)
+
+func _poll_pc_turn() -> void:
+	if _pc_turn_thread == null or not _pc_turn_thread.is_started():
+		_pc_turn_in_progress = false
+		return
+	if _pc_turn_thread.is_alive():
+		return
+	var result: Dictionary = _pc_turn_thread.wait_to_finish()
+	_pc_turn_thread = null
+	_pc_turn_in_progress = false
+	var cancelled := _pc_turn_cancel_requested
+	_pc_turn_cancel_requested = false
+	_apply_pc_turn_result(result, cancelled)
+
+func cancel_pc_npc_turn() -> void:
+	if not _pc_turn_in_progress:
+		return
+	_pc_turn_cancel_requested = true
+	if _pc_backend is NativeLLMBackend:
+		(_pc_backend as NativeLLMBackend).cancel_generation()
+	if _pc_dialogue_label != null:
+		_pc_dialogue_label.text = "Cancelando pensamiento…"
+	_log_event("npc_turn_cancel_requested", "sim_minute=%d" % _sim_minute)
 
 func _run_pc_autotest() -> void:
 	await get_tree().process_frame
@@ -1118,6 +1244,49 @@ func _run_pc_autotest() -> void:
 		_record_error("diálogo vacío tras el turno PC")
 	if llm_loaded and backend != "llm" and backend != "rule_based_fallback":
 		_record_error("con LLM cargado se esperaba backend llm o fallback: %s" % backend)
+	var async_tested := false
+	if llm_loaded:
+		start_pc_npc_turn()
+		var deadline := Time.get_ticks_msec() + 15000
+		while _pc_turn_in_progress and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		if _pc_turn_in_progress:
+			_record_error("el turno asíncrono no terminó a tiempo")
+			cancel_pc_npc_turn()
+		elif _pc_last_backend != "llm":
+			_record_error("el turno asíncrono no usó el LLM: %s" % _pc_last_backend)
+		else:
+			async_tested = true
+			start_pc_npc_turn()
+			cancel_pc_npc_turn()
+			deadline = Time.get_ticks_msec() + 15000
+			while _pc_turn_in_progress and Time.get_ticks_msec() < deadline:
+				await get_tree().process_frame
+			if _pc_turn_in_progress:
+				_record_error("el turno cancelado no terminó a tiempo")
+			elif _pc_last_dialogue.strip_edges() == "":
+				_record_error("diálogo vacío tras cancelar el turno")
+			print("PC_APP_ASYNC_OK backend=%s action=%s" % [_pc_last_backend, _pc_last_action])
+	if _pc_profile != null:
+		var saved_minute := _sim_minute
+		var saved_day := _sim_day
+		var saved_hunger := _pc_profile.needs.hunger
+		var saved_memories := _pc_profile.memory_stream.size()
+		if not save_game():
+			_record_error("save_game falló en modo PC")
+		else:
+			_advance_pc_world(180.0)
+			_sim_day = 9
+			_pc_profile.needs.hunger = 1.0
+			if not load_game():
+				_record_error("load_game falló en modo PC")
+			else:
+				if _sim_minute != saved_minute or _sim_day != saved_day:
+					_record_error("load_game no restauró el reloj: día %d minuto %d" % [_sim_day, _sim_minute])
+				if absf(_pc_profile.needs.hunger - saved_hunger) > 0.01:
+					_record_error("load_game no restauró las necesidades: %.2f != %.2f" % [_pc_profile.needs.hunger, saved_hunger])
+				if _pc_profile.memory_stream.size() != saved_memories:
+					_record_error("load_game no restauró los recuerdos: %d != %d" % [_pc_profile.memory_stream.size(), saved_memories])
 	if _pc_screenshot_path != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		var image := get_viewport().get_texture().get_image()
@@ -1126,7 +1295,7 @@ func _run_pc_autotest() -> void:
 		if capture_error != OK:
 			_record_error("captura PC falló: %s" % error_string(capture_error))
 	if _errors.is_empty():
-		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s" % [_sim_minute, backend, action, str(llm_loaded)])
+		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested)])
 		_shutdown_logger()
 		get_tree().quit(0)
 		return
@@ -1150,3 +1319,85 @@ func _run_pc_screenshot() -> void:
 	print("PC_APP_SCREENSHOT_OK path=%s" % _pc_screenshot_path)
 	_shutdown_logger()
 	get_tree().quit(0 if _errors.is_empty() else 1)
+
+func _serialize_pc_profile() -> Dictionary:
+	if _pc_profile == null:
+		return {}
+	var relation := _pc_profile.get_relation("player")
+	var memories: Array[Dictionary] = []
+	for memory in _pc_profile.memory_stream:
+		memories.append({
+			"id": memory.id,
+			"sim_minute": memory.sim_minute,
+			"kind": memory.kind,
+			"content": memory.content,
+			"importance": memory.importance,
+			"emotional_valence": memory.emotional_valence,
+		})
+	return {
+		"needs": {
+			"hunger": _pc_profile.needs.hunger,
+			"rest": _pc_profile.needs.rest,
+			"social": _pc_profile.needs.social,
+			"achievement": _pc_profile.needs.achievement,
+			"control": _pc_profile.needs.control,
+			"security": _pc_profile.needs.security,
+		},
+		"emotions": _pc_profile.emotions.duplicate(true),
+		"current_activity": _pc_profile.current_activity,
+		"current_location_id": _pc_profile.current_location_id,
+		"memories": memories,
+		"relation_player": {
+			"trust": relation.trust if relation != null else 0.0,
+			"affection": relation.affection if relation != null else 0.0,
+			"familiarity": relation.familiarity if relation != null else 0.0,
+			"debt": relation.debt if relation != null else 0.0,
+			"rivalry": relation.rivalry if relation != null else 0.0,
+		},
+	}
+
+func _restore_pc_profile(data: Dictionary) -> void:
+	if _pc_profile == null:
+		return
+	var needs_value: Variant = data.get("needs", {})
+	if needs_value is Dictionary:
+		var needs: Dictionary = needs_value
+		_pc_profile.needs.hunger = clampf(float(needs.get("hunger", _pc_profile.needs.hunger)), 0.0, 100.0)
+		_pc_profile.needs.rest = clampf(float(needs.get("rest", _pc_profile.needs.rest)), 0.0, 100.0)
+		_pc_profile.needs.social = clampf(float(needs.get("social", _pc_profile.needs.social)), 0.0, 100.0)
+		_pc_profile.needs.achievement = clampf(float(needs.get("achievement", _pc_profile.needs.achievement)), 0.0, 100.0)
+		_pc_profile.needs.control = clampf(float(needs.get("control", _pc_profile.needs.control)), 0.0, 100.0)
+		_pc_profile.needs.security = clampf(float(needs.get("security", _pc_profile.needs.security)), 0.0, 100.0)
+	var emotions_value: Variant = data.get("emotions", {})
+	if emotions_value is Dictionary:
+		var emotions: Dictionary = emotions_value
+		for key in _pc_profile.emotions.keys():
+			if emotions.has(key):
+				_pc_profile.emotions[key] = clampf(float(emotions[key]), -1.0, 1.0)
+	_pc_profile.current_activity = str(data.get("current_activity", _pc_profile.current_activity))
+	_pc_profile.current_location_id = str(data.get("current_location_id", _pc_profile.current_location_id))
+	var memories_value: Variant = data.get("memories", [])
+	if memories_value is Array:
+		_pc_profile.memory_stream.clear()
+		for raw_memory in memories_value:
+			if not (raw_memory is Dictionary):
+				continue
+			var entry: Dictionary = raw_memory
+			var memory := MemoryItem.new()
+			memory.id = str(entry.get("id", "mem_restored_%d" % _pc_profile.memory_stream.size()))
+			memory.sim_minute = int(entry.get("sim_minute", _sim_minute))
+			memory.kind = str(entry.get("kind", "episodic"))
+			memory.content = str(entry.get("content", ""))
+			memory.importance = clampi(int(entry.get("importance", 3)), 1, 10)
+			memory.emotional_valence = clampf(float(entry.get("emotional_valence", 0.0)), -1.0, 1.0)
+			_pc_profile.add_memory(memory)
+	var relation_value: Variant = data.get("relation_player", {})
+	if relation_value is Dictionary:
+		var relation: CharacterRelation = _pc_profile.get_or_create_relation("player")
+		var relation_data: Dictionary = relation_value
+		relation.trust = clampf(float(relation_data.get("trust", relation.trust)), -100.0, 100.0)
+		relation.affection = clampf(float(relation_data.get("affection", relation.affection)), -100.0, 100.0)
+		relation.familiarity = clampf(float(relation_data.get("familiarity", relation.familiarity)), 0.0, 100.0)
+		relation.debt = clampf(float(relation_data.get("debt", relation.debt)), -100.0, 100.0)
+		relation.rivalry = clampf(float(relation_data.get("rivalry", relation.rivalry)), 0.0, 100.0)
+		relation.last_updated_minute = _sim_minute

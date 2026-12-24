@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include <atomic>
 #include <string>
 
 struct llama_model;
@@ -27,6 +28,8 @@ class NativeLlamaBackend : public godot::RefCounted {
 	std::string last_error_;
 	int32_t context_size_ = 0;
 	bool backend_initialized_ = false;
+	bool cancelled_ = false;
+	std::atomic<bool> cancel_requested_{ false };
 	int32_t last_prompt_tokens_ = 0;
 	int32_t last_generated_tokens_ = 0;
 	double last_prompt_ms_ = 0.0;
@@ -45,6 +48,7 @@ public:
 	godot::Dictionary get_backend_info() const;
 	bool load_model(const godot::String &p_path, int32_t p_n_ctx = 2048, int32_t p_n_gpu_layers = 0, int32_t p_n_threads = 0);
 	void unload_model();
+	void request_cancel();
 	godot::String generate(const godot::String &p_prompt, int32_t p_max_tokens = 128, double p_temperature = 0.0, int32_t p_seed = 1234, const godot::String &p_grammar = godot::String());
 	godot::String get_model_path() const;
 	int32_t get_context_size() const;

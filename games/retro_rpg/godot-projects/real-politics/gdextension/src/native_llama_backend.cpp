@@ -40,6 +40,7 @@ void NativeLlamaBackend::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_backend_info"), &NativeLlamaBackend::get_backend_info);
 	ClassDB::bind_method(D_METHOD("load_model", "path", "n_ctx", "n_gpu_layers", "n_threads"), &NativeLlamaBackend::load_model, DEFVAL(2048), DEFVAL(0), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("unload_model"), &NativeLlamaBackend::unload_model);
+	ClassDB::bind_method(D_METHOD("request_cancel"), &NativeLlamaBackend::request_cancel);
 	ClassDB::bind_method(D_METHOD("generate", "prompt", "max_tokens", "temperature", "seed", "grammar"), &NativeLlamaBackend::generate, DEFVAL(128), DEFVAL(0.0), DEFVAL(1234), DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("get_model_path"), &NativeLlamaBackend::get_model_path);
 	ClassDB::bind_method(D_METHOD("get_context_size"), &NativeLlamaBackend::get_context_size);
@@ -152,6 +153,12 @@ void NativeLlamaBackend::unload_model() {
 	last_prompt_ms_ = 0.0;
 	last_decode_ms_ = 0.0;
 	last_total_ms_ = 0.0;
+	cancelled_ = false;
+	cancel_requested_.store(false);
+}
+
+void NativeLlamaBackend::request_cancel() {
+	cancel_requested_.store(true);
 }
 
 String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens, double p_temperature, int32_t p_seed, const String &p_grammar) {
@@ -161,7 +168,14 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	last_prompt_ms_ = 0.0;
 	last_decode_ms_ = 0.0;
 	last_total_ms_ = 0.0;
+	cancelled_ = false;
 	const auto start_time = std::chrono::steady_clock::now();
+	if (cancel_requested_.load()) {
+		cancelled_ = true;
+		last_error_ = "cancelled";
+		cancel_requested_.store(false);
+		return String();
+	}
 	if (!is_model_loaded()) {
 		last_error_ = "model not loaded";
 		return String();
@@ -264,6 +278,11 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	std::vector<char> piece(64);
 
 	for (int32_t generated = 0; generated < max_tokens; ++generated) {
+		if (cancel_requested_.load()) {
+			cancelled_ = true;
+			last_error_ = "cancelled";
+			break;
+		}
 		const llama_token token = llama_sampler_sample(sampler.get(), context_, -1);
 		if (llama_vocab_is_eog(vocab_, token)) {
 			break;
@@ -301,6 +320,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	}
 
 	const auto end_time = std::chrono::steady_clock::now();
+	cancel_requested_.store(false);
 	last_generated_tokens_ = generated_tokens;
 	last_decode_ms_ = std::chrono::duration<double, std::milli>(end_time - prompt_done).count();
 	last_total_ms_ = std::chrono::duration<double, std::milli>(end_time - start_time).count();
@@ -327,6 +347,7 @@ Dictionary NativeLlamaBackend::get_last_stats() const {
 	stats["decode_ms"] = last_decode_ms_;
 	stats["total_ms"] = last_total_ms_;
 	stats["tokens_per_s"] = last_decode_ms_ > 0.0 ? static_cast<double>(last_generated_tokens_) * 1000.0 / last_decode_ms_ : 0.0;
+	stats["cancelled"] = cancelled_;
 	stats["last_error"] = String::utf8(last_error_.c_str());
 	return stats;
 }
