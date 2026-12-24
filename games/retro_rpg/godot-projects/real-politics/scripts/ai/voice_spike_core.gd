@@ -233,7 +233,12 @@ func _normal_response(npc: String, folded: String, original: String, stage_befor
 			trace["llm_error"] = str(response.get("error", "invalid_json_response"))
 			trace["llm_raw"] = str(response.get("raw", ""))
 	else:
-		trace["llm_skip_reason"] = "scripted_progress" if bool(scripted.get("milestone", false)) else "llm_disabled_or_unavailable"
+		if bool(scripted.get("milestone", false)):
+			trace["llm_skip_reason"] = "scripted_progress"
+		elif bool(scripted.get("skip_llm", false)):
+			trace["llm_skip_reason"] = "rule_response"
+		else:
+			trace["llm_skip_reason"] = "llm_disabled_or_unavailable"
 	var final_dialogue := str(scripted.get("dialogue", ""))
 	trace["action"] = str(scripted.get("action", "talk"))
 	trace["milestone"] = bool(scripted.get("milestone", false))
@@ -242,7 +247,7 @@ func _normal_response(npc: String, folded: String, original: String, stage_befor
 	return final_dialogue
 
 func _should_call_llm(scripted: Dictionary) -> bool:
-	if bool(scripted.get("milestone", false)):
+	if bool(scripted.get("milestone", false)) or bool(scripted.get("skip_llm", false)):
 		return false
 	if not llm_enabled or backend == null or not backend.is_available():
 		return false
@@ -269,7 +274,7 @@ func _scripted_response(npc: String, folded: String, stage_before: int) -> Dicti
 					"milestone": false,
 				}
 			if _contains_any(folded, GREETING_PATTERNS):
-				return {"dialogue": "Buenos días. Aquí se viene a pedir las cosas con educación. ¿Qué necesita?", "action": "talk", "milestone": false}
+				return {"dialogue": "Buenos días. ¿Qué desea? Si viene por el ayuntamiento, dígame con educación qué necesita.", "action": "talk", "milestone": false, "skip_llm": true}
 			return {"dialogue": "Yo atiendo la puerta del ayuntamiento. Si quiere el expediente de la fuente, pídalo con educación y le digo dónde mirar.", "action": "redirect", "milestone": false}
 		1:
 			var mentions_invoice := _contains_any(folded, ["factura", "grava", "material didactico", "material", "adoquines", "proveedor"])
@@ -292,7 +297,7 @@ func _scripted_response(npc: String, folded: String, stage_before: int) -> Dicti
 			if _contains_any(folded, ["fuente", "informe", "expediente", "subvencion", "48.000", "48000"]):
 				return {"dialogue": "El proyecto se ejecutó según el informe de impacto hídrico. Lea el acta y la factura; todo está en orden... a su manera.", "action": "redirect", "milestone": false}
 			if _contains_any(folded, GREETING_PATTERNS):
-				return {"dialogue": "Buenos días. Contratación está muy ocupada. Si tiene una objeción, plantéela con el acta y la factura delante.", "action": "talk", "milestone": false}
+				return {"dialogue": "Buenos días. Contratación está muy ocupada. Si tiene una objeción, plantéela con el acta y la factura delante.", "action": "talk", "milestone": false, "skip_llm": true}
 			return {"dialogue": "No tengo claro qué quiere decirme. El expediente está completo; si tiene una objeción concreta, póngala por escrito.", "action": "redirect", "milestone": false}
 		2:
 			var truck_topic := _contains_any(folded, ["camion", "adoquines", "concejal", "descargo", "viste", "grava"])
@@ -306,7 +311,7 @@ func _scripted_response(npc: String, folded: String, stage_before: int) -> Dicti
 				}
 			if _contains_any(folded, ["por favor", "favor", "gracias", "cerveza", "tasca", "te invito", "hola", "buenas", "educacion"]):
 				flags["roque_trust"] = true
-				return {"dialogue": "Al menos usted saluda. Yo no vi ninguna fuente; si quiere saber algo de verdad, pregúnteme por el camión y los adoquines.", "action": "redirect", "milestone": false}
+				return {"dialogue": "Al menos usted saluda. Yo no vi ninguna fuente; si quiere saber algo de verdad, pregúnteme por el camión y los adoquines.", "action": "redirect", "milestone": false, "skip_llm": true}
 			if _contains_any(folded, ["desconfio", "institucion", "todos roban", "politica"]):
 				return {"dialogue": "De la política no me fío ni un pelo. Pero del camión y los adoquines sí me acuerdo. Pregunte claro.", "action": "talk", "milestone": false}
 			return {"dialogue": "Yo no vi ninguna fuente. ¿Va a preguntar por el camión y los adoquines o seguimos con rodeos?", "action": "redirect", "milestone": false}
@@ -391,9 +396,19 @@ func _is_off_topic(folded: String) -> bool:
 	return true
 
 func _contains_any(folded: String, patterns: Array) -> bool:
+	var padded := " " + folded + " "
+	for mark in [".", ",", "?", "!", ";", ":", "¿", "¡", "(", ")", "[", "]", "
+", "	"]:
+		padded = padded.replace(mark, " ")
+	padded = padded.replace("  ", " ")
 	for pattern in patterns:
 		var needle := _fold(str(pattern))
-		if needle != "" and folded.find(needle) >= 0:
+		if needle == "":
+			continue
+		if needle.length() <= 3:
+			if (" " + needle + " ").find(" " + needle + " ") >= 0 and padded.find(" " + needle + " ") >= 0:
+				return true
+		elif folded.find(needle) >= 0:
 			return true
 	return false
 

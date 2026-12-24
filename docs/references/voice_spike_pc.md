@@ -24,7 +24,7 @@ python scripts/tools/voice_spike_pc.py --play
 & "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --path games\retro_rpg\godot-projects\real-politics --scene res://scenes/scn_voice_spike.tscn
 ```
 
-El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`; la build corregida se reexportó como `builds/windows/real-politics.exe` (`105.769.672` bytes, 00:42). Si queda una ventana vieja abierta (p. ej. `real-politics-fixed.exe`), ciérrala antes de relanzar; `voice_spike_pc.py --play/--selftest --use-exe` elige el ejecutable más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
+El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La última build corregida es `builds/windows/real-politics-v2.exe` (`105.772.424` bytes, 00:57); si tienes una ventana vieja abierta (p. ej. `real-politics.exe` o `real-politics-fixed.exe`), ciérrala antes de relanzar. `voice_spike_pc.py --play/--selftest --use-exe` elige automáticamente el `real-politics*.exe` más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
 
 ## Dependencias y licencias (no versionadas)
 
@@ -61,6 +61,12 @@ El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`; la 
 - Ejecutable exportado: `real-politics.exe` (105.757.048 bytes) lanza la escena con `-- --voice-spike`; selftest con `--use-exe` → `VOICE_SELFTEST_OK` (reglas, audio y UI autoplay con `runner=exe`).
 - Comando completo: `python scripts/tools/voice_spike_pc.py --selftest --use-exe` → `VOICE_SELFTEST_OK` (rules/LLM/audio/UI con `runner=exe`); el selftest incluye `VOICE_SPIKE_AUDIO_UI_OK` y `VOICE_SPIKE_AUDIO_SWITCH_OK`; informe en `builds/reviews/voice_spike_selftest.json`; añadido el smoke de reglas a `run_tests`/CI (sin requerir modelos de voz en CI).
 - **No automatizado**: entender una frase hablada por ti con el micrófono físico (la captura automática, el medidor y el cambio de micrófono con señal real están verificados; `Enter`/`Enviar`, hilos y restauración de controles se probaron en autoplay). El cambio de entrada reconstruye el bus `VoiceCapture`, `AudioStreamMicrophone` y efectos; si eliges un dispositivo desconectado, Godot registra `WASAPI: init_input_device error` y no llega señal: vuelve a `Predeterminado del sistema`. La calidad del diálogo libre del 0.5B es limitada; los hitos usan texto determinista.
+
+## Respuesta a «hola» y diagnóstico (2026-12-25)
+
+- Los WAV del usuario mostraban que la captura y Whisper sí producían texto (`Hola.`, `Hola, hola, hola.`), pero el turno pasaba por el LLM (~2,5 s) y este respondía de forma seca («¿Qué necesita?»); además `[Música]` de Whisper se enviaba como si fuera habla. Ahora los saludos (`hola`, `buenos días`, `gracias`…) tienen respuesta determinista inmediata por NPC (`skip_llm=true`, `llm_skip_reason=rule_response`), sin esperar al modelo; «Hola.» responde «Buenos días. ¿Qué desea? Si viene por el ayuntamiento, dígame con educación qué necesita.». Los marcadores no verbales (`[Música]`, `[BLANK_AUDIO]`, `[silencio]`, `[inaudible]`) se normalizan a vacío y se avisa; `_contains_any` ya no empareja «si» dentro de «música».
+- Cada sesión escribe un log JSONL por turno (STT crudo/normalizado, tiempos, LLM, fallback, TTS, guard) en `user://voice_spike/sessions/session_*.jsonl`; la UI imprime `VOICE_SPIKE_SESSION` al arrancar. Para depurar un fallo real ya no hace falta adivinar: el archivo dice exactamente qué oyó Whisper y qué respondió el núcleo.
+- Pruebas adicionales: `VOICE_SELFTEST` con `runner=real-politics-v2.exe` → reglas 4102, LLM 3/3, `audio_loop=True` (TTS→STT «Por favor, vengo a auditar la fuente del ayuntamiento»), UI autoplay (mic/speakers switch true), `switch_capture=True` (`default_before=392 switched_peak=125 default_after=41`), `ptt_flow=True`.
 
 ## Postmortem de los primeros fallos (2026-12-24)
 

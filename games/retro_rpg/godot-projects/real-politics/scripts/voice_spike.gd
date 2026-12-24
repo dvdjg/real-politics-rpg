@@ -73,6 +73,7 @@ var _busy_dots_timer: float = 0.0
 var _busy_dots: int = 0
 var _pending_tts_text: String = ""
 var _autoplay_errors: Array[String] = []
+var _session_log_path: String = ""
 var _max_observed_level: float = 0.0
 var _suppress_audio_persistence: bool = false
 var _last_turn_llm_called: bool = false
@@ -98,6 +99,7 @@ func _ready() -> void:
 	_update_status()
 	_render_debug({})
 	_screenshot_path = OS.get_environment("RP_VOICE_SCREENSHOT")
+	_open_session_log()
 	_text_input.grab_focus()
 	if OS.get_environment("RP_VOICE_RECORD_TEST") == "1":
 		call_deferred("_run_record_selftest")
@@ -565,6 +567,8 @@ func _launch_job(kind: String, callable: Callable) -> void:
 	if _job_thread != null:
 		return
 	_busy_kind = kind
+	_busy_dots_timer = 0.0
+	_write_session("job_start", {"kind": kind})
 	_job_thread = Thread.new()
 	var start_error := _job_thread.start(callable)
 	if start_error != OK:
@@ -647,10 +651,12 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 	if kind == "stt":
 		var result: Dictionary = result_value if result_value is Dictionary else {}
 		var exit_code := int(result.get("exit_code", 1))
-		var text := str(result.get("text", "")).strip_edges()
+		var raw_text := str(result.get("text", "")).strip_edges()
+		var text := _normalize_stt_text(raw_text)
 		_stt_ms_last = int(result.get("ms", 0))
+		_write_session("stt_result", {"exit_code": exit_code, "ms": _stt_ms_last, "raw": raw_text, "normalized": text})
 		if exit_code != 0 or text == "":
-			_append_system("STT no entendió el audio (código %d). Prueba a hablar más cerca del micro o usa texto." % exit_code)
+			_append_system("STT no entendió el audio (código %d, texto: %s). Habla más cerca del micro o usa texto." % [exit_code, raw_text if raw_text != "" else "vacío"])
 			_finish_busy()
 			return
 		_append_stt(text, _stt_ms_last)
@@ -662,6 +668,7 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 		var trace: Dictionary = result_value if result_value is Dictionary else {}
 		_last_turn_llm_called = bool(trace.get("llm_called", false))
 		_last_turn_llm_used = bool(trace.get("llm_used", false))
+		_write_session("turn", trace)
 		_append_turn(trace)
 		_render_debug(trace)
 		_update_status()
@@ -787,6 +794,7 @@ func _stop_recording() -> void:
 		_append_system("No se pudo guardar el audio: %s" % error_string(save_error))
 		return
 	_append_system("Grabación guardada (%d ms, %d bytes). Transcribiendo…" % [record_ms, FileAccess.get_file_as_bytes(wav_path).size()])
+	_write_session("ptt_recorded", {"ms": record_ms, "wav": wav_path, "bytes": FileAccess.get_file_as_bytes(wav_path).size()})
 	_start_stt_job(wav_path)
 
 func _clean_whisper_output(output: Array) -> String:
@@ -1137,3 +1145,47 @@ func _run_switch_capture_test() -> void:
 	var ok := int(default_before.get("peak", 0)) > 0 and int(default_after.get("peak", 0)) > 0
 	print("VOICE_SPIKE_SWITCH_CAPTURE_%s default_before=%d switched_peak=%d switched_device=%s default_after=%d" % ["OK" if ok else "FAIL", int(default_before.get("peak", 0)), switched_peak, switched_value, int(default_after.get("peak", 0))])
 	get_tree().quit(0 if ok else 1)
+
+
+func _open_session_log() -> void:
+	var log_dir := ProjectSettings.globalize_path("user://voice_spike/sessions")
+	DirAccess.make_dir_recursive_absolute(log_dir)
+	_session_log_path = log_dir.path_join("session_%s.jsonl" % Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_"))
+	_write_session("session_start", {
+		"model": _model_path,
+		"llm_loaded": _llm_loaded,
+		"whisper_model": _whisper_model,
+		"mic": _selected_device_value(_mic_option),
+		"speakers": _selected_device_value(_speaker_option),
+	})
+	print("VOICE_SPIKE_SESSION %s" % _session_log_path)
+
+func _write_session(event: String, data: Dictionary) -> void:
+	if _session_log_path == "":
+		return
+	var file := FileAccess.open(_session_log_path, FileAccess.READ_WRITE)
+	if file == null:
+		file = FileAccess.open(_session_log_path, FileAccess.WRITE)
+	if file == null:
+		return
+	file.seek_end()
+	var payload := {"time": Time.get_datetime_string_from_system(), "event": event}
+	for key in data:
+		payload[key] = data[key]
+	file.store_line(JSON.stringify(payload))
+	file.close()
+
+func _normalize_stt_text(raw_text: String) -> String:
+	var text := raw_text.strip_edges()
+	if text == "":
+		return ""
+	var lower := text.to_lower()
+	for marker in ["[música]", "[musica]", "[blank_audio]", "[silencio]", "[inaudible]", "(música)", "(musica)"]:
+		lower = lower.replace(marker, "")
+	if lower.strip_edges() == "":
+		return ""
+	var cleaned := lower.replace("  ", " ").strip_edges()
+	if cleaned.begins_with("[") and cleaned.ends_with("]"):
+		return ""
+	# Conservar el texto original salvo que solo quedara un marcador no verbal.
+	return text.replace("[Música]", "").replace("[Música]", "").strip_edges() if not text.to_lower().begins_with("[") else cleaned

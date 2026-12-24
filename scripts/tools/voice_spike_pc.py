@@ -44,9 +44,10 @@ DEFAULT_EXE = EXE
 
 
 def active_exe() -> Path:
-    if FIXED_EXE.is_file() and (not EXE.is_file() or FIXED_EXE.stat().st_mtime > EXE.stat().st_mtime):
-        return FIXED_EXE
-    return EXE
+    candidates = [path for path in (PROJECT / "builds/windows").glob("real-politics*.exe") if path.is_file()]
+    if not candidates:
+        return EXE
+    return max(candidates, key=lambda path: path.stat().st_mtime)
 REPORT = ROOT / "builds/reviews/voice_spike_selftest.json"
 WHISPER_ZIP_URL = "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.zip"
 WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin?download=true"
