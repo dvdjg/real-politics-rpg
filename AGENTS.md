@@ -155,6 +155,15 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - En Blender abierto, reutilizar su servidor MCP local (`localhost:9876`) para ejecutar código en la instancia visible; en Godot, reutilizar editor/ventana de juego abiertos y usar ejecuciones headless solo para tests/CI.
 - Trazas activas de UI/MCP: las sesiones lanzadas por `ui_sessions.py` escriben stdout/stderr en `games/retro_rpg/godot-projects/real-politics/builds/logs/` (ignorado por Git) y `python scripts/tools/ui_sessions.py trace` verifica puertos MCP y errores conocidos; ejecutarlo tras abrir/operar herramientas y antes de cerrar un turno con sesiones UI.
 
+## Feedback visual, storyboards y simulación del jugador (regla del usuario)
+
+- **Todo cambio visual debe verse y revisarse**: capturar la escena visible (`scripts/tools/visual_feedback.py`), revisarla con el VLM local de Legion-IA (`scripts/tools/vlm_review.py`; `qwen3-vl:8b-instruct-q8_0` en `http://legion:11434` o `http://192.168.1.136:11434`) y contrastar la observación con la captura y el código. No usar APIs de nube para QA visual. Insistir en preguntas concretas y no aceptar la salida del VLM como autoridad única.
+- **Storyboards antes de modelar**: escenarios, personajes e interacciones parten de una referencia generada con ComfyUI (`scripts/tools/comfyui_storyboard.py`, FLUX.2 Klein) guardada en `games/retro_rpg/assets_src/storyboards/sb_<dominio>_<tema>_v<NN>.png`; comparar el render con el storyboard (`--preset storyboard_compare`).
+- **Personajes humanamente expresivos**: no siempre simpáticos; la personalidad base y el estado de ánimo modulan rostro, postura, gestos, animación y comportamiento (alegría, decepción, melancolía, humillación, altivez, amabilidad, etc.). Revisar expresividad con VLM (`character`/`animation`) sin convertir a todos en caricaturas de una sola emoción.
+- **Simulación del jugador**: los flujos de interacción se prueban con eventos sintéticos (`scripts/sim/player_input_simulator.gd`, `scripts/tools/player_simulate.py`, driver `tests/phase2_player_sim.gd`): toque, clic, arrastre, teclas y clic en controles UI; no basta con llamar métodos internos.
+- **Logs y trazas**: logs de sesiones/tools en `builds/logs/` (ignorado); `ui_sessions.py` poda los de más de 24 h al ejecutarse y `trace` verifica salud/errores. Informes visuales en `builds/reviews/`. Ante duda, revisar primero logs/informes.
+- Proceso completo y límites en `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md` y `docs/references/game_programming_vlm.md`.
+
 ## Herramientas reutilizables y referencias
 
 - Antes de escribir código para una tarea repetitiva, buscar una tool existente en `scripts/tools/` y ampliarla si es posible; documentar cada tool nueva en `docs/tools/README.md` con parámetros, salidas y dependencias.

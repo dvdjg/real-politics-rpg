@@ -28,6 +28,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Fase 0 técnica: logger C++20 JSONL (`NativeLogger`), tests C++ doctest + smoke Godot, scripts `scripts/run_tests.ps1/.sh`, workflow `.github/workflows/phase0.yml`; Cloudflare Worker `real-politics-online` desplegado con health/server-info/ws/downloads; ver `dev/cloudflare.md`.
 - Fase 1 completada: Blender → GLB (edificio/árbol/peón), ComfyUI Legion-IA (icono/retrato/tile 256) y escena isométrica mínima con tap-to-move; tools en `scripts/tools/` y `docs/tools/README.md`; referencias locales en `docs/references/`.
 - Fase 2 completada: mini-juego «un NPC, una puerta, un dato» con regla C++20 `NativeSocialRule`, guardado JSON y telemetría JSONL; sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py`.
+- Pipeline QA visual/simulación añadido: VLM local Legion-IA (`vlm_review.py`, `visual_feedback.py`), simulación de jugador con eventos sintéticos (`player_simulate.py`/`PlayerInputSimulator`), storyboards ComfyUI (`comfyui_storyboard.py`, primera referencia Marcelino), logs >24 h podados y regla en `AGENTS.md` + `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md`.
 
 ## Líneas de trabajo
 

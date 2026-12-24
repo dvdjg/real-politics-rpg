@@ -75,6 +75,15 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Feedback visual, storyboards, expresividad y simulación del jugador (2026-12-24)
+
+- Regla permanente: todo cambio visual se captura visible y se revisa con VLM local en Legion-IA (`qwen3-vl:8b-instruct-q8_0`, Ollama `:11434`/IP), contrastando con la captura y el código; sin APIs de nube. Pipeline y límites en `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md` y `docs/references/game_programming_vlm.md`.
+- Tools nuevas: `scripts/tools/vlm_review.py` (imágenes sueltas, GIF y vídeo mediante hoja de contactos; presets `detailed`, `scene`, `character`, `animation`, `storyboard_compare`, `ui`), `visual_feedback.py` (captura Godot + revisión VLM en un paso), `player_simulate.py` + `scripts/sim/player_input_simulator.gd` (toque/ratón/arrastre/teclado/clic UI) y `comfyui_storyboard.py` (storyboards FLUX.2 Klein).
+- Storyboard de referencia creado: `games/retro_rpg/assets_src/storyboards/sb_town_marcelino_estados_v01.png` (6 emociones/poses de Marcelino: amable, altivo, decepcionado, melancólico, humillado, alegre) con `storyboard_manifest.json` y patrón `sb_<dominio>_<tema>_vNN.png` validado por `validate_style.py`.
+- QA visual Fase 2: el feedback VLM + captura detectó retrato/icono sobredimensionados, etiquetas casi solapadas, árbol oculto y botones poco contrastados; corregidos en `phase2_scene.gd` (retrato 128×128 real, panel recolocado, tokens al suelo con etiqueta, botones con borde/estilo, árbol a la izquierda). Informes en `builds/reviews/` (ignorados).
+- Simulación del jugador: `player_simulate.py --headless` → `PLAYER_SIM_OK ... favor=1 door=open data=revelado`; destapó que el `Control` raíz de la UI consumía clics de suelo (corregido con `MOUSE_FILTER_IGNORE` en fondos/etiquetas/retratos de Fase 1 y Fase 2).
+- Logs: `ui_sessions.py` poda automáticamente logs con >24 h en `builds/logs/` (sin tocar logs de sesiones abiertas) y `trace` sigue verificando salud/errores; sesiones Blender, editor Godot y juego Fase 2 permanecen abiertas.
+
 ## Fase 2 completada — mini-juego «un NPC, una puerta, un dato» (2026-12-24)
 
 - Regla C++20 pura `SocialRule` (`gdextension/src/social_rule.*`) y wrapper `NativeSocialRule` (`native_social_rule.*`): `pedir_favor` sube el favor hasta 10, cuenta interacciones y desbloquea dato/puerta al llegar a 1; acciones desconocidas se rechazan sin mutar estado; `restore` aplica clamp. Tests doctest en `gdextension/tests/test_social_rule.cpp` (6 casos/65 asserts en total).
