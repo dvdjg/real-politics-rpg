@@ -35,6 +35,7 @@ El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. El 
 
 ## Qué muestra el inspector
 
+- Menús `Micrófono` y `Altavoces` en la fila de audio: poblados con `AudioServer.get_input_device_list()`/`get_output_device_list()`, seleccionan el predeterminado del sistema la primera vez y guardan la elección en `user://voice_spike/audio_devices.cfg`; aplicar un dispositivo reabre la captura/reproducción y no bloquea el modo texto.
 - Turno, NPC, guard (`meta`, `insult`, `injection`, `safety`, `off_topic`, `empty`, `closed_scene`), acción, si es hito de trama y transición de etapa.
 - LLM: `called/ok/used`, motivo de omisión (`scripted_progress`, sin modelo…), ms, tokens/s, acción/diálogo/raw/error cuando aplica.
 - Confianza por NPC, flags de trama (`archive_access`, `acta_copy`, `contradiction_exposed`, `roque_evidence`), contadores de guardrails por NPC y estado final.
@@ -53,10 +54,11 @@ El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. El 
 - Matriz de reglas (`tests/voice_spike_autotest.gd`): `VOICE_SPIKE_RULES_OK checks=4102`. Incluye 199 comprobaciones dirigidas (meta/insulto/injection/seguridad/off-topic, prioridades, los tres finales, atajos, acentos/mayúsculas, cierre y reanudación) más fuzz determinista de 90 secuencias × 10 turnos con invariantes de etapa/diálogo/cierre/fugas.
 - LLM real: `VOICE_SPIKE_RULES_OK checks=4115 VOICE_SPIKE_LLM_OK llm_used=3/3` con Qwen2.5-0.5B Q4 en tres turnos no-hito (incluye carga/fallback); `VOICE_SPIKE_RULES_OK` con el mismo camino.
 - Bucle de audio: Piper TTS → WAV → Whisper STT → texto (último selftest: `audio_loop=True`, TTS ~2,0 s, STT ~1,7 s, transcripción «Por favor vengo a auditar la fuente del ayuntamiento»). En otra pasada Whisper oyó «evitar» por «auditar»: sirve para medir la tasa de error del STT, no se oculta.
-- UI autoplay visible: `VOICE_SPIKE_UI_OK turns=5 ending=denuncia llm=true llm_called=1 llm_used=1 tts=Piper screenshot=builds/reviews/voice_spike_ui_v2.png`; 5 turnos, un turno con LLM real y Piper en cada respuesta; captura revisada (sin solapamientos; se corrigió el escape de BBCode del inspector).
-- Ejecutable exportado: `real-politics.exe` (105.750.216 bytes) lanza la escena con `-- --voice-spike`; selftest con `--use-exe` → `VOICE_SELFTEST_OK` (reglas, audio y UI autoplay con `runner=exe`).
-- Comando completo: `python scripts/tools/voice_spike_pc.py --selftest` → `VOICE_SELFTEST_OK`; informe en `builds/reviews/voice_spike_selftest.json`; añadido el smoke de reglas a `run_tests`/CI (sin requerir modelos de voz en CI).
-- **No automatizado**: el micrófono físico del usuario (se prueba el camino STT con WAV sintético y la UI en modo texto/autoplay); el botón Hablar/permiso de micrófono requiere prueba manual en Windows. La calidad del diálogo libre del 0.5B es limitada; los hitos usan texto determinista.
+- UI autoplay visible: `VOICE_SPIKE_AUDIO_UI_OK microphones=4 speakers=4 mic=Default speakers_menu=Default` y `VOICE_SPIKE_AUDIO_SWITCH_OK ... mic_switched=false speakers_switched=true`; `VOICE_SPIKE_UI_OK turns=5 ending=denuncia llm=true llm_called=1 llm_used=1 tts=Piper`; captura `builds/reviews/voice_spike_ui_devices.png` revisada (sin solapamientos; selector de dispositivos visible). El cambio de salida se aplicó/restauró; el de entrada no se reflejó en la API en esta prueba y requiere validación manual con micrófono real.
+- Regla de producto: todas las versiones de la app deben ofrecer menú de micrófono y altavoces; en la definitiva irá en Ajustes → Audio con predeterminados del sistema y opción de restaurarlos (`docs/decisions/voz_dialogos_online_editor.md`).
+- Ejecutable exportado: `real-politics.exe` (105.757.048 bytes) lanza la escena con `-- --voice-spike`; selftest con `--use-exe` → `VOICE_SELFTEST_OK` (reglas, audio y UI autoplay con `runner=exe`).
+- Comando completo: `python scripts/tools/voice_spike_pc.py --selftest --use-exe` → `VOICE_SELFTEST_OK` (rules/LLM/audio/UI con `runner=exe`); el selftest incluye `VOICE_SPIKE_AUDIO_UI_OK` y `VOICE_SPIKE_AUDIO_SWITCH_OK`; informe en `builds/reviews/voice_spike_selftest.json`; añadido el smoke de reglas a `run_tests`/CI (sin requerir modelos de voz en CI).
+- **No automatizado**: el micrófono físico del usuario (se prueba el camino STT con WAV sintético y la UI en modo texto/autoplay); el botón Hablar/permiso de micrófono requiere prueba manual en Windows y validar que la selección de micrófono del menú sea la que captura en el driver WASAPI. La calidad del diálogo libre del 0.5B es limitada; los hitos usan texto determinista.
 
 ## Límites y siguientes pasos
 

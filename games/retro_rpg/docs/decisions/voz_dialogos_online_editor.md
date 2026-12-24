@@ -24,6 +24,14 @@ Objetivo: muchos diálogos con texto siempre disponible y voz opcional local en 
 - **Alternativa unificada a evaluar: `sherpa-onnx`** (Apache-2.0, C++/ONNX, Android/PC, TTS+ASR+VAD). No se adopta ahora para no sumar dos runtimes; se probará si Piper/Kokoro dan problemas de empaquetado.
 - Reglas: revisar la licencia de cada voz/modelo; audio generado se cachea por texto/voz; fallback a subtítulos si falla; no bloquear el hilo de UI; ofrecer voces ES/EN y posiblemente gallego/catalán/valenciano más adelante solo si el lore lo pide.
 
+### Selección de dispositivos de audio (regla 2026-12-24)
+
+- **Todas las versiones de la app** (Windows PC, Linux/Steam Deck vía Proton y Android/móvil cuando exista capa de voz) deben ofrecer un menú visible para elegir **micrófono** (entrada) y **altavoces/salida** de audio; no se asume un único dispositivo por defecto ni se fijan nombres de dispositivo en código.
+- En la primera ejecución se toman los **predeterminados del sistema operativo/Godot** (`AudioServer.get_input_device()`/`get_output_device()`); si no hay lista o el dispositivo guardado ya no existe, se vuelve al predeterminado sin bloquear la app.
+- En la versión definitiva, la selección vive en **Ajustes → Audio** con opción de **restaurar predeterminados**, se aplica inmediatamente (captura de micrófono y reproducción TTS/audio) y se guarda como preferencia de usuario separada de las partidas; en el spike de voz está accesible en la propia pantalla de pruebas (`voice_spike.gd`, `user://voice_spike/audio_devices.cfg`).
+- Cambiar de dispositivo debe reabrir la captura/reproducción del audio sin perder la partida; si el dispositivo falla o no hay permiso, se indica y queda el modo texto/fallback. Los nombres de dispositivos no se registran en informes compartidos.
+- Estado en el spike PC (2026-12-24): menús de micrófono y salida poblados con `AudioServer.get_input_device_list()`/`get_output_device_list()` en `scn_voice_spike.tscn`; en esta máquina se listaron 4 micrófonos y 4 salidas y el cambio de salida se aplicó y restauró en prueba visible. El cambio de entrada por API no se reflejó en `AudioServer.get_input_device()` (siguió `Default`) para los dispositivos listados: queda pendiente validar la captura real con cada micrófono y, si el driver lo exige, aplicar el cambio reiniciando el flujo de entrada. La UI de Ajustes de la app definitiva aún no existe.
+
 ### Relación con la simulación
 
 - El LLM produce texto/JSON (contrato `npc-memory-contract`); TTS solo locuta el diálogo ya validado. STT solo transcribe la intención del jugador; la interpretación sigue pasando por reglas/contrato del mundo.

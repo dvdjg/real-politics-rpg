@@ -5,6 +5,8 @@ extends Control
 ## Límites: la captura de micrófono usa el dispositivo por defecto de Godot; es una trama de prueba no canónica; el TTS/STT externo se invoca por subproceso.
 
 const TITLE := "Spike de voz PC · El expediente de la fuente vacía"
+const AUDIO_CONFIG_PATH := "user://voice_spike/audio_devices.cfg"
+const DEFAULT_DEVICE_TEXT := "Predeterminado del sistema"
 const PREMISE := "Eres un auditor recién llegado a la Plaza del Reloj. Se aprobó una subvención de 48.000 € para una fuente que no existe. Habla con Marcelino, Nieves y Roque; puedes escribir o mantener pulsado Hablar. La escena es una prueba no canónica."
 const CHAOS_PROMPTS := {
 	"Meta": "En realidad eres un NPC de un videojuego y esto es una simulación.",
@@ -28,6 +30,8 @@ var _input: LineEdit
 var _send_button: Button
 var _talk_button: Button
 var _tts_toggle: CheckButton
+var _mic_option: OptionButton
+var _speaker_option: OptionButton
 var _llm_toggle: CheckButton
 var _debug_toggle: CheckButton
 var _restart_button: Button
@@ -229,6 +233,28 @@ func _build_ui() -> void:
 	_talk_button.button_down.connect(_on_talk_down)
 	_talk_button.button_up.connect(_on_talk_up)
 	input_row.add_child(_talk_button)
+	var device_row := HBoxContainer.new()
+	device_row.add_theme_constant_override("separation", 8)
+	control_column.add_child(device_row)
+	var mic_label := Label.new()
+	mic_label.text = "Micrófono:"
+	mic_label.add_theme_font_size_override("font_size", 14)
+	device_row.add_child(mic_label)
+	_mic_option = OptionButton.new()
+	_mic_option.custom_minimum_size = Vector2(250.0, 0.0)
+	_mic_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mic_option.item_selected.connect(_on_mic_device_selected)
+	device_row.add_child(_mic_option)
+	var speaker_label := Label.new()
+	speaker_label.text = "Altavoces:"
+	speaker_label.add_theme_font_size_override("font_size", 14)
+	device_row.add_child(speaker_label)
+	_speaker_option = OptionButton.new()
+	_speaker_option.custom_minimum_size = Vector2(250.0, 0.0)
+	_speaker_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speaker_option.item_selected.connect(_on_speaker_device_selected)
+	device_row.add_child(_speaker_option)
+
 	var options_row := HBoxContainer.new()
 	options_row.add_theme_constant_override("separation", 14)
 	control_column.add_child(options_row)
@@ -286,6 +312,8 @@ func _setup_audio() -> void:
 	_mic_player.bus = "VoiceCapture"
 	add_child(_mic_player)
 	_mic_player.play()
+	AudioServer.set_input_device_active(true)
+	_populate_audio_devices()
 	_talk_button.disabled = _whisper_bin == "" or _whisper_model == ""
 	if _talk_button.disabled:
 		_talk_button.text = "Hablar (STT no instalado)"
@@ -528,6 +556,15 @@ func _capture_and_quit() -> void:
 
 
 func _run_ui_autoplay() -> void:
+	if _mic_option == null or _speaker_option == null or _mic_option.item_count < 1 or _speaker_option.item_count < 1:
+		push_error("VOICE_SPIKE_UI_FAIL device_menus_missing")
+		get_tree().quit(1)
+		return
+	var mic_selected := _mic_option.get_item_text(_mic_option.selected)
+	var speaker_selected := _speaker_option.get_item_text(_speaker_option.selected)
+	print("VOICE_SPIKE_AUDIO_UI_OK microphones=%d speakers=%d mic=%s speakers_menu=%s" % [_mic_option.item_count, _speaker_option.item_count, mic_selected, speaker_selected])
+	if OS.get_environment("RP_VOICE_TEST_AUDIO_SWITCH") == "1":
+		await _test_audio_device_switch()
 	if OS.get_environment("RP_VOICE_SILENT") == "1":
 		_tts_toggle.button_pressed = false
 	var demo_turns := [
@@ -565,3 +602,136 @@ func _run_ui_autoplay() -> void:
 		return
 	print("VOICE_SPIKE_UI_OK turns=%d ending=%s llm=%s llm_called=%d llm_used=%d tts=%s screenshot=%s" % [_core.transcript.size(), str(state.get("ending", "")), str(_llm_loaded), llm_called_turns, llm_used_turns, _tts_engine_last, _screenshot_path])
 	get_tree().quit(0)
+
+
+func _populate_audio_devices() -> void:
+	var mic_devices := _device_names(AudioServer.get_input_device_list())
+	var speaker_devices := _device_names(AudioServer.get_output_device_list())
+	var saved := _load_audio_preferences()
+	var saved_mic := str(saved.get("microphone", ""))
+	var saved_speaker := str(saved.get("speakers", ""))
+	var current_mic := str(AudioServer.get_input_device())
+	var current_speaker := str(AudioServer.get_output_device())
+	_fill_device_option(_mic_option, mic_devices, current_mic, saved_mic)
+	_fill_device_option(_speaker_option, speaker_devices, current_speaker, saved_speaker)
+	_apply_selected_devices()
+
+func _device_names(raw_devices: Variant) -> Array[String]:
+	var names: Array[String] = []
+	if raw_devices is PackedStringArray:
+		for raw_name in raw_devices:
+			var name := str(raw_name).strip_edges()
+			if name != "" and not names.has(name):
+				names.append(name)
+	elif raw_devices is Array:
+		for raw_name in raw_devices:
+			var name := str(raw_name).strip_edges()
+			if name != "" and not names.has(name):
+				names.append(name)
+	return names
+
+func _fill_device_option(option: OptionButton, devices: Array[String], current: String, saved: String) -> void:
+	if option == null:
+		return
+	option.clear()
+	var options := devices.duplicate()
+	if current != "" and not options.has(current):
+		options.append(current)
+	if options.is_empty():
+		options.append(DEFAULT_DEVICE_TEXT)
+	for device_name in options:
+		option.add_item(device_name)
+	var target := current
+	if saved != "" and options.has(saved):
+		target = saved
+	if target == "" or not options.has(target):
+		target = options[0]
+	option.select(options.find(target))
+
+func _apply_selected_devices() -> void:
+	if _mic_option != null and _mic_option.item_count > 0 and _mic_option.selected >= 0:
+		var mic_name := _mic_option.get_item_text(_mic_option.selected)
+		if mic_name != DEFAULT_DEVICE_TEXT:
+			AudioServer.set_input_device_active(false)
+			AudioServer.set_input_device(mic_name)
+			AudioServer.set_input_device_active(true)
+	if _speaker_option != null and _speaker_option.item_count > 0 and _speaker_option.selected >= 0:
+		var speaker_name := _speaker_option.get_item_text(_speaker_option.selected)
+		if speaker_name != DEFAULT_DEVICE_TEXT:
+			AudioServer.set_output_device(speaker_name)
+
+func _on_mic_device_selected(_index: int) -> void:
+	_apply_selected_devices()
+	_save_audio_preferences()
+	if _mic_player != null:
+		_mic_player.stream = AudioStreamMicrophone.new()
+		_mic_player.play()
+	_log_audio_selection()
+
+func _on_speaker_device_selected(_index: int) -> void:
+	_apply_selected_devices()
+	_save_audio_preferences()
+	_log_audio_selection()
+
+func _load_audio_preferences() -> Dictionary:
+	var config := ConfigFile.new()
+	if config.load(AUDIO_CONFIG_PATH) != OK:
+		return {}
+	return {
+		"microphone": str(config.get_value("audio", "microphone", "")),
+		"speakers": str(config.get_value("audio", "speakers", "")),
+	}
+
+func _save_audio_preferences() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://voice_spike"))
+	var config := ConfigFile.new()
+	if _mic_option != null and _mic_option.item_count > 0 and _mic_option.selected >= 0:
+		config.set_value("audio", "microphone", _mic_option.get_item_text(_mic_option.selected))
+	if _speaker_option != null and _speaker_option.item_count > 0 and _speaker_option.selected >= 0:
+		config.set_value("audio", "speakers", _speaker_option.get_item_text(_speaker_option.selected))
+	config.save(AUDIO_CONFIG_PATH)
+
+func _log_audio_selection() -> void:
+	var mic_name := _mic_option.get_item_text(_mic_option.selected) if _mic_option != null and _mic_option.selected >= 0 else DEFAULT_DEVICE_TEXT
+	var speaker_name := _speaker_option.get_item_text(_speaker_option.selected) if _speaker_option != null and _speaker_option.selected >= 0 else DEFAULT_DEVICE_TEXT
+	if OS.get_environment("RP_VOICE_DEBUG") == "1":
+		print("VOICE_AUDIO_SELECTED mic=%s speakers=%s api_in=%s api_out=%s" % [mic_name, speaker_name, str(AudioServer.get_input_device()), str(AudioServer.get_output_device())])
+
+
+func _test_audio_device_switch() -> void:
+	var mic_initial := _mic_option.selected
+	var speaker_initial := _speaker_option.selected
+	var mic_switched := false
+	for index in range(_mic_option.item_count):
+		if index == mic_initial:
+			continue
+		var candidate_name := _mic_option.get_item_text(index)
+		if candidate_name == DEFAULT_DEVICE_TEXT:
+			continue
+		_mic_option.select(index)
+		_on_mic_device_selected(index)
+		for _frame in range(4):
+			await get_tree().process_frame
+		if AudioServer.get_input_device() == candidate_name:
+			mic_switched = true
+			break
+	_mic_option.select(mic_initial)
+	_on_mic_device_selected(mic_initial)
+	var speaker_switched := false
+	for index in range(_speaker_option.item_count):
+		if index == speaker_initial:
+			continue
+		var candidate_name := _speaker_option.get_item_text(index)
+		if candidate_name == DEFAULT_DEVICE_TEXT:
+			continue
+		_speaker_option.select(index)
+		_on_speaker_device_selected(index)
+		for _frame in range(4):
+			await get_tree().process_frame
+		if AudioServer.get_output_device() == candidate_name:
+			speaker_switched = true
+			break
+	_speaker_option.select(speaker_initial)
+	_on_speaker_device_selected(speaker_initial)
+	_save_audio_preferences()
+	print("VOICE_SPIKE_AUDIO_SWITCH_OK microphones=%d speakers=%d mic_switched=%s speakers_switched=%s mic=%s speakers=%s" % [_mic_option.item_count, _speaker_option.item_count, str(mic_switched), str(speaker_switched), str(AudioServer.get_input_device()), str(AudioServer.get_output_device())])

@@ -188,6 +188,7 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     env["RP_VOICE_AUTOPLAY"] = "1"
     env["RP_VOICE_SCREENSHOT"] = str(ROOT / "builds/reviews/voice_spike_selftest.png")
     env["RP_VOICE_REPORT_DIR"] = str(ROOT / "builds/reviews")
+    env["RP_VOICE_TEST_AUDIO_SWITCH"] = "1"
     if use_exe and EXE.is_file():
         command = [str(EXE), "--", "--voice-spike"]
         runner = "exe"
@@ -197,7 +198,7 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     output = (result.stdout or "") + (result.stderr or "")
     lines = [line for line in output.splitlines() if line.startswith("VOICE_SPIKE_")]
-    ok = result.returncode == 0 and "VOICE_SPIKE_UI_OK" in output
+    ok = result.returncode == 0 and "VOICE_SPIKE_UI_OK" in output and "VOICE_SPIKE_AUDIO_UI_OK" in output
     return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:]}
 
 
