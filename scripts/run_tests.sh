@@ -36,4 +36,21 @@ if ! printf '%s' "$PHASE1_OUTPUT" | grep -q "PHASE1_SMOKE_OK"; then
   exit 1
 fi
 
+PHASE2_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest 2>&1)"
+printf '%s\n' "$PHASE2_OUTPUT"
+if ! printf '%s' "$PHASE2_OUTPUT" | grep -q "PHASE2_SMOKE_OK"; then
+  echo "falló el smoke test de la Fase 2" >&2
+  exit 1
+fi
+
+set +e
+TRACE_OUTPUT="$("$PYTHON_BIN" "$ROOT/scripts/tools/ui_sessions.py" trace 2>&1)"
+TRACE_STATUS=$?
+set -e
+printf '%s\n' "$TRACE_OUTPUT"
+if [ $TRACE_STATUS -ne 0 ] || ! printf '%s' "$TRACE_OUTPUT" | grep -q "TRACE_OK"; then
+  echo "falló la verificación de trazas de sesiones UI" >&2
+  exit 1
+fi
+
 echo "TESTS_OK"

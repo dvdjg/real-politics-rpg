@@ -38,10 +38,12 @@ if env["platform"] == "windows":
 else:
 	test_env.Append(LIBS=["pthread"])
 test_main_object = test_env.Object("_build/tests/test_jsonl_logger", "tests/test_jsonl_logger.cpp")
+test_social_object = test_env.Object("_build/tests/test_social_rule", "tests/test_social_rule.cpp")
 test_logger_object = test_env.Object("_build/tests/jsonl_logger_test", "src/jsonl_logger.cpp")
+test_social_rule_object = test_env.Object("_build/tests/social_rule_test", "src/social_rule.cpp")
 test_program = test_env.Program(
 	"_build/tests/jsonl_logger_tests",
-	[test_main_object, test_logger_object],
+	[test_main_object, test_social_object, test_logger_object, test_social_rule_object],
 )
 Alias("tests", test_program)
 

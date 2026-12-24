@@ -1,0 +1,676 @@
+extends Node3D
+
+const MODEL_PATHS := {
+	"building": "res://assets/models/msh_bldg_placeholder_lod00.glb",
+	"tree": "res://assets/models/msh_prop_tree_lod00.glb",
+	"pawn": "res://assets/models/msh_char_pawn_lod00.glb",
+}
+const TEXTURE_PATHS := {
+	"icon": "res://assets/textures/tex_ui_icon_town_256.png",
+	"portrait": "res://assets/textures/tex_ui_portrait_npc_256.png",
+	"tile": "res://assets/textures/tex_town_ground_tile_256.png",
+}
+const CAMERA_FOV := 32.0
+const MOVE_SPEED := 4.0
+const INTERACTION_RANGE := 1.8
+const PLAYER_START := Vector3(1.2, 0.0, 2.4)
+const NPC_POSITION := Vector3(-2.15, 0.0, -0.8)
+const BUILDING_POSITION := Vector3(-4.4, 0.0, -3.2)
+const TREE_POSITION := Vector3(3.2, 0.0, -2.0)
+const DOOR_POSITION := Vector3(-3.7, 0.9, -1.1)
+const DATA_TOKEN_POSITION := Vector3(-3.0, 1.35, 0.15)
+const CAMERA_POSITION := Vector3(12.2, 14.0, 12.2)
+const CAMERA_TARGET := Vector3(-1.0, 0.8, -0.5)
+const SAVE_PATH := "user://saves/phase2_state.json"
+const TRACE_PATH := "user://logs/phase2_smoke.jsonl"
+const DATA_TEXT := "La licencia de obra está en el cajón 4 del archivo municipal."
+const DOOR_LOCKED_COLOR := Color("6b4a2f")
+const DOOR_UNLOCKED_COLOR := Color("3fa34d")
+
+var _camera: Camera3D
+var _player: Node3D
+var _npc: Node3D
+var _models: Dictionary = {}
+var _textures: Dictionary = {}
+var _rule: Object
+var _logger: Object
+var _target := Vector3.ZERO
+var _errors: Array[String] = []
+var _status_label: Label
+var _metrics_label: Label
+var _interaction_panel: PanelContainer
+var _talk_button: Button
+var _ask_button: Button
+var _save_button: Button
+var _load_button: Button
+var _close_button: Button
+var _door_mesh: MeshInstance3D
+var _door_material: StandardMaterial3D
+var _data_token: MeshInstance3D
+var _load_started_ms: int = 0
+var _frames_sampled: int = 0
+var _frame_seconds_total: float = 0.0
+var _metrics_timer: float = 0.0
+var _autotest_running: bool = false
+var _last_interaction_message: String = ""
+
+func _ready() -> void:
+	_load_started_ms = Time.get_ticks_msec()
+	_autotest_running = _is_autotest()
+	_build_rule()
+	_initialize_logger()
+	_build_world()
+	_build_ui()
+	_apply_rule_visuals()
+	_update_status_ui()
+	_update_proximity_ui()
+	var load_ms := Time.get_ticks_msec() - _load_started_ms
+	_log_event("scene_loaded", "load_ms=%d" % load_ms, load_ms)
+	if _autotest_running:
+		call_deferred("_run_autotest")
+
+func _process(delta: float) -> void:
+	if delta > 0.0:
+		_frame_seconds_total += delta
+		_frames_sampled += 1
+	if not _autotest_running:
+		_metrics_timer += delta
+		if _metrics_timer >= 5.0:
+			_metrics_timer = 0.0
+			_log_metrics("fps")
+	_update_metrics_label()
+
+func _physics_process(delta: float) -> void:
+	_advance_player(delta)
+	_update_proximity_ui()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _interaction_panel != null and _interaction_panel.visible:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		set_target_from_screen(event.position)
+	elif event is InputEventScreenTouch and event.pressed:
+		set_target_from_screen(event.position)
+
+func _build_rule() -> void:
+	if not ClassDB.class_exists("NativeSocialRule"):
+		_record_error("NativeSocialRule no está registrada")
+		return
+	_rule = ClassDB.instantiate("NativeSocialRule")
+	if _rule == null:
+		_record_error("no se pudo instanciar NativeSocialRule")
+
+func _initialize_logger() -> void:
+	if not ClassDB.class_exists("NativeLogger"):
+		_record_error("NativeLogger no está registrada")
+		return
+	_logger = ClassDB.instantiate("NativeLogger")
+	if _logger == null:
+		_record_error("no se pudo instanciar NativeLogger")
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))
+	var append_trace := not _autotest_running
+	var initialized := bool(_logger.call("initialize", TRACE_PATH, append_trace))
+	if not initialized:
+		_record_error("no se pudo inicializar la traza JSONL: %s" % str(_logger.call("get_last_error")))
+		_logger = null
+
+func _build_world() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("b9d6e8")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("dce8f0")
+	environment.ambient_light_energy = 0.65
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	add_child(world_environment)
+
+	var light := DirectionalLight3D.new()
+	light.name = "SunLight"
+	light.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	light.light_energy = 1.15
+	light.shadow_enabled = true
+	add_child(light)
+
+	_camera = Camera3D.new()
+	_camera.name = "IsometricCamera"
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_camera.fov = CAMERA_FOV
+	_camera.current = true
+	add_child(_camera)
+	_camera.position = CAMERA_POSITION
+	_camera.look_at(CAMERA_TARGET, Vector3.UP)
+
+	_load_textures()
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(24.0, 24.0)
+	ground.mesh = plane
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color("8da06b")
+	if _textures.get("tile") is Texture2D:
+		ground_material.albedo_texture = _textures["tile"]
+		ground_material.uv1_scale = Vector3(6.0, 6.0, 1.0)
+	ground.material_override = ground_material
+	add_child(ground)
+
+	_add_static_model("building", BUILDING_POSITION)
+	_add_static_model("tree", TREE_POSITION)
+	_door_mesh = MeshInstance3D.new()
+	_door_mesh.name = "Door"
+	var door_box := BoxMesh.new()
+	door_box.size = Vector3(0.9, 1.8, 0.15)
+	_door_mesh.mesh = door_box
+	_door_material = StandardMaterial3D.new()
+	_door_material.albedo_color = DOOR_LOCKED_COLOR
+	_door_material.roughness = 0.7
+	_door_mesh.material_override = _door_material
+	_door_mesh.position = DOOR_POSITION
+	add_child(_door_mesh)
+
+	_data_token = MeshInstance3D.new()
+	_data_token.name = "DataToken"
+	var token_sphere := SphereMesh.new()
+	token_sphere.radius = 0.22
+	token_sphere.height = 0.44
+	_data_token.mesh = token_sphere
+	var token_material := StandardMaterial3D.new()
+	token_material.albedo_color = Color("ffd54a")
+	token_material.emission_enabled = true
+	token_material.emission = Color("ffc107")
+	token_material.emission_energy_multiplier = 1.5
+	_data_token.material_override = token_material
+	_data_token.position = DATA_TOKEN_POSITION
+	_data_token.visible = false
+	add_child(_data_token)
+
+	var pawn_scene := load(MODEL_PATHS["pawn"]) as PackedScene
+	if pawn_scene == null:
+		_record_error("no se pudo cargar el GLB del peón")
+	else:
+		_player = _instantiate_pawn(pawn_scene, "Player", PLAYER_START, "Tú")
+		_npc = _instantiate_pawn(pawn_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+	if _player != null:
+		_target = _player.position
+
+func _load_textures() -> void:
+	for key in TEXTURE_PATHS:
+		var texture := load(TEXTURE_PATHS[key]) as Texture2D
+		if texture == null:
+			_record_error("textura no cargada: %s" % key)
+			continue
+		_textures[key] = texture
+		if texture.get_width() != 256 or texture.get_height() != 256:
+			_record_error("tamaño inesperado en textura %s: %dx%d" % [key, texture.get_width(), texture.get_height()])
+
+func _add_static_model(key: String, position: Vector3) -> Node3D:
+	var scene := load(MODEL_PATHS[key]) as PackedScene
+	if scene == null:
+		_record_error("no se pudo cargar el modelo %s" % key)
+		return null
+	var instance := scene.instantiate() as Node3D
+	if instance == null:
+		_record_error("no se pudo instanciar el modelo %s" % key)
+		return null
+	instance.name = "Asset_%s" % key
+	instance.position = position
+	add_child(instance)
+	_models[key] = instance
+	return instance
+
+func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
+	var instance := scene.instantiate() as Node3D
+	if instance == null:
+		_record_error("no se pudo instanciar el peón %s" % node_name)
+		return null
+	instance.name = node_name
+	instance.position = position
+	add_child(instance)
+	var label := Label3D.new()
+	label.name = "NameLabel"
+	label.text = label_text
+	label.position = Vector3(0.0, 2.1, 0.0)
+	label.font_size = 42
+	label.pixel_size = 0.01
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color.WHITE
+	instance.add_child(label)
+	return instance
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Phase2UI"
+	add_child(layer)
+	var root_control := Control.new()
+	root_control.name = "RootControl"
+	root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(root_control)
+
+	var top_background := ColorRect.new()
+	top_background.color = Color(0.05, 0.07, 0.10, 0.78)
+	root_control.add_child(top_background)
+	top_background.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top_background.offset_bottom = 150.0
+
+	var top_margin := MarginContainer.new()
+	top_margin.add_theme_constant_override("margin_left", 16)
+	top_margin.add_theme_constant_override("margin_top", 10)
+	top_margin.add_theme_constant_override("margin_right", 16)
+	top_margin.add_theme_constant_override("margin_bottom", 8)
+	root_control.add_child(top_margin)
+	top_margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top_margin.offset_bottom = 150.0
+	var top_column := VBoxContainer.new()
+	top_column.add_theme_constant_override("separation", 4)
+	top_margin.add_child(top_column)
+
+	var title := Label.new()
+	title.text = "Fase 2 · Un NPC, una puerta, un dato"
+	title.add_theme_font_size_override("font_size", 26)
+	top_column.add_child(title)
+
+	_status_label = Label.new()
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.add_theme_font_size_override("font_size", 18)
+	top_column.add_child(_status_label)
+
+	_metrics_label = Label.new()
+	_metrics_label.add_theme_font_size_override("font_size", 14)
+	top_column.add_child(_metrics_label)
+
+	var icon_rect := TextureRect.new()
+	icon_rect.name = "Icon"
+	icon_rect.texture = _textures.get("icon") as Texture2D
+	icon_rect.position = Vector2(1140.0, 170.0)
+	icon_rect.size = Vector2(96.0, 96.0)
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	root_control.add_child(icon_rect)
+
+	var portrait_rect := TextureRect.new()
+	portrait_rect.name = "Portrait"
+	portrait_rect.texture = _textures.get("portrait") as Texture2D
+	portrait_rect.position = Vector2(1136.0, 280.0)
+	portrait_rect.size = Vector2(128.0, 128.0)
+	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	root_control.add_child(portrait_rect)
+
+	_talk_button = Button.new()
+	_talk_button.name = "TalkButton"
+	_talk_button.text = "Acércate a Marcelino"
+	_talk_button.position = Vector2(24.0, 640.0)
+	_talk_button.size = Vector2(300.0, 52.0)
+	root_control.add_child(_talk_button)
+	_talk_button.pressed.connect(_on_talk_pressed)
+
+	_interaction_panel = PanelContainer.new()
+	_interaction_panel.name = "InteractionPanel"
+	_interaction_panel.position = Vector2(704.0, 180.0)
+	_interaction_panel.size = Vector2(420.0, 320.0)
+	_interaction_panel.visible = false
+	root_control.add_child(_interaction_panel)
+	var panel_margin := MarginContainer.new()
+	panel_margin.add_theme_constant_override("margin_left", 16)
+	panel_margin.add_theme_constant_override("margin_top", 14)
+	panel_margin.add_theme_constant_override("margin_right", 16)
+	panel_margin.add_theme_constant_override("margin_bottom", 14)
+	_interaction_panel.add_child(panel_margin)
+	var panel_column := VBoxContainer.new()
+	panel_column.add_theme_constant_override("separation", 10)
+	panel_margin.add_child(panel_column)
+
+	var panel_title := Label.new()
+	panel_title.text = "Menú de interacción · Marcelino"
+	panel_title.add_theme_font_size_override("font_size", 20)
+	panel_column.add_child(panel_title)
+
+	var panel_description := Label.new()
+	panel_description.text = "Conserje del ayuntamiento: «Pídeme el favor con educación; si acepto, te abro la puerta y te doy el dato». La regla se ejecuta en C++20."
+	panel_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel_description.custom_minimum_size = Vector2(380.0, 0.0)
+	panel_column.add_child(panel_description)
+
+	_ask_button = Button.new()
+	_ask_button.text = "Pedir un favor (regla C++)"
+	panel_column.add_child(_ask_button)
+	_ask_button.pressed.connect(_on_ask_pressed)
+
+	_save_button = Button.new()
+	_save_button.text = "Guardar partida (JSON)"
+	panel_column.add_child(_save_button)
+	_save_button.pressed.connect(_on_save_pressed)
+
+	_load_button = Button.new()
+	_load_button.text = "Cargar partida (JSON)"
+	panel_column.add_child(_load_button)
+	_load_button.pressed.connect(_on_load_pressed)
+
+	_close_button = Button.new()
+	_close_button.text = "Cerrar"
+	panel_column.add_child(_close_button)
+	_close_button.pressed.connect(_on_close_pressed)
+
+func _update_status_ui() -> void:
+	if _status_label == null:
+		return
+	if _rule == null:
+		_status_label.text = "Regla nativa C++ no disponible."
+		return
+	var favor := int(_rule.call("get_favor"))
+	var interactions := int(_rule.call("get_interactions"))
+	var data_unlocked := bool(_rule.call("is_data_unlocked"))
+	var door_unlocked := bool(_rule.call("is_door_unlocked"))
+	var data_state := "revelado" if data_unlocked else "oculto"
+	var door_state := "abierta" if door_unlocked else "cerrada"
+	var hint := "Acércate a Marcelino (junto a la puerta) y pulsa Hablar."
+	if data_unlocked:
+		hint = "Dato compartido: %s" % DATA_TEXT
+	elif _is_near_npc():
+		hint = "Ya puedes hablar con Marcelino."
+	_status_label.text = "Favor: %d · Interacciones: %d · Dato: %s · Puerta: %s\n%s" % [favor, interactions, data_state, door_state, hint]
+
+func _update_metrics_label() -> void:
+	if _metrics_label == null:
+		return
+	_metrics_label.text = "FPS medio: %.1f · RAM y eventos en JSONL (Fase 2)" % _average_fps()
+
+func _update_proximity_ui() -> void:
+	if _talk_button == null:
+		return
+	var near := _is_near_npc()
+	_talk_button.disabled = not near
+	_talk_button.text = "Hablar con Marcelino" if near else "Acércate a Marcelino"
+
+func _apply_rule_visuals() -> void:
+	if _rule == null:
+		return
+	var data_unlocked := bool(_rule.call("is_data_unlocked"))
+	var door_unlocked := bool(_rule.call("is_door_unlocked"))
+	if _door_material != null:
+		_door_material.albedo_color = DOOR_UNLOCKED_COLOR if door_unlocked else DOOR_LOCKED_COLOR
+	if _door_mesh != null:
+		_door_mesh.rotation_degrees.y = -72.0 if door_unlocked else 0.0
+	if _data_token != null:
+		_data_token.visible = data_unlocked
+
+func _on_talk_pressed() -> void:
+	if _is_near_npc():
+		open_interaction_menu()
+	else:
+		_status_label.text = "Acércate a Marcelino para abrir el menú."
+
+func open_interaction_menu() -> void:
+	if _interaction_panel != null:
+		_interaction_panel.visible = true
+
+func _on_ask_pressed() -> void:
+	ask_favor()
+
+func _on_save_pressed() -> void:
+	save_game()
+
+func _on_load_pressed() -> void:
+	load_game()
+
+func _on_close_pressed() -> void:
+	if _interaction_panel != null:
+		_interaction_panel.visible = false
+
+func ask_favor() -> Dictionary:
+	if _rule == null:
+		_record_error("no se puede pedir favor sin NativeSocialRule")
+		return {"accepted": false, "message": "regla_ausente"}
+	if not _is_near_npc():
+		_record_error("interacción fuera de rango del NPC")
+		return {"accepted": false, "message": "fuera_de_rango"}
+	var result: Dictionary = _rule.call("apply_action", "pedir_favor")
+	_last_interaction_message = str(result.get("message", ""))
+	_apply_rule_visuals()
+	_update_status_ui()
+	_log_event(
+		"interaction",
+		"action=pedir_favor accepted=%s favor=%d interactions=%d data=%s door=%s message=%s" % [
+			str(result.get("accepted", false)),
+			int(result.get("favor", 0)),
+			int(result.get("interactions", 0)),
+			str(result.get("data_unlocked", false)),
+			str(result.get("door_unlocked", false)),
+			_last_interaction_message,
+		],
+		_local_frame_ms()
+	)
+	if not bool(result.get("accepted", false)):
+		_record_error("la regla rechazó pedir_favor: %s" % _last_interaction_message)
+	return result
+
+func save_game() -> bool:
+	if _rule == null or _player == null:
+		_record_error("no se puede guardar: estado incompleto")
+		return false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+	var payload := {
+		"version": 1,
+		"favor": int(_rule.call("get_favor")),
+		"interactions": int(_rule.call("get_interactions")),
+		"data_unlocked": bool(_rule.call("is_data_unlocked")),
+		"door_unlocked": bool(_rule.call("is_door_unlocked")),
+		"player_position": {
+			"x": _player.position.x,
+			"y": _player.position.y,
+			"z": _player.position.z,
+		},
+		"saved_at_unix": Time.get_unix_time_from_system(),
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		_record_error("no se pudo abrir el guardado: %s" % error_string(FileAccess.get_open_error()))
+		return false
+	file.store_string(JSON.stringify(payload, "  "))
+	file.close()
+	_log_event("save", "path=%s favor=%d interactions=%d" % [SAVE_PATH, payload["favor"], payload["interactions"]], _local_frame_ms())
+	return true
+
+func load_game() -> bool:
+	if _rule == null or _player == null:
+		_record_error("no se puede cargar: estado incompleto")
+		return false
+	if not FileAccess.file_exists(SAVE_PATH):
+		_record_error("no existe el guardado: %s" % SAVE_PATH)
+		return false
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not (parsed is Dictionary):
+		_record_error("guardado JSON inválido")
+		return false
+	var payload: Dictionary = parsed
+	if int(payload.get("version", 0)) != 1:
+		_record_error("versión de guardado no soportada: %s" % str(payload.get("version", "")))
+		return false
+	var favor := int(payload.get("favor", 0))
+	var interactions := int(payload.get("interactions", 0))
+	var data_unlocked := bool(payload.get("data_unlocked", false))
+	if not payload.has("favor") or not payload.has("interactions") or not payload.has("data_unlocked"):
+		_record_error("guardado sin campos de regla requeridos")
+		return false
+	_rule.call("restore_state", favor, interactions, data_unlocked)
+	var position_value = payload.get("player_position", {})
+	if position_value is Dictionary:
+		_player.position = Vector3(
+			float(position_value.get("x", PLAYER_START.x)),
+			0.0,
+			float(position_value.get("z", PLAYER_START.z))
+		)
+		_target = _player.position
+	_apply_rule_visuals()
+	_update_status_ui()
+	_update_proximity_ui()
+	_log_event(
+		"load",
+		"path=%s favor=%d interactions=%d data=%s door=%s" % [
+			SAVE_PATH,
+			int(_rule.call("get_favor")),
+			int(_rule.call("get_interactions")),
+			str(_rule.call("is_data_unlocked")),
+			str(_rule.call("is_door_unlocked")),
+		],
+		_local_frame_ms()
+	)
+	return true
+
+func _is_near_npc() -> bool:
+	if _player == null or _npc == null:
+		return false
+	var offset := _player.position - _npc.position
+	offset.y = 0.0
+	return offset.length() <= INTERACTION_RANGE
+
+func set_target_from_screen(screen_position: Vector2) -> bool:
+	if _camera == null:
+		return false
+	var origin := _camera.project_ray_origin(screen_position)
+	var direction := _camera.project_ray_normal(screen_position)
+	if absf(direction.y) < 0.0001:
+		return false
+	var distance := -origin.y / direction.y
+	if distance <= 0.0:
+		return false
+	var hit := origin + direction * distance
+	hit.x = clampf(hit.x, -10.0, 10.0)
+	hit.z = clampf(hit.z, -10.0, 10.0)
+	hit.y = 0.0
+	_target = hit
+	return true
+
+func _advance_player(delta: float) -> void:
+	if _player == null:
+		return
+	var current := _player.position
+	var target := Vector3(_target.x, current.y, _target.z)
+	if current.distance_to(target) < 0.001:
+		return
+	_player.position = current.move_toward(target, MOVE_SPEED * delta)
+
+func _local_frame_ms() -> int:
+	if _frames_sampled <= 0 or _frame_seconds_total <= 0.0:
+		return 0
+	return int(round((_frame_seconds_total / float(_frames_sampled)) * 1000.0))
+
+func _average_fps() -> float:
+	if _frames_sampled <= 0 or _frame_seconds_total <= 0.0:
+		return 0.0
+	return float(_frames_sampled) / _frame_seconds_total
+
+func _log_event(event_id: String, message: String = "", frame_ms: int = 0, level: String = "INFO") -> void:
+	if _logger == null:
+		return
+	var written := bool(_logger.call("log_event", level, "phase2", event_id, message, frame_ms))
+	if not written:
+		_errors.append("falló escritura JSONL (%s): %s" % [event_id, str(_logger.call("get_last_error"))])
+
+func _log_metrics(event_id: String) -> void:
+	_log_event(event_id, "fps_avg=%.2f frames=%d load_ms=%d" % [_average_fps(), _frames_sampled, Time.get_ticks_msec() - _load_started_ms], _local_frame_ms())
+
+func _record_error(message: String) -> void:
+	_errors.append(message)
+	_log_event("error", message, _local_frame_ms(), "ERROR")
+
+func _shutdown_logger() -> void:
+	if _logger != null:
+		_logger.call("shutdown")
+
+func _run_autotest() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _rule == null:
+		_record_error("falta la regla nativa para el autotest")
+	if _player == null or _npc == null:
+		_record_error("faltan jugador o NPC en la escena")
+	if _interaction_panel == null or _interaction_panel.visible:
+		_record_error("el menú de interacción debe empezar cerrado")
+	if _rule != null and int(_rule.call("get_favor")) != 0:
+		_record_error("el favor inicial debe ser 0")
+	if _player != null and _npc != null:
+		var start := _player.position
+		var viewport_size := get_viewport().get_visible_rect().size
+		if not set_target_from_screen(Vector2(viewport_size.x * 0.62, viewport_size.y * 0.68)):
+			_record_error("el raycast de movimiento falló")
+		_target = _npc.position + Vector3(1.4, 0.0, -0.9)
+		for _step in range(80):
+			_advance_player(0.1)
+		if _player.position.distance_to(start) < 0.5:
+			_record_error("el jugador no se movió al simular el desplazamiento")
+		if not _is_near_npc():
+			_record_error("el jugador no quedó dentro del rango de interacción")
+		_update_proximity_ui()
+		if _talk_button == null or _talk_button.disabled:
+			_record_error("el botón Hablar no se habilitó al acercarse")
+		open_interaction_menu()
+		if _interaction_panel == null or not _interaction_panel.visible:
+			_record_error("el menú no se abrió")
+		if _rule != null:
+			var result := ask_favor()
+			if not bool(result.get("accepted", false)):
+				_record_error("pedir_favor no fue aceptada")
+			if int(result.get("favor", 0)) != 1:
+				_record_error("pedir_favor no dejó favor=1: %s" % str(result))
+			if int(result.get("interactions", 0)) != 1:
+				_record_error("pedir_favor no dejó interactions=1")
+			if not bool(result.get("data_unlocked", false)) or not bool(result.get("door_unlocked", false)):
+				_record_error("pedir_favor no desbloqueó dato y puerta")
+			if _data_token == null or not _data_token.visible:
+				_record_error("el token de dato no se hizo visible")
+			if _door_mesh == null or absf(_door_mesh.rotation_degrees.y) < 1.0:
+				_record_error("la puerta no cambió de estado visual")
+			if not save_game():
+				_record_error("save_game falló")
+			if not FileAccess.file_exists(SAVE_PATH):
+				_record_error("no se creó el archivo de guardado")
+			_rule.call("reset")
+			_apply_rule_visuals()
+			_update_status_ui()
+			if int(_rule.call("get_favor")) != 0:
+				_record_error("reset no volvió a favor=0")
+			if not load_game():
+				_record_error("load_game falló")
+			if int(_rule.call("get_favor")) != 1 or int(_rule.call("get_interactions")) != 1:
+				_record_error("el guardado/cargado no restauró favor e interacciones")
+			if not bool(_rule.call("is_data_unlocked")) or not bool(_rule.call("is_door_unlocked")):
+				_record_error("el guardado/cargado no restauró dato y puerta")
+	for _frame in range(8):
+		await get_tree().process_frame
+	_log_metrics("fps")
+	_log_event("telemetry", "load_ms=%d fps_avg=%.2f frames=%d" % [Time.get_ticks_msec() - _load_started_ms, _average_fps(), _frames_sampled], _local_frame_ms())
+	await get_tree().process_frame
+	var trace_text := ""
+	if FileAccess.file_exists(TRACE_PATH):
+		trace_text = FileAccess.get_file_as_string(TRACE_PATH)
+	else:
+		_record_error("no existe la traza JSONL: %s" % TRACE_PATH)
+	for required_token in ["\"event_id\":\"scene_loaded\"", "\"event_id\":\"interaction\"", "\"event_id\":\"save\"", "\"event_id\":\"load\"", "\"event_id\":\"fps\"", "\"event_id\":\"telemetry\"", "load_ms=", "\"ram_mb\":", "favor=1"]:
+		if trace_text.find(required_token) < 0:
+			_record_error("traza JSONL sin token requerido: %s" % required_token)
+	var screenshot_path := OS.get_environment("PHASE2_SCREENSHOT")
+	if screenshot_path != "" and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		DirAccess.make_dir_recursive_absolute(screenshot_path.get_base_dir())
+		var save_error := image.save_png(screenshot_path)
+		if save_error != OK:
+			_record_error("captura falló: %s" % error_string(save_error))
+	if _errors.is_empty():
+		print("PHASE2_SMOKE_OK favor=%d interactions=%d data=%s door=%s trace=%s" % [
+			int(_rule.call("get_favor")),
+			int(_rule.call("get_interactions")),
+			str(_rule.call("is_data_unlocked")),
+			str(_rule.call("is_door_unlocked")),
+			TRACE_PATH,
+		])
+	else:
+		push_error("PHASE2_SMOKE_FAIL: " + "; ".join(_errors))
+	_shutdown_logger()
+	get_tree().quit(0 if _errors.is_empty() else 1)
+
+func _is_autotest() -> bool:
+	return OS.get_cmdline_user_args().has("--autotest") or OS.get_environment("PHASE2_AUTOTEST") == "1"

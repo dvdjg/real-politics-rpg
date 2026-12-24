@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 MCPRuntime="*res://addons/godot_mcp/services/mcp_runtime.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 

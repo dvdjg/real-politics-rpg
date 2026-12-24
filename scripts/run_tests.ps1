@@ -46,4 +46,16 @@ if ($LASTEXITCODE -ne 0 -or $phase1Output -notmatch "PHASE1_SMOKE_OK") {
     throw "falló el smoke test de la Fase 1"
 }
 
+$phase2Output = & $godot --headless --path $project --scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest 2>&1 | Out-String
+Write-Output $phase2Output
+if ($LASTEXITCODE -ne 0 -or $phase2Output -notmatch "PHASE2_SMOKE_OK") {
+    throw "falló el smoke test de la Fase 2"
+}
+
+$traceOutput = & $python.Source (Join-Path $root "scripts\tools\ui_sessions.py") trace 2>&1 | Out-String
+Write-Output $traceOutput
+if ($LASTEXITCODE -ne 0 -or $traceOutput -notmatch "TRACE_OK") {
+    throw "falló la verificación de trazas de sesiones UI"
+}
+
 Write-Output "TESTS_OK"
