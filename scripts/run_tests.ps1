@@ -52,6 +52,12 @@ if ($LASTEXITCODE -ne 0 -or $phase2Output -notmatch "PHASE2_SMOKE_OK") {
     throw "falló el smoke test de la Fase 2"
 }
 
+$pipeline3dOutput = & $godot --headless --path $project --scene res://scenes/scn_pipeline3d_smoke.tscn -- --autotest 2>&1 | Out-String
+Write-Output $pipeline3dOutput
+if ($LASTEXITCODE -ne 0 -or $pipeline3dOutput -notmatch "PIPELINE3D_SMOKE_OK") {
+    throw "falló el smoke test del pipeline 3D"
+}
+
 $playerSimOutput = & $python.Source (Join-Path $root "scripts\tools\player_simulate.py") --headless --godot-bin $godot 2>&1 | Out-String
 Write-Output $playerSimOutput
 if ($LASTEXITCODE -ne 0 -or $playerSimOutput -notmatch "PLAYER_SIM_OK") {

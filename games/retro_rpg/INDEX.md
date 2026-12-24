@@ -11,5 +11,5 @@ Sub-índices por carpeta:
 
 Carpeta de desarrollo: [[dev/INDEX]]
 
-Proyecto Godot: `godot-projects/real-politics/` — arquitectura de IA en [[docs/decisions/arquitectura_ia_simulacion]] y MVP en [[docs/roadmaps/roadmap_mvp_simulacion_ia]]. Feedback visual, storyboards, expresividad y simulación del jugador: [[docs/decisions/feedback_visual_expresividad_y_simulacion_jugador]]. Entorno y exportación: `dev/godot.md`.
+Proyecto Godot: `godot-projects/real-politics/` — arquitectura de IA en [[docs/decisions/arquitectura_ia_simulacion]] y MVP en [[docs/roadmaps/roadmap_mvp_simulacion_ia]]. Feedback visual, storyboards, expresividad y simulación del jugador: [[docs/decisions/feedback_visual_expresividad_y_simulacion_jugador]]. Pipeline 3D por capas (ComfyUI/Blender/Godot, retargeting): [[docs/decisions/pipeline_3d_comfyui_blender_godot]]. Entorno y exportación: `dev/godot.md`.
 

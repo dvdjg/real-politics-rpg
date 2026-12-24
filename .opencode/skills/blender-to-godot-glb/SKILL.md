@@ -53,6 +53,14 @@ Aplicar salvo que el usuario indique otra:
 7. **Validar en Godot**: importar con el proyecto Godot abierto o `--headless --import`, revisar escala, orientación, pivote, jerarquía, nombres de mallas/materiales y ausencia de materiales rosa/errores de importación.
 8. **Registrar**: anotar ruta de exportación, convención usada y cualquier limitación en la documentación o roadmap correspondiente.
 
+## Pipeline 3D reproducible del mini-reto (2026-12-24)
+
+- Decisión y comparativa de fuentes en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; referencia de retargeting/import en `docs/references/godot_retargeting_3d_pipeline.md`.
+- Comando único: `python scripts/tools/pipeline3d_regenerate.py` (CI/headless con `--background-blender`). Scripts: `scripts/tools/blender_pipeline3d_assets.py` y `scripts/tools/pipeline3d_regenerate.py`; smoke `scenes/scn_pipeline3d_smoke.tscn` + `scripts/pipeline3d_smoke.gd`.
+- **Arquitectura/props**: Blender procedural; edificio modular con piezas `GEO_Modular_*` y un solo material/atlas generado por script; pivote del root en base (y=0). **Máquinas**: piezas rígidas separadas (`wheel_*`, `beacon`, `body`) con pivote en su eje, sin animaciones en Blender; animar por código en Godot.
+- **Personajes**: base CC0 KayKit Adventurers procesada en Blender (limpieza, 1.75 m, pivote en pies, clips `idle`/`walk`/`talk`); import Godot con `BoneMap` (`assets/rigs/res_rig_kaykit_humanoid.tres`) + `SkeletonProfileHumanoid` en `_subresources` por `PATH:.../Rig/Skeleton3D`, `gltf/embedded_image_handling=2` para no dejar PNG sidecar. El import renombra a `GeneralSkeleton`; crear una `AnimationLibrary` compartida y añadirla a ambos `AnimationPlayer` (`shared/idle`, `shared/walk`, `shared/talk`).
+- No esculpir anatomía con LLM; si se añade Image-to-3D local (Hunyuan3D/TripoSR/InstantMesh) pasará por la misma limpieza Blender + retargeting + VLM.
+
 ## Ajustes de exportación GLB/GLTF
 
 Punto de partida; comprobar en Blender 5.3.1 antes de fijar valores exactos:

@@ -20,7 +20,7 @@ El objetivo actual es un RPG para PC low-spec, consolas portátiles chinas de 8 
 - Skills locales del repo: `.opencode/skills/npc-memory-contract` y `.opencode/skills/blender-to-godot-glb`.
 - Estado actual, entorno, comandos y traspaso para otro hilo: ver `dev/HANDOFF.md`.
 - Guía de estilo y contratos: `docs/style/CODE_STYLE.md`, `docs/style/ASSET_NAMING.md`, `docs/style/DOC_CONTRACTS.md`; validación `python scripts/validate_style.py` y hook `.githooks/pre-commit`.
-- Biblioteca de tools reutilizables: `docs/tools/README.md` (`scripts/tools/`); referencias locales de APIs: `docs/references/README.md`; QA visual local con VLM, storyboards y simulación del jugador: `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md`; coordinación entre agentes/instancias: `dev/coordination.md`.
+- Biblioteca de tools reutilizables: `docs/tools/README.md` (`scripts/tools/`); referencias locales de APIs: `docs/references/README.md`; QA visual local con VLM, storyboards y simulación del jugador: `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md`; coordinación entre agentes/instancias: `dev/coordination.md`; pipeline 3D por capas (ComfyUI/storyboard → Blender → Godot, retargeting y smoke): `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` (`python scripts/tools/pipeline3d_regenerate.py`).
 - Motor de IA local para PC/Steam Deck con compatibilidad Android: ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 - Utility LAN de generación de imágenes/vídeo 2D para pruebas (`\\LEGION\Legion-IA`, ComfyUI/Ollama): ver `dev/legion_ia.md`.
 

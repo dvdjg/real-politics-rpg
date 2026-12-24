@@ -155,6 +155,14 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - **Control de instancias**: todo programa abierto se registra en `agent_coord`/`ui_sessions.py`. No se abren instancias nuevas si ya hay una reutilizable para el mismo propósito; no se cierra/relanza una sesión de otro agente o del usuario sin permiso.
 - Las pruebas visuales y de jugador en local reutilizan la ventana de juego abierta (`SessionControl` en `127.0.0.1:8766`): `player_simulate.py` y `visual_feedback.py` ejecutan y recargan escenas/scripts dentro de esa misma instancia, que permanece abierta. Solo CI o `--headless` usan workers efímeros registrados; `ui_sessions.py ensure` solo lanza si la ventana se cerró.
 
+## Pipeline 3D por capas (regla del usuario)
+
+- No pedir a un LLM que «esculpa» anatomía o máquinas desde cero en Python: usar el pipeline por capas documentado en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y `docs/references/godot_retargeting_3d_pipeline.md`.
+- **ComfyUI/storyboard** para referencias y texturas 2D; **Blender** procedural para edificios/props/máquinas con piezas separadas y pivotes correctos (1 m = 1 unidad, base en el suelo); los objetos rígidos se animan por código en Godot, no con keyframes de Blender.
+- **Personajes**: base limpia normalizada (pivote en pies), rig humanoid estándar y retargeting Godot con `SkeletonProfileHumanoid` + `BoneMap`; compartir una `AnimationLibrary` entre personajes en vez de duplicar keyframes. Ruta Image-to-3D local (Hunyuan3D/TripoSR/InstantMesh) pendiente de instalar/validar; si se usa, pasa por limpieza en Blender y QA visual.
+- Comparar licencias/fuentes antes de descargar recursos (preferir CC0; KayKit Adventurers elegido; Mixamo no apto para pipeline offline), fijar commit/SHA256 y conservar licencia/manifiesto. Un comando reproducible: `python scripts/tools/pipeline3d_regenerate.py`; smoke incluido en `run_tests`.
+- Todo cambio 3D requiere captura visible + VLM local y, si procede, comparación con storyboard.
+
 ## Sesiones UI persistentes (regla del usuario)
 
 - Las sesiones gráficas de Blender y Godot se dejan abiertas para que el usuario pueda ver el avance; no se cierran al terminar una operación ni se relanzan para cada prueba.

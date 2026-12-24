@@ -45,6 +45,12 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Escena isométrica mínima (`scenes/scn_town_phase1_smoke.tscn`): carga los 3 `.glb`, aplica icono/retrato en UI y mueve el peón con click/tap-to-move; cámara perspectiva FOV 32° con ligera perspectiva.
 - **Criterio de éxito**: `python scripts/tools/phase1_regenerate.py` regenera desde Blender/ComfyUI, reimporta Godot sin errores y ejecuta el smoke con bounding boxes/nodos (`PHASE1_SMOKE_OK`); captura visible en `builds/phase1_smoke.png`. Herramientas documentadas en `docs/tools/README.md`.
 
+### Mini-reto pipeline 3D (Fase 1 ampliada) — completado
+
+- Un comando `python scripts/tools/pipeline3d_regenerate.py` (CI con `--background-blender`) descarga/verifica KayKit Adventurers (CC0, commit/SHA256 fijados), ejecuta Blender procedural y Godot.
+- Entregables: edificio modular 100 % script (34 piezas, un solo atlas/material, base en y=0), coche oficial con 13 piezas separadas (`wheel_*`, `beacon`, `body`) animado por código sin keyframes de Blender, y Knight/Mage con retargeting `SkeletonProfileHumanoid` + `BoneMap` compartiendo `idle/walk/talk` (`shared` AnimationLibrary).
+- Evidencia: `PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton`; documentado en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y `docs/references/godot_retargeting_3d_pipeline.md`.
+
 ### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato») — completada
 
 - Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: mover al jugador, acercarse al NPC Marcelino, abrir menú, pulsar «Pedir un favor» (regla C++20 `NativeSocialRule`/`SocialRule`), desbloquear dato y puerta, guardar/cargar estado JSON (`user://saves/phase2_state.json`) y emitir telemetría JSONL (`scene_loaded`, `interaction`, `save`, `load`, `fps`, `telemetry` con `load_ms`, FPS medio y `ram_mb`).
@@ -87,4 +93,5 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Fase 1: completada; tools en `scripts/tools/`, assets GLB/PNG en `assets/`, escena de humo `scn_town_phase1_smoke.tscn` validada en local (`PHASE1_OK`); referencias locales en `docs/references/legion_ia/`.
 - Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
 - Pipeline de feedback añadido (2026-12-24): `vlm_review.py`/`visual_feedback.py` (VLM local Legion-IA), `player_simulate.py` + `PlayerInputSimulator` (eventos sintéticos; bug real de clics bloqueados por UI corregido), `comfyui_storyboard.py` (storyboard `sb_town_marcelino_estados_v01.png`), poda de logs >24 h y documentación en `feedback_visual_expresividad_y_simulacion_jugador.md`.
+- Mini-reto 3D completado: `pipeline3d_regenerate.py` (Blender procedural + retargeting Godot 4.8 + smoke `PIPELINE3D_SMOKE_OK`); decisión en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; ruta Image-to-3D local pendiente de instalar/validar.
 - Fases 3–7: no iniciadas.

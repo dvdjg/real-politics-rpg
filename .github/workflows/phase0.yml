@@ -74,6 +74,12 @@ jobs:
           OUTPUT="$(godot --headless --path "$PROJECT" --scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest 2>&1)"
           echo "$OUTPUT"
           echo "$OUTPUT" | grep -q "PHASE2_SMOKE_OK"
+      - name: Run 3D pipeline smoke
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          OUTPUT="$(godot --headless --path "$PROJECT" --scene res://scenes/scn_pipeline3d_smoke.tscn -- --autotest 2>&1)"
+          echo "$OUTPUT"
+          echo "$OUTPUT" | grep -q "PIPELINE3D_SMOKE_OK"
       - name: Run Phase 2 player input simulation
         run: |
           OUTPUT="$(python scripts/tools/player_simulate.py --headless --godot-bin godot 2>&1)"

@@ -43,6 +43,13 @@ if ! printf '%s' "$PHASE2_OUTPUT" | grep -q "PHASE2_SMOKE_OK"; then
   exit 1
 fi
 
+PIPELINE3D_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --scene res://scenes/scn_pipeline3d_smoke.tscn -- --autotest 2>&1)"
+printf '%s\n' "$PIPELINE3D_OUTPUT"
+if ! printf '%s' "$PIPELINE3D_OUTPUT" | grep -q "PIPELINE3D_SMOKE_OK"; then
+  echo "falló el smoke test del pipeline 3D" >&2
+  exit 1
+fi
+
 PLAYER_SIM_OUTPUT="$("$PYTHON_BIN" "$ROOT/scripts/tools/player_simulate.py" --headless --godot-bin "$GODOT_BIN" 2>&1)"
 printf '%s\n' "$PLAYER_SIM_OUTPUT"
 if ! printf '%s' "$PLAYER_SIM_OUTPUT" | grep -q "PLAYER_SIM_OK"; then

@@ -75,6 +75,15 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Mini-reto pipeline 3D completado (2026-12-24)
+
+- Decisión y receta por capas (ComfyUI/storyboard → Blender procedural → Godot) en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md` y referencia local `docs/references/godot_retargeting_3d_pipeline.md`.
+- Un comando: `python scripts/tools/pipeline3d_regenerate.py` (por defecto reutiliza/abre Blender visible por MCP; CI/headless `--background-blender`; `--verify-only` valida Godot). Evidencia: `PIPELINE3D_OK elapsed≈34 s`.
+- Assets generados/versionados: `assets/models/msh_bldg_modular_townhall_lod00.glb` (34 piezas, 1 material/atlas `tex_bldg_townhall_atlas_256.png`, pivote base), `msh_prop_official_car_lod00.glb` (13 piezas: body, ventanas, faros, beacon y `wheel_fl/fr/rl/rr`, sin animaciones de Blender), `msh_char_knight_lod00.glb` (8 mallas, 1.75 m, clips `idle`, `walk`, `talk`), `msh_char_mage_lod00.glb` (8 mallas, sin clips).
+- Retargeting Godot: `assets/rigs/res_rig_kaykit_humanoid.tres` (`BoneMap` 19 huesos + `SkeletonProfileHumanoid`); `.import` de personajes con `_subresources.nodes["PATH:GEO_Char_.../Rig/Skeleton3D"]["retarget/bone_map"]` y `gltf/embedded_image_handling=2` (sin PNG sidecar); import renombra `GeneralSkeleton` y pistas `%GeneralSkeleton:*`. `pipeline3d_smoke.gd` crea una `AnimationLibrary` compartida (`shared/idle|walk|talk`) para Knight y Mage y compara poses; coche animado solo por código (giro de ruedas/baliza/posición).
+- Smoke: `PIPELINE3D_SMOKE_OK building_parts=34 atlas_materials=1 car_parts=13 wheels=4 wheels_spin=true beacon_spin=true humans=2 shared_clips=idle,walk,talk retarget=GeneralSkeleton`; añadido a `run_tests` y CI. Captura + VLM: `builds/reviews/scn_pipeline3d_smoke.png`, `pipeline3d_scene_v1.md` y `pipeline3d_scene_v2.md` (revisión final sin defectos graves tras corregir texto/composición).
+- Fuente CC0 elegida tras comparar alternativas (KayKit Adventurers 1.0, commit `672074b…`, SHA256 en manifiesto; descargas en `builds/downloads/`, licencia en `assets_src/pipeline3d/`). `talk` es el clip `Interact` de KayKit renombrado. La ruta Image-to-3D local (Hunyuan3D/TripoSR/InstantMesh) queda pendiente de instalar/validar; no se ha simulado.
+
 ## Control de instancias y coordinación entre agentes (2026-12-24)
 
 - `scripts/tools/agent_coord.py`: estado local compartido en `builds/coordination/state.json` (ignorado) con lock: agentes/heartbeat, tareas con rutas/globs reclamadas (evita colisiones con `CLAIM_CONFLICT`), progreso y registro de instancias (PID, dueño, log, `reuse_key`, puerto de control). Documentado en `dev/coordination.md`; regla en `AGENTS.md`.
