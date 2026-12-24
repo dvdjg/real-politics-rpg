@@ -58,6 +58,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Verificado en vivo: HTTP 200 en `/system_stats` (ComfyUI 0.42.0, RTX 5080 Laptop 16 GB VRAM) y cola vacía. Se puede usar para imágenes 2D de prueba (conceptos, sprites provisionales, retratos, UI) cuando se necesite, sin exponer la API fuera de la LAN ni asumir que hay autenticación.
 - No se ha generado ninguna imagen para el juego todavía.
 
+## Fase 0 y spikes de validación (2026-12-24)
+
+- Plan de 7 spikes antes del MVP en `roadmaps/roadmap_spikes_validacion.md`; tiempo real confirmado y presupuesto objetivo Ayn Thor 8 GB → 7 GB útiles (pico de trabajo propuesto ≤6 GB con margen ≥1 GB).
+- Fase 0: implementado logger C++20 JSONL (`gdextension/src/jsonl_logger.*`), wrapper `NativeLogger`, tests C++ con doctest (`gdextension/tests/test_jsonl_logger.cpp`), smoke Godot (`tests/phase0_smoke.gd`), scripts `scripts/run_tests.ps1` y `.sh`, y workflow `.github/workflows/phase0.yml`.
+- Evidencia local: `jsonl_logger_tests` 3 tests/30 asserts OK; `PHASE0_SMOKE_OK` escribiendo `user://logs/phase0_smoke.jsonl`; `scripts/run_tests.ps1` termina con `TESTS_OK`. Pendiente verificar CI en el primer push.
+- Cloudflare: Worker `real-politics-online` desplegado (OAuth Wrangler) con `/api/health`, `/api/server-info`, `/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; ver `dev/cloudflare.md` y `deploy/cloudflare/`. Assets grandes irán en GitHub Releases/Pages.
+
 ## Decisiones de diseño actualizadas (2026-12-24)
 
 - Visual y cámara: isométrico moderno/pseudo-3D con ligera perspectiva (Camera3D perspectiva FOV ~30–35°, pitch ~50–55°, rotación y zoom, geometría libre), selección táctil con objetivos amplios, cutaway de tejados/muros solo de la habitación activa con pista de corte, personajes/props 3D low-poly expresivos, iluminación realista tradicional sin cel-shading, protagonista elegible y pueblo MVP con poderes básicos. Detalle en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
@@ -83,15 +90,18 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 4. Compilar extensión Windows/Android con los comandos de `dev/cpp.md`; verificar smoke con Godot headless.
 5. Usar `dev/android.md` para conectar dispositivo real; `dev/godot.md` para importar/exportar.
 
-## Pendientes y próximos pasos
+## Próximos pasos y orden de spikes
 
-1. **Reiniciar apps**: OpenCode (cargar MCP), Godot editor (plugins MCP/Godot AI) y Blender (addon MCP). Probar una operación real de escena en Godot y una de colecciones/materiales/export en Blender.
-2. **Probar llama.cpp real**: descargar un GGUF Q4 pequeño (0.5B–1.5B) en una ruta ignorada (p. ej. `games/.../real-politics/builds/models/` o `models/`), configurar `NativeLLMBackend.configure(path, 2048, 192, 0.0)` y llamar a `AgentDecisionCycle` con ese backend; medir tokens/s, latencia, RAM y comparar con fallback por reglas. El wrapper `generate` es síncrono; antes de integrarlo en gameplay real habrá que envolverlo en worker/hilo o hacerlo asíncrono con cancelación.
-3. **Steam Deck/Linux y Android**: compilar llama.cpp para Linux (Vulkan/CPU) y Android (empezar CPU/OpenCL, luego Hexagon con Docker/Snapdragon toolchain); extender SConstruct para enlazar `native_llama_backend.cpp` en esas plataformas; activar Gradle Build Android y empaquetar las `.so` (hoy solo Android debug con `NativeCore`).
-4. **Pueblo MVP, arte y cámara**: concretar el blockout del pueblo miniatura (8 lugares/poderes), cámara con ligera perspectiva + rotación/zoom, cutaway por habitación activa, personajes low-poly con animaciones cómicas e iluminación realista; usar Blender → GLB y validar en Godot (el `blender-to-godot-glb` ya existe).
-5. **Diseño de gameplay y protagonista**: cerrar bucle (tiempo real con pausa/turnos), sistemas mínimos y roles elegibles (5 propuestos) antes de construir UI; usar `npc-memory-contract` al tocar memoria/LLM.
-6. **Voz y online (después del MVP)**: prototipar `whisper.cpp` (STT push-to-talk) y Piper/Kokoro (TTS) con audio local; dejar el núcleo determinista y los datos versionados para editor PC/minijuegos y servidor autoritativo según `roadmaps/roadmap_online_minijuegos_editor.md`.
-7. **PC/exportación**: añadir preset Windows Desktop y probar build PC/Steam Deck; más adelante firma release Android, Web pospuesta.
+Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
+1. **Fase 0** (cerrar): confirmar CI remoto (`phase0.yml`) en el primer push; mantener `scripts/run_tests` en verde.
+2. **Fase 1**: Blender (3 primitivas low-poly) + ComfyUI Legion-IA (icono, retrato, textura) + escena isométrica mínima con tap-to-move.
+3. **Fase 2**: mini-juego de humo «un NPC, una puerta, un dato» en tiempo real con regla C++20, guardado JSON y telemetría JSONL.
+4. **Fase 3**: export Web/WASM y despliegue en Cloudflare (web pospuesta como producto; evaluar en spike).
+5. **Fase 4**: APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles).
+6. **Fase 5**: spike aislado LLM local con contrato JSON y 10 llamadas válidas/fallback sin OOM.
+7. **Fase 6**: spike aislado de voz `whisper.cpp` + Piper (push-to-talk ES → texto → LLM → voz) midiendo picos de RAM.
+8. **Fase 7**: MVP del pueblo de 8 lugares ensamblando lo validado.
+- En paralelo: reiniciar OpenCode/Godot/Blender para MCP; mantener Android compilando; usar `npc-memory-contract` y `blender-to-godot-glb`.
 
 ## Comparativa con las propuestas de skills de Gemini
 

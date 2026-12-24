@@ -4,6 +4,7 @@ Roadmaps generales y transversales del repositorio (nuevas iniciativas e integra
 
 - [[roadmap_general]] — hoja de ruta general del repositorio y sus líneas de trabajo.
 - [[roadmap_motor_ia_local_android_steamdeck]] — motor de IA local compartido para Android y PC low-spec/Steam Deck (foco actual).
+- [[roadmap_spikes_validacion]] — spikes de validación técnica antes del MVP (PC + Ayn Thor 8 GB, 7 GB útiles, tiempo real).
 - [[roadmap_online_minijuegos_editor]] — minijuegos comunitarios, editor PC y online (futuro).
 - [[roadmap_ia_generativa_web_android]] — IA generativa local en aplicaciones web y Android con WebGPU (referencia; web pospuesta).
 

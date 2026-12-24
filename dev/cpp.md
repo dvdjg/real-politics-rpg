@@ -85,6 +85,15 @@ Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backe
 - API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)` y `generate(prompt, max_tokens=128, temperature=0.0, seed=1234)`. Es síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía); el `AgentDecisionCycle` sigue usando fallback por reglas hasta que se configure un modelo.
 - Próximo paso: descargar un GGUF Q4 pequeño (0.5B–1.5B) a una carpeta ignorada (p. ej. `games/.../real-politics/builds/models/`), probar `NativeLLMBackend.configure(...)` y medir tokens/s y RAM en PC/Steam Deck. Para Steam Deck/Linux y Android hay que compilar llama.cpp para esas plataformas (OpenCL/Hexagon en Android) y activar su enlace en `SConstruct`.
 
+## Trazas JSONL y tests (Fase 0)
+
+- `gdextension/src/jsonl_logger.h/.cpp` (C++20 puro, sin Godot): escribe una línea JSON por evento con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb` y `message`; crea directorios padre y admite append. Thread-safe con mutex. `ram_mb` usa `GetProcessMemoryInfo` en Windows, `/proc/self/statm` en Linux y `getrusage` en macOS.
+- `gdextension/src/native_logger.h/.cpp`: `NativeLogger` (`RefCounted`) expone `initialize(path, append)`, `log_event(...)`, `is_open`, `get_path`, `get_last_error`; resuelve rutas `user://` y `res://`.
+- Tests C++: `gdextension/tests/test_jsonl_logger.cpp` con doctest 2.4.11 (`tests/third_party/doctest.h`), compilados con `python -m SCons tests` en `gdextension` (objetos en `_build/tests`, ignorados por Godot/Git).
+- Smoke Godot/C++: `games/retro_rpg/godot-projects/real-politics/tests/phase0_smoke.gd` ejecutado con `godot --headless --path <proyecto> --script res://tests/phase0_smoke.gd`; exige `NativeCore` y `NativeLogger`, escribe `user://logs/phase0_smoke.jsonl` y verifica campos.
+- Script único: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (C++ + import + smoke Godot) → `TESTS_OK`.
+- CI: `.github/workflows/phase0.yml` (Ubuntu; tests C++, build Linux GDExtension y smoke Godot 4.8 headless). Pendiente de confirmar en el primer push remoto.
+
 ## Notas de compatibilidad
 
 - El mismo código C++20 se compila para Windows, Linux y Android; solo cambian las rutas de salida y la selección de backend en tiempo de ejecución. Hoy el wrapper de llama.cpp se enlaza solo en Windows; en Android se compila `NativeCore` y queda preparado el mismo código para cuando se añadan las librerías llama.cpp Android.

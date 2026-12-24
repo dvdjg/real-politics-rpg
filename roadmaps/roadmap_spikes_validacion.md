@@ -1,0 +1,88 @@
+---
+id: "roadmap_spikes_validacion"
+title: "Roadmap — spikes de validación técnica antes del MVP (PC + Ayn Thor 8 GB)"
+status: "draft"
+fecha_referencia: "2026-12"
+---
+
+# Roadmap — spikes de validación técnica antes del MVP
+
+## Objetivo y reglas
+
+Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas críticas con **7 spikes desechables**, cada uno con un criterio de éxito binario y reproducible con un script. No se pasa al siguiente hasta que el anterior sea reproducible.
+
+- **Tiempo real** confirmado (con pausa/velocidad ajustable si se decide), preparado para futura expansión online autoritativa.
+- **Dispositivo objetivo principal**: Ayn Thor con **8 GB de RAM** (Android, arm64); se reserva ~1 GB para el sistema → **7 GB para todo el juego**.
+- **Presupuesto de trabajo propuesto**: pico de proceso del juego ≤ **6 GB**, con margen de seguridad ≥1 GB; avisos/eviction al acercarse a 6,5 GB. Se medirá en los spikes 4–6 con el logger JSONL y se ajustará con datos reales.
+- PC low-spec/Steam Deck siguen siendo el foco de desarrollo diario; Android/Ayn Thor se mantiene compilando y se valida en dispositivo real.
+- Web/WASM queda pospuesto como producto, pero el spike de Fase 3 se conserva para no arrastrar deuda técnica.
+
+### Reparto orientativo de los 7 GB (a validar con medidas)
+
+| Componente | Presupuesto orientativo | Notas |
+|---|---|---|
+| Motor Godot + escena + UI + audio + assets activos | 1,5–2,0 GB | Renderer Mobile; assets bajo demanda; medir pico real |
+| LLM local (GGUF Q4/Q5, 0.5B–1.5B) | 1,5–2,5 GB | Cargar solo durante decisiones/diálogos; modelo y contextos acotados |
+| STT `whisper.cpp` (base/small q5_1) | 0,3–0,6 GB | Push-to-talk; cargar bajo demanda y liberar tras transcribir |
+| TTS Piper / Kokoro opcional | 0,2–0,5 GB | Voces por demanda; Kokoro solo en gama alta/PC si cabe |
+| Margen de seguridad / picos temporales | ≥1,0 GB | Evitar OOM kill de Android; medir RSS real, no estimaciones |
+
+## Fases
+
+### Fase 0 — Repo, C++20, trazas y tests (en curso; base local completada)
+
+- Estructura adaptada al repo existente: GDExtension en `games/retro_rpg/godot-projects/real-politics/gdextension/`, proyecto Godot en el mismo árbol, scripts raíz en `scripts/`, tests Godot en `tests/`, tests C++ en `gdextension/tests/` (doctest 2.4.11), CI en `.github/workflows/phase0.yml`.
+- Logger C++20 `JsonlLogger` + wrapper `NativeLogger`: salida JSONL con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb`, `message`; escribe en `user://logs/...` o ruta absoluta; usable sin Godot en tests.
+- Script único de tests: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (tests C++ + smoke Godot que llama a C++20 y verifica la traza).
+- Workflow GitHub Actions `phase0.yml`: tests C++ en Ubuntu, build de GDExtension Linux y smoke Godot/C++ (descarga Godot 4.8 Linux); pendiente de verificar en la primera ejecución remota.
+- Cloudflare: Worker `real-politics-online` desplegado con `/api/health`, `/api/server-info`, `/api/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; assets grandes en GitHub Releases/Pages. Ver `dev/cloudflare.md`.
+- **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++20 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; falta confirmar CI remoto.
+
+### Fase 1 — Pipeline Blender → Godot + ComfyUI (2D)
+
+- Blender 5.3.1 + `mcp-for-blender` (ver `dev/mcp.md`): generar 3 primitivas estilizadas (edificio cúbico, farola/árbol cilíndrico, peón/personaje) con pivote en la base, escala 1 m = 1 unidad, material simple y export `.glb`.
+- ComfyUI Legion-IA (`dev/legion_ia.md`): generar un icono, un retrato de NPC y una textura tileable con FLUX.2 Klein/SDXL; guardar redimensionados en assets.
+- Escena isométrica mínima en Godot: cargar los `.glb`, aplicar retrato/icono en UI y mover el peón con click/tap-to-move (cámara con ligera perspectiva, rotación y zoom).
+- **Criterio de éxito**: un comando regenera el asset desde Blender/ComfyUI, se reimporta sin errores y pasa una captura automática o verificación de bounding boxes/nodos.
+
+### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato»)
+
+- Escena mínima en tiempo real: mover personaje, interactuar con 1 NPC, abrir 1 menú que llama a una regla C++20 (modificar contador de favores/actitud) y guardar/cargar en JSON.
+- Telemetría JSONL: cada interacción, FPS medio, tiempo de carga, RAM.
+- **Criterio de éxito**: ejecución headless/automatizada que simula movimiento/interacción, lee trazas y confirma cambio de estado y ausencia de errores.
+
+### Fase 3 — Web/WASM y Cloudflare
+
+- Export web de Godot 4.8 + GDExtension C++20 WASM/Emscripten; cabeceras COOP/COEP (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`) si se usan hilos/SharedArrayBuffer.
+- Publicar la build del mini-juego en Cloudflare (Worker con Assets ya creado; añadir `_headers` o configuración equivalente). Web queda pospuesta como producto; este spike puede hacerse más tarde.
+- **Criterio de éxito**: URL de Cloudflare carga el módulo WASM C++20 y el mini-juego responde sin errores de consola en navegador moderno.
+
+### Fase 4 — Pipeline Android remoto (Ayn Thor, dispositivo real)
+
+- Compilar `arm64-v8a` con NDK r29/SDK y empaquetar APK del mini-juego (Gradle Build si se incluye la GDExtension).
+- ADB inalámbrico: `adb pair`/`adb connect`, instalar, `am start`, `logcat` filtrado por Godot/C++.
+- Script PC que compila, instala, ejecuta ~10 s de telemetría y devuelve log de FPS/RAM.
+- **Criterio de éxito**: pipeline automático funciona en Ayn Thor real y devuelve log de FPS/RAM; pico de proceso ≤6 GB (objetivo a validar).
+
+### Fase 5 — Spike aislado de LLM local
+
+- Prototipo vacío (UI de texto) con `llama.cpp`/GGUF ya enlazado en Windows; en Android compilar/armar el wrapper con la librería correspondiente.
+- Enviar prompt corto con contrato JSON y validar/parsear en C++20; 10 llamadas seguidas; medir RAM, tokens/s y liberar modelo.
+- **Criterio de éxito**: 10 llamadas devuelven JSON válido o activan fallback determinista sin OOM kill en Ayn Thor (8 GB).
+
+### Fase 6 — Spike aislado de voz (`whisper.cpp` + Piper)
+
+- STT push-to-talk 3–5 s en español con `whisper.cpp` (`base-q5_1`/`small-q5_1`); TTS Piper con frase corta.
+- Medir pico de RAM del ciclo STT → liberar/pausar → LLM → TTS en el mismo Android; decidir qué se carga/descarga bajo demanda.
+- **Criterio de éxito**: pregunta por voz en español en el mini-juego y respuesta hablada del LLM sin colgar la app y dentro del presupuesto de 7 GB.
+
+### Fase 7 — MVP del pueblo de 8 lugares
+
+- Sustituir las 3 primitivas por los 8 lugares: ayuntamiento, juzgado, comisaría, banco/empresa, mercado, barrio residencial, sede de partido/sindicato/ONG y bar/plaza de rumores.
+- Conectar memoria subjetiva/tablas en C++20 al contrato JSON validado en Fase 5; reutilizar pipeline de trazas/tests/Android/Cloudflare.
+- **Criterio de éxito**: partida real-time en el pueblo MVP sin errores, con presupuesto de rendimiento medido y tests verdes.
+
+## Estado actual (2026-12-24)
+
+- Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local; workflow CI añadido; Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: confirmar CI remoto en el primer push y probar WebSocket en producción si se amplía el hub.
+- Fases 1–7: no iniciadas.

@@ -16,6 +16,8 @@ status: "decision"
 - **Protagonista**: rol elegible al empezar, para mostrar aristas de la política desde quien la provoca, quien la sufre, el estómago agradecido, el adversario y quien pasa de todo pero sufre consecuencias.
 - **MVP**: pequeño pueblo en miniatura con elementos básicos de poderes políticos, económicos, sociales, familiares, judiciales, fuerzas del orden, funcionariado y empresas.
 - **Arquitectura de IA**: híbrida estructurada + LLM opcional local (llama.cpp/GGUF) + Amo del Calabozo como meta-agente, con fallback por reglas. Estado técnico en `dev/cpp.md` y `dev/HANDOFF.md`.
+- **Tiempo real** confirmado para preparar la futura expansión online; pausa y velocidad ajustable quedan como opciones de diseño de UI.
+- **Presupuesto de dispositivo**: Ayn Thor con 8 GB de RAM; ~1 GB para el sistema, 7 GB disponibles para el juego. El plan de validación por spikes y el reparto orientativo están en `roadmaps/roadmap_spikes_validacion.md`.
 - **Pipeline de arte**: Blender + exportación `.glb`/`.gltf` hacia Godot; receta en `.opencode/skills/blender-to-godot-glb/SKILL.md`.
 - **Utility de imágenes 2D para pruebas**: `\\LEGION\Legion-IA` (ComfyUI/Ollama en LAN); documentada en `dev/legion_ia.md`.
 - **Voz, minijuegos, editor comunitario y online**: decisiones y fases en `docs/decisions/voz_dialogos_online_editor.md` y `roadmaps/roadmap_online_minijuegos_editor.md`.
@@ -51,7 +53,7 @@ Son la opción por defecto salvo que prueba o diseño indiquen otra cosa:
 ## Decisiones pendientes por tomar
 
 ### 1. Jugabilidad y alcance del MVP
-- Bucle principal exacto y si el tiempo es en pausa, por turnos o tiempo real con reloj de simulación acelerable.
+- Bucle principal exacto y si habrá pausa/velocidad ajustable en el tiempo real confirmado.
 - Qué sistemas entran en la primera versión del pueblo: presupuesto/impuestos, decretos/leyes, elecciones/legitimidad, corrupción/aforamiento, facciones, investigación, rumores.
 - Número y detalle de NPCs del MVP (referencia 10–20), misiones iniciales y condiciones de victoria/derrota o final abierto.
 - Cómo se representan los roles jugables (plantillas de inicio, recursos y objetivos distintos) y si el jugador puede cambiar de personaje o solo de partida.
