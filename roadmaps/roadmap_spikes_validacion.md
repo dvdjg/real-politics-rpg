@@ -69,11 +69,12 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - `scripts/tools/phase4_android_pipeline.py`: compila extensión, exporta APK, verifica contenido y con ADB instala/lanza/recoge logcat + PSS + JSONL; sin dispositivo imprime `ANDROID_DEVICE_PENDING` (`adb devices -l` vacío).
 - **Criterio de éxito completo pendiente**: conectar/emparejar Ayn Thor por ADB, ejecutar `--skip-build --device <serial>` y obtener `ANDROID_PIPELINE_OK` con FPS/RAM/PSS y pico ≤6 GB.
 
-### Fase 5 — Spike aislado de LLM local
+### Fase 5 — Spike aislado de LLM local — PC completado, Android pendiente
 
-- Prototipo vacío (UI de texto) con `llama.cpp`/GGUF ya enlazado en Windows; en Android compilar/armar el wrapper con la librería correspondiente.
-- Enviar prompt corto con contrato JSON y validar/parsear en C++20; 10 llamadas seguidas; medir RAM, tokens/s y liberar modelo.
-- **Criterio de éxito**: 10 llamadas devuelven JSON válido o activan fallback determinista sin OOM kill en Ayn Thor (8 GB).
+- Modelo Qwen2.5-0.5B-Instruct Q4_K_M (Apache-2.0, SHA-256 y commit fijados en `games/retro_rpg/assets_src/models/phase5_llm_manifest.json`; GGUF ignorado en `builds/models/`).
+- `scripts/tools/phase5_llm_spike.py` descarga/verifica el GGUF, ejecuta 10 llamadas con `NativeLlamaBackend` y valida la respuesta con `NativeDecisionContract` (C++20, lista blanca/ tipos/ rangos) y gramática GBNF opcional; mide tokens/s, RSS y libera el modelo.
+- Evidencia PC (Windows CPU, 4 hilos): `PHASE5_SPIKE_OK ... calls=10 valid=10 fallbacks=0 tokens_per_s=21.13 peak_rss_mb=670.0 unloaded=true`; sin gramática: `valid=3 fallbacks=7 tokens_per_s=69.43` (fallback determinista); `PHASE5_CONTRACT_SMOKE_OK` en `run_tests`/CI. Detalle en `docs/references/local_llm_phase5.md`.
+- **Criterio de éxito Android pendiente**: compilar/enlazar llama.cpp arm64 y repetir las 10 llamadas en Ayn Thor sin OOM, con pico PSS ≤6 GB y fallback determinista si el contrato falla.
 
 ### Fase 6 — Spike aislado de voz (`whisper.cpp` + Piper)
 
@@ -94,4 +95,4 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
 - Pipeline de feedback añadido (2026-12-24): `vlm_review.py`/`visual_feedback.py` (VLM local Legion-IA), `player_simulate.py` + `PlayerInputSimulator` (eventos sintéticos; bug real de clics bloqueados por UI corregido), `comfyui_storyboard.py` (storyboard `sb_town_marcelino_estados_v01.png`), poda de logs >24 h y documentación en `feedback_visual_expresividad_y_simulacion_jugador.md`.
 - Mini-reto 3D completado: `pipeline3d_regenerate.py` (Blender procedural + retargeting Godot 4.8 + smoke `PIPELINE3D_SMOKE_OK`); decisión en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; ruta Image-to-3D local pendiente de instalar/validar.
-- Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4: APK Gradle+GDExtension construido y script listo, pendiente de dispositivo ADB (Ayn Thor); Fases 5–7 no iniciadas.
+- Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4: APK Gradle+GDExtension reconstruido con Marcelino y script listo, pendiente de dispositivo ADB (Ayn Thor); Fase 5: spike PC completado (Qwen2.5-0.5B Q4, 10/10 JSON válido con gramática, 0,67 GB RSS, 22 t/s), Android pendiente de llama.cpp arm64/dispositivo; Fases 6–7 no iniciadas.

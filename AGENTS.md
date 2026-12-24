@@ -26,7 +26,7 @@ Proyecto Godot actual: `games/retro_rpg/godot-projects/real-politics/`.
 - Simulación con IA: arquitectura híbrida de capas (datos estructurados + capa cognitiva con LLM opcional + Amo del Calabozo como meta-agente). Los recursos de dominio están en `scripts/core/` y la capa de IA en `scripts/ai/`. Ver `docs/decisions/arquitectura_ia_simulacion.md` y `docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 - El backend LLM está desacoplado en `LLMBackend` y por defecto hay fallback por reglas. El Amo del Calabozo solo propone acciones validadas (máximo 2 por tick) y el host las aplica.
 - Entorno Godot, SDK de Android, plantillas y comandos de exportación: ver `dev/godot.md`. Entorno Android (Android Studio, NDK, ADB y conexión de dispositivos reales): ver `dev/android.md`. Toolchain C++/GDExtension: ver `dev/cpp.md`. MCP de Godot, Godot AI y Blender: ver `dev/mcp.md`.
-- Motor de IA local basado en llama.cpp + GGUF detrás de `LLMBackend`: compilado y enlazado en Windows PC con wrapper C++/GDExtension; pendiente modelo y benchmark. Ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
+- Motor de IA local basado en llama.cpp + GGUF detrás de `LLMBackend`: compilado y enlazado en Windows PC con wrapper C++/GDExtension; spike Fase 5 PC verificado con Qwen2.5-0.5B Q4 y contrato JSON C++20 (`docs/references/local_llm_phase5.md`); pendiente llama.cpp Linux/Android y benchmark en Ayn Thor. Ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 - Skills locales del repo: `.opencode/skills/npc-memory-contract/SKILL.md` y `.opencode/skills/blender-to-godot-glb/SKILL.md`; ver `dev/HANDOFF.md`.
 
 ## Carpetas de un juego

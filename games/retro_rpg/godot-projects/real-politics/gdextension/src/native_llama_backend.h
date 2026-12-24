@@ -27,6 +27,11 @@ class NativeLlamaBackend : public godot::RefCounted {
 	std::string last_error_;
 	int32_t context_size_ = 0;
 	bool backend_initialized_ = false;
+	int32_t last_prompt_tokens_ = 0;
+	int32_t last_generated_tokens_ = 0;
+	double last_prompt_ms_ = 0.0;
+	double last_decode_ms_ = 0.0;
+	double last_total_ms_ = 0.0;
 
 protected:
 	static void _bind_methods();
@@ -40,10 +45,11 @@ public:
 	godot::Dictionary get_backend_info() const;
 	bool load_model(const godot::String &p_path, int32_t p_n_ctx = 2048, int32_t p_n_gpu_layers = 0, int32_t p_n_threads = 0);
 	void unload_model();
-	godot::String generate(const godot::String &p_prompt, int32_t p_max_tokens = 128, double p_temperature = 0.0, int32_t p_seed = 1234);
+	godot::String generate(const godot::String &p_prompt, int32_t p_max_tokens = 128, double p_temperature = 0.0, int32_t p_seed = 1234, const godot::String &p_grammar = godot::String());
 	godot::String get_model_path() const;
 	int32_t get_context_size() const;
 	godot::String get_last_error() const;
+	godot::Dictionary get_last_stats() const;
 };
 
 #endif

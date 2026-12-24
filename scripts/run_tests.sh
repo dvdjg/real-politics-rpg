@@ -29,6 +29,13 @@ if ! printf '%s' "$SMOKE_OUTPUT" | grep -q "PHASE0_SMOKE_OK"; then
   exit 1
 fi
 
+PHASE5_CONTRACT_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/phase5_contract_smoke.gd 2>&1)"
+printf '%s\n' "$PHASE5_CONTRACT_OUTPUT"
+if ! printf '%s' "$PHASE5_CONTRACT_OUTPUT" | grep -q "PHASE5_CONTRACT_SMOKE_OK"; then
+  echo "falló el smoke del contrato JSON de Fase 5" >&2
+  exit 1
+fi
+
 PHASE1_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --scene res://scenes/scn_town_phase1_smoke.tscn -- --autotest 2>&1)"
 printf '%s\n' "$PHASE1_OUTPUT"
 if ! printf '%s' "$PHASE1_OUTPUT" | grep -q "PHASE1_SMOKE_OK"; then

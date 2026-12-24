@@ -82,8 +82,8 @@ Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backe
 ## llama.cpp
 
 - Librerías compiladas en `_build/llama-windows` con el script anterior y enlazadas al wrapper C++ `NativeLlamaBackend`; el adaptador GDScript es `NativeLLMBackend`.
-- API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)` y `generate(prompt, max_tokens=128, temperature=0.0, seed=1234)`. Es síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía); el `AgentDecisionCycle` sigue usando fallback por reglas hasta que se configure un modelo.
-- Próximo paso: descargar un GGUF Q4 pequeño (0.5B–1.5B) a una carpeta ignorada (p. ej. `games/.../real-politics/builds/models/`), probar `NativeLLMBackend.configure(...)` y medir tokens/s y RAM en PC/Steam Deck. Para Steam Deck/Linux y Android hay que compilar llama.cpp para esas plataformas (OpenCL/Hexagon en Android) y activar su enlace en `SConstruct`.
+- API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)`, `generate(prompt, max_tokens=128, temperature=0.0, seed=1234, grammar="")` y `get_last_stats()` (tokens, ms, tokens/s). `NativeDecisionContract.validate_decision(raw, allowed_actions)` valida en C++20 el contrato de decisión y acota rangos. Sigue siendo síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía).
+- Fase 5 PC verificada: `docs/references/local_llm_phase5.md` y `scripts/tools/phase5_llm_spike.py`; Qwen2.5-0.5B-Instruct Q4_K_M dio 10/10 JSON válidos con GBNF (~21 t/s, pico ~670 MB RSS, modelo liberado) y fallback determinista con 3/10 válidos sin gramática. Próximo paso: compilar llama.cpp para Linux/Steam Deck y Android arm64 (OpenCL/Hexagon/CPU), medir en Ayn Thor y conectar el prompt de chat real del `AgentDecisionCycle`/Amo del Calabozo.
 
 ## Trazas JSONL y tests (Fase 0)
 

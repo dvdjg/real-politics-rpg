@@ -13,6 +13,7 @@ Documentación de referencia descargada o copiada al repositorio para consulta o
 | `android_pipeline.md` | Pruebas Fase 4 (2026-12-24) | Gradle + GDExtension Android, prefijo lib, APK debug 78 MB, script de dispositivo/telemetría y estado sin ADB. |
 | `web_wasm_cloudflare.md` | Pruebas Fase 3 (Godot 4.8 + Emscripten 6.0.12 + Cloudflare Workers, 2026-12-24) | Toolchain, export Web, autoloads/plugins, límite 25 MiB de Workers Assets, chunking streaming y verificación en navegador. |
 | `godot_retargeting_3d_pipeline.md` | Docs oficiales Godot 4.8 + código fuente del importador + KayKit Adventurers (2026-12-24) | `SkeletonProfileHumanoid`/`BoneMap`, configuración `.glb.import`, KayKit CC0 y comparativa de fuentes 3D. |
+| `local_llm_phase5.md` | Pruebas Fase 5 (llama.cpp + Qwen2.5-0.5B-Instruct Q4_K_M + contrato JSON C++20, 2026-12-24) | Modelo/licencia, gramática GBNF, `NativeDecisionContract`, métricas PC (10/10 JSON, ~21 t/s, ~670 MB RSS) y pendiente Android. |
 
 ## APIs y herramientas consultadas localmente
 

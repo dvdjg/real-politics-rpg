@@ -5,6 +5,7 @@
 #include <llama.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -39,10 +40,11 @@ void NativeLlamaBackend::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_backend_info"), &NativeLlamaBackend::get_backend_info);
 	ClassDB::bind_method(D_METHOD("load_model", "path", "n_ctx", "n_gpu_layers", "n_threads"), &NativeLlamaBackend::load_model, DEFVAL(2048), DEFVAL(0), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("unload_model"), &NativeLlamaBackend::unload_model);
-	ClassDB::bind_method(D_METHOD("generate", "prompt", "max_tokens", "temperature", "seed"), &NativeLlamaBackend::generate, DEFVAL(128), DEFVAL(0.0), DEFVAL(1234));
+	ClassDB::bind_method(D_METHOD("generate", "prompt", "max_tokens", "temperature", "seed", "grammar"), &NativeLlamaBackend::generate, DEFVAL(128), DEFVAL(0.0), DEFVAL(1234), DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("get_model_path"), &NativeLlamaBackend::get_model_path);
 	ClassDB::bind_method(D_METHOD("get_context_size"), &NativeLlamaBackend::get_context_size);
 	ClassDB::bind_method(D_METHOD("get_last_error"), &NativeLlamaBackend::get_last_error);
+	ClassDB::bind_method(D_METHOD("get_last_stats"), &NativeLlamaBackend::get_last_stats);
 }
 
 NativeLlamaBackend::NativeLlamaBackend() {
@@ -145,10 +147,21 @@ void NativeLlamaBackend::unload_model() {
 	vocab_ = nullptr;
 	model_path_.clear();
 	context_size_ = 0;
+	last_prompt_tokens_ = 0;
+	last_generated_tokens_ = 0;
+	last_prompt_ms_ = 0.0;
+	last_decode_ms_ = 0.0;
+	last_total_ms_ = 0.0;
 }
 
-String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens, double p_temperature, int32_t p_seed) {
+String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens, double p_temperature, int32_t p_seed, const String &p_grammar) {
 	last_error_.clear();
+	last_prompt_tokens_ = 0;
+	last_generated_tokens_ = 0;
+	last_prompt_ms_ = 0.0;
+	last_decode_ms_ = 0.0;
+	last_total_ms_ = 0.0;
+	const auto start_time = std::chrono::steady_clock::now();
 	if (!is_model_loaded()) {
 		last_error_ = "model not loaded";
 		return String();
@@ -188,6 +201,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 		return String();
 	}
 	tokens.resize(static_cast<size_t>(n_tokens));
+	last_prompt_tokens_ = n_tokens;
 
 	const int32_t max_prompt_tokens = std::max<int32_t>(1, n_ctx - max_tokens);
 	if (static_cast<int32_t>(tokens.size()) > max_prompt_tokens) {
@@ -199,6 +213,15 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	if (!sampler) {
 		last_error_ = "failed to create sampler";
 		return String();
+	}
+	const std::string grammar_text = to_utf8(p_grammar);
+	if (!grammar_text.empty()) {
+		llama_sampler *grammar_sampler = llama_sampler_init_grammar(vocab_, grammar_text.c_str(), "root");
+		if (grammar_sampler == nullptr) {
+			last_error_ = "failed to create grammar sampler";
+			return String();
+		}
+		llama_sampler_chain_add(sampler.get(), grammar_sampler);
 	}
 	if (p_temperature <= 0.0) {
 		llama_sampler_chain_add(sampler.get(), llama_sampler_init_greedy());
@@ -228,12 +251,15 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	}
 
 	int32_t status = llama_process(context_, LLAMA_PROCESS_TYPE_DECODE, batch.get());
+	const auto prompt_done = std::chrono::steady_clock::now();
+	last_prompt_ms_ = std::chrono::duration<double, std::milli>(prompt_done - start_time).count();
 	if (status != 0) {
 		last_error_ = "prompt decode failed with code " + std::to_string(status);
+		last_total_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_time).count();
 		return String();
 	}
-
 	llama_pos next_position = n_prompt_tokens;
+	int32_t generated_tokens = 0;
 	std::string output;
 	std::vector<char> piece(64);
 
@@ -242,6 +268,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 		if (llama_vocab_is_eog(vocab_, token)) {
 			break;
 		}
+		++generated_tokens;
 
 		int32_t piece_length = llama_token_to_piece(vocab_, token, piece.data(), static_cast<int32_t>(piece.size()), 0, false);
 		if (piece_length < 0) {
@@ -273,6 +300,10 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 		}
 	}
 
+	const auto end_time = std::chrono::steady_clock::now();
+	last_generated_tokens_ = generated_tokens;
+	last_decode_ms_ = std::chrono::duration<double, std::milli>(end_time - prompt_done).count();
+	last_total_ms_ = std::chrono::duration<double, std::milli>(end_time - start_time).count();
 	return String::utf8(output.c_str());
 }
 
@@ -286,4 +317,16 @@ int32_t NativeLlamaBackend::get_context_size() const {
 
 String NativeLlamaBackend::get_last_error() const {
 	return String::utf8(last_error_.c_str());
+}
+
+Dictionary NativeLlamaBackend::get_last_stats() const {
+	Dictionary stats;
+	stats["prompt_tokens"] = last_prompt_tokens_;
+	stats["generated_tokens"] = last_generated_tokens_;
+	stats["prompt_ms"] = last_prompt_ms_;
+	stats["decode_ms"] = last_decode_ms_;
+	stats["total_ms"] = last_total_ms_;
+	stats["tokens_per_s"] = last_decode_ms_ > 0.0 ? static_cast<double>(last_generated_tokens_) * 1000.0 / last_decode_ms_ : 0.0;
+	stats["last_error"] = String::utf8(last_error_.c_str());
+	return stats;
 }

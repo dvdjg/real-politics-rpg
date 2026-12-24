@@ -62,6 +62,11 @@ jobs:
           OUTPUT="$(godot --headless --path "$PROJECT" --script res://tests/phase0_smoke.gd 2>&1)"
           echo "$OUTPUT"
           echo "$OUTPUT" | grep -q "PHASE0_SMOKE_OK"
+      - name: Run Phase 5 decision contract smoke
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          godot --headless --path "$PROJECT" --script res://tests/phase5_contract_smoke.gd 2>&1 | tee /tmp/phase5_contract.log
+          grep -q "PHASE5_CONTRACT_SMOKE_OK" /tmp/phase5_contract.log
       - name: Run Phase 1 Godot smoke
         run: |
           PROJECT=games/retro_rpg/godot-projects/real-politics
