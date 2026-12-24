@@ -4,3 +4,4 @@ builds/
 *.aab
 *.pck
 *.gguf
+android/

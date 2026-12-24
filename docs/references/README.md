@@ -10,6 +10,7 @@ Documentación de referencia descargada o copiada al repositorio para consulta o
 | `legion_ia/flux2_klein_txt2img.json` | `\\LEGION\Legion-IA\workflows\api\flux2_klein_txt2img.json` | Plantilla API de FLUX.2 Klein usada por `scripts/tools/comfyui_phase1_assets.py`. |
 | `legion_ia/workflows_index.json` | `\\LEGION\Legion-IA\workflows\api\index.json` | Índice de las 14 plantillas API de ComfyUI y sus campos editables. |
 | `game_programming_vlm.md` | `E:\Game Programming\config\README.md` (2026-12-24) | Acceso al VLM de Legion-IA para QA visual: endpoints, modelos (`qwen3-vl:8b-instruct-q8_0`) y uso con `scripts/tools/vlm_review.py`. |
+| `android_pipeline.md` | Pruebas Fase 4 (2026-12-24) | Gradle + GDExtension Android, prefijo lib, APK debug 78 MB, script de dispositivo/telemetría y estado sin ADB. |
 | `web_wasm_cloudflare.md` | Pruebas Fase 3 (Godot 4.8 + Emscripten 6.0.12 + Cloudflare Workers, 2026-12-24) | Toolchain, export Web, autoloads/plugins, límite 25 MiB de Workers Assets, chunking streaming y verificación en navegador. |
 | `godot_retargeting_3d_pipeline.md` | Docs oficiales Godot 4.8 + código fuente del importador + KayKit Adventurers (2026-12-24) | `SkeletonProfileHumanoid`/`BoneMap`, configuración `.glb.import`, KayKit CC0 y comparativa de fuentes 3D. |
 

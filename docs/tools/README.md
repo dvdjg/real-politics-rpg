@@ -18,6 +18,7 @@ Tools paramétricas y reutilizables del repositorio. Antes de escribir un script
 | Coordinación agentes/instancias | `scripts/tools/agent_coord.py` | Estado local de agentes, tareas/rutas reclamadas e instancias abiertas; evita colisiones entre hilos. | `status`, `start-agent`, `heartbeat`, `claim`, `progress`, `release`, `stop-agent`, `instances`, `register-instance`, `prune` |
 | Storyboards ComfyUI | `scripts/tools/comfyui_storyboard.py` | Genera reference/storyboard con FLUX.2 Klein y versiona `sb_<nombre>_vNN.png` + manifiesto. | `--name`, `--prompt`, `--size`, `--steps`, `--seed`, `--base-url`, `--output-dir`, `--template` |
 | Export Web/WASM Fase 3 | `scripts/tools/phase3_web_regenerate.py` | Compila GDExtension web (Emscripten 6.0.12), parchea temporalmente autoloads/plugins de desarrollo, exporta el preset Web y restaura `project.godot`. | `--skip-ext`, `--verify-only`, `--emsdk`, `--godot-bin`, `--jobs` |
+| Pipeline Android Fase 4 | `scripts/tools/phase4_android_pipeline.py` | Compila GDExtension Android, exporta APK Gradle, instala/ejecuta en ADB si hay dispositivo y recoge logcat/RAM/FPS. | `--build-only`, `--skip-build`, `--skip-ext`, `--device`, `--duration`, `--android-sdk`, `--android-ndk`, `--java-home` |
 | Servidor Web local | `scripts/tools/serve_web.py` | Sirve `builds/web` en local con cabeceras COOP/COEP/CORP y MIME wasm. | `--directory`, `--port`, `--bind` |
 | Pipeline 3D completo | `scripts/tools/pipeline3d_regenerate.py` | Descarga/verifica KayKit, genera edificio/coche/personajes en Blender, importa con retargeting Godot y ejecuta smoke. | `--background-blender`, `--skip-download`, `--skip-blender`, `--skip-godot`, `--verify-only`, `--godot-bin`, `--blender-bin` |
 | Assets 3D procedurales | `scripts/tools/blender_pipeline3d_assets.py` | Script Blender: edificio modular con atlas único, coche oficial por piezas y limpieza/export de Knight/Mage KayKit. | `--building-output`, `--building-atlas`, `--machine-output`, `--knight-source`, `--mage-source`, `--knight-output`, `--mage-output`, `--manifest` |
@@ -48,6 +49,10 @@ python scripts/tools/comfyui_storyboard.py --name town_marcelino_estados --promp
 # Fase 3 Web/WASM (Emscripten 6.0.12) + servidor local con COOP/COEP
 python scripts/tools/phase3_web_regenerate.py
 python scripts/tools/serve_web.py --port 8060
+
+# Fase 4 Android (Gradle + GDExtension); sin dispositivo solo construye y avisa
+python scripts/tools/phase4_android_pipeline.py
+python scripts/tools/phase4_android_pipeline.py --build-only
 
 # Pipeline 3D completo (un comando; Blender visible reutilizado por defecto; CI: --background-blender)
 python scripts/tools/pipeline3d_regenerate.py
@@ -89,6 +94,7 @@ python scripts/tools/comfyui_phase1_assets.py --only icon --size 256
 - `player_simulate.py` + `PlayerInputSimulator` + `Phase2PlayerSimulation`: usan `Input.parse_input_event` con coordenadas de viewport (el driver fija `root.size` en headless) y eventos `ScreenTouch`/`MouseButton`/`ScreenDrag`/`Key`; no mueven el cursor real del SO. En local reutilizan la instancia `godot-game` por `SessionControl` (`8766`); esta recarga la escena y su script raíz desde disco (los scripts internos del control/simulador requieren relanzar la ventana si se editan). `--headless` registra/desregistra un worker efímero.
 - `agent_coord.py`: estado local en `builds/coordination/state.json` con lock; `ui_sessions.py` registra/actualiza instancias (`blender`, `godot-editor`, `godot-game`), `player_simulate.py` registra workers headless y `visual_feedback.py` no crea instancias. Ver reglas de convivencia en `dev/coordination.md`.
 - `comfyui_storyboard.py`: requiere Pillow y ComfyUI Legion-IA; salida `games/retro_rpg/assets_src/storyboards/sb_<nombre>_vNN.png` + `storyboard_manifest.json`; primera referencia `sb_town_marcelino_estados_v01.png`.
+- `phase4_android_pipeline.py`: Gradle Android + GDExtension arm64 (NDK 29.0.14206865, JDK 21); APK `builds/android/real-politics-debug.apk` (~78 MB) con `libreal_politics_native...so`; sin dispositivo imprime `ANDROID_DEVICE_PENDING`; con ADB instala, lanza, mide PSS/FPS y lee `user://logs/phase2_smoke.jsonl`. Detalle en `docs/references/android_pipeline.md`.
 - `phase3_web_regenerate.py` + `serve_web.py`: Emscripten 6.0.12 en `E:\Programa\tools\emsdk` (fuera del repo); exporta `builds/web` con GDExtension `web_dlink_nothreads`; el Worker divide `index.side.wasm` en partes <25 MiB. Detalle en `docs/references/web_wasm_cloudflare.md`.
 - `pipeline3d_regenerate.py` + `blender_pipeline3d_assets.py`: Blender 5.3 (background o MCP visible) y Godot 4.8; descarga KayKit Adventurers (CC0, commit fijado, SHA256 en `docs/references/godot_retargeting_3d_pipeline.md`) a `builds/downloads/` si falta; salidas versionadas en `assets/models`, `assets/textures`, `assets/rigs` y manifiestos en `assets_src/pipeline3d/`. El comando completo tarda ~35 s; `--verify-only` valida Godot sin regenerar.
 - Referencias de API locales: `docs/references/README.md` (incluye API de Legion-IA/ComfyUI).

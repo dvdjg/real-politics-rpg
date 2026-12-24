@@ -75,6 +75,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Fase 4 preparada — Android Gradle + GDExtension (2026-12-24)
+
+- `SConstruct` y `.gdextension` usan `libreal_politics_native.android.template_debug.arm64.so` (Godot 4.8 rechaza `.so` sin prefijo `lib`); extensión Android debug arm64 recompilada con NDK 29.0.14206865 (182 KB) tras añadir `NativeSocialRule`/`SocialRule`/`NativeLogger`.
+- Preset Android con `gradle_build/use_gradle_build=true`; plantilla instalada localmente (`android/build/`, ignorada); APK debug **78 MB** en `builds/android/real-politics-debug.apk` con `lib/arm64-v8a/libreal_politics_native...so` + `assets/assets.sparsepck`. Export Gradle verificado (`ANDROID_BUILD_OK`); el error final de `EditorSettings` en export headless es inocuo.
+- `scripts/tools/phase4_android_pipeline.py`: compila extensión → exporta APK → verifica contenido → si hay ADB instala/lanza/recoge logcat + `dumpsys meminfo` + `user://logs/phase2_smoke.jsonl` y valida errores/PSS ≤6 GB; si no hay dispositivo: `ANDROID_DEVICE_PENDING`. Probado `--skip-ext --skip-build` y `--build-only`.
+- **Bloqueo actual**: `adb devices -l` vacío; el usuario debe conectar/emparejar el Ayn Thor. Criterio completo pendiente: `ANDROID_PIPELINE_OK` en dispositivo real y medición FPS/RAM/PSS. Detalle en `docs/references/android_pipeline.md` y `dev/android.md`.
+
 ## Fase 3 completada — Web/WASM + Cloudflare (2026-12-24)
 
 - Emscripten SDK 6.0.12 instalado en `E:\Programa	ools\emsdk` (fuera del repo); las plantillas oficiales `web_dlink_nothreads_*` de Godot 4.8 ya usan 6.0.12 (no se compiló Godot).
@@ -155,7 +162,7 @@ Seguir `roadmaps/roadmap_spikes_validacion.md` sin saltar fases:
 2. **Fase 1** (cerrada): assets 3D/2D generados con tools paramétricas y escena isométrica mínima validada; ver bloque de Fase 1 arriba.
 3. **Fase 2** (completada): mini-juego de humo «un NPC, una puerta, un dato» con regla C++20, guardado JSON y telemetría JSONL; ver bloque de Fase 2.
 4. **Fase 3** (completada): Web/WASM GDExtension + Cloudflare `/play/`; ver bloque de Fase 3 arriba y `docs/references/web_wasm_cloudflare.md`.
-5. **Fase 4** (siguiente): APK Android y pipeline remoto en Ayn Thor real por ADB inalámbrico (medir FPS/RAM/pico ≤6 GB sobre 7 GB útiles); requiere dispositivo configurado por el usuario.
+5. **Fase 4** (preparada; pendiente dispositivo): APK Gradle+GDExtension y script `phase4_android_pipeline.py` listos; falta conectar el Ayn Thor por ADB para medir FPS/RAM/PSS y cerrar `ANDROID_PIPELINE_OK`.
 6. **Fase 5**: spike aislado LLM local con contrato JSON y 10 llamadas válidas/fallback sin OOM.
 7. **Fase 6**: spike aislado de voz `whisper.cpp` + Piper (push-to-talk ES → texto → LLM → voz) midiendo picos de RAM.
 8. **Fase 7**: MVP del pueblo de 8 lugares ensamblando lo validado.

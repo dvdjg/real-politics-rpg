@@ -22,7 +22,7 @@ ASSET_DIRS = [
     PROJECT / "audio",
 ]
 LEGACY_ASSET_NAMES = {"main.tscn", "icon.svg"}
-SKIP_PARTS = {".git", ".godot", "addons", "builds", "_build", "bin", "node_modules", "deps", "public", "__pycache__"}
+SKIP_PARTS = {".git", ".godot", "addons", "builds", "_build", "bin", "node_modules", "deps", "public", "android", "__pycache__"}
 FORBIDDEN_EXTENSIONS = {".gguf", ".apk", ".aab", ".dll", ".so", ".dylib", ".exe", ".pck", ".wasm"}
 
 ASSET_PATTERNS = {

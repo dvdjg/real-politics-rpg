@@ -64,5 +64,7 @@ else:
 
 suffix = env["suffix"].replace(".dev", "").replace(".universal", "")
 lib_filename = "{}{}{}{}".format(env.subst("$SHLIBPREFIX"), libname, suffix, env.subst("$SHLIBSUFFIX"))
+if env["platform"] == "android" and not lib_filename.startswith("lib"):
+    lib_filename = "lib" + lib_filename
 library = env.SharedLibrary("bin/{}/{}".format(env["platform"], lib_filename), source=sources)
 Default(library)

@@ -30,6 +30,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 - Fase 2 completada: mini-juego «un NPC, una puerta, un dato» con regla C++20 `NativeSocialRule`, guardado JSON y telemetría JSONL; sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py`.
 - Pipeline QA visual/simulación añadido: VLM local Legion-IA (`vlm_review.py`, `visual_feedback.py`), simulación de jugador con eventos sintéticos (`player_simulate.py`/`PlayerInputSimulator`), storyboards ComfyUI (`comfyui_storyboard.py`, primera referencia Marcelino), logs >24 h podados y regla en `AGENTS.md` + `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md`.
 - Fase 3 completada: Web/WASM (Emscripten 6.0.12, GDExtension `web_dlink_nothreads`) publicado en Cloudflare `/play/` con COOP/COEP y chunking streaming de `index.side.wasm`; verificado en Chrome visible con 0 errores de consola y flujo Pedir favor funcionando; detalle en `docs/references/web_wasm_cloudflare.md`.
+- Fase 4 preparada: GDExtension Android `lib...so` + APK debug Gradle 78 MB y `phase4_android_pipeline.py`; sin ADB conectado queda `ANDROID_DEVICE_PENDING`; detalle en `docs/references/android_pipeline.md`.
 - Mini-reto pipeline 3D completado: `pipeline3d_regenerate.py` (KayKit CC0 + Blender procedural + Godot `SkeletonProfileHumanoid`/`BoneMap` + coche por código) → `PIPELINE3D_SMOKE_OK`; ver `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`.
 
 ## Líneas de trabajo
@@ -40,7 +41,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 | IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
 | Voz local, minijuegos comunitarios, editor PC y online | Diseño inicial y roadmap | [[roadmap_online_minijuegos_editor\|roadmap_online_minijuegos_editor]] |
-| Spikes de validación técnica (Fase 0–7) antes del MVP | Fases 0–3 verdes en local/CI/remoto; Fase 4 Android siguiente | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
+| Spikes de validación técnica (Fase 0–7) antes del MVP | Fases 0–3 verdes; Fase 4 APK Gradle+GDExtension listo, pendiente dispositivo | [[roadmap_spikes_validacion\|roadmap_spikes_validacion]] |
 | Base técnica, toolchain Godot y publicación | Operativa para Web y Android debug | `dev/godot.md` |
 
 ## Fases generales

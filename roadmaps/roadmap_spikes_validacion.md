@@ -63,12 +63,11 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Cloudflare Workers Assets limita 25 MiB/archivo: `index.side.wasm` (36 MB) se divide en 3 partes de 12 MiB y el Worker las concatena en streaming en `/play/index.side.wasm`; `/play/` y el wasm llevan COOP/COEP/CORP. `deploy/cloudflare/build.mjs` copia `builds/web` + landing; `npm run deploy` publicado.
 - Criterio verificado en remoto `/play/` con `agent-browser` visible (sesión `phase3remote`): 0 errores de consola; `index.side.wasm` 36.021.148 bytes y extensión nativa 167.234 bytes servidos 200; clic en suelo → acercarse a Marcelino → Hablar → Pedir favor (regla C++) → `Favor: 1`, `Dato: revelado`, `Puerta: abierta`. Capturas en `builds/reviews/web_remote_*.png`; detalle en `docs/references/web_wasm_cloudflare.md`.
 
-### Fase 4 — Pipeline Android remoto (Ayn Thor, dispositivo real)
+### Fase 4 — Pipeline Android remoto (Ayn Thor, dispositivo real) — preparada, pendiente dispositivo
 
-- Compilar `arm64-v8a` con NDK r29/SDK y empaquetar APK del mini-juego (Gradle Build si se incluye la GDExtension).
-- ADB inalámbrico: `adb pair`/`adb connect`, instalar, `am start`, `logcat` filtrado por Godot/C++.
-- Script PC que compila, instala, ejecuta ~10 s de telemetría y devuelve log de FPS/RAM.
-- **Criterio de éxito**: pipeline automático funciona en Ayn Thor real y devuelve log de FPS/RAM; pico de proceso ≤6 GB (objetivo a validar).
+- 2026-12-24: `SConstruct`/`.gdextension` corrigen prefijo `lib` obligatorio en `.so` Android; GDExtension debug arm64 recompilada (NDK r29, 182 KB) y APK debug Gradle de 78 MB con `libreal_politics_native...so` + `assets.sparsepck` en `builds/android/` (`ANDROID_BUILD_OK`, `notes en docs/references/android_pipeline.md`).
+- `scripts/tools/phase4_android_pipeline.py`: compila extensión, exporta APK, verifica contenido y con ADB instala/lanza/recoge logcat + PSS + JSONL; sin dispositivo imprime `ANDROID_DEVICE_PENDING` (`adb devices -l` vacío).
+- **Criterio de éxito completo pendiente**: conectar/emparejar Ayn Thor por ADB, ejecutar `--skip-build --device <serial>` y obtener `ANDROID_PIPELINE_OK` con FPS/RAM/PSS y pico ≤6 GB.
 
 ### Fase 5 — Spike aislado de LLM local
 
@@ -95,4 +94,4 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 - Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
 - Pipeline de feedback añadido (2026-12-24): `vlm_review.py`/`visual_feedback.py` (VLM local Legion-IA), `player_simulate.py` + `PlayerInputSimulator` (eventos sintéticos; bug real de clics bloqueados por UI corregido), `comfyui_storyboard.py` (storyboard `sb_town_marcelino_estados_v01.png`), poda de logs >24 h y documentación en `feedback_visual_expresividad_y_simulacion_jugador.md`.
 - Mini-reto 3D completado: `pipeline3d_regenerate.py` (Blender procedural + retargeting Godot 4.8 + smoke `PIPELINE3D_SMOKE_OK`); decisión en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; ruta Image-to-3D local pendiente de instalar/validar.
-- Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4 pendiente de dispositivo Android configurado por el usuario; Fases 5–7 no iniciadas.
+- Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4: APK Gradle+GDExtension construido y script listo, pendiente de dispositivo ADB (Ayn Thor); Fases 5–7 no iniciadas.

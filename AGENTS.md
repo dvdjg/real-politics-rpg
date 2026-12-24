@@ -155,6 +155,12 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - **Control de instancias**: todo programa abierto se registra en `agent_coord`/`ui_sessions.py`. No se abren instancias nuevas si ya hay una reutilizable para el mismo propósito; no se cierra/relanza una sesión de otro agente o del usuario sin permiso.
 - Las pruebas visuales y de jugador en local reutilizan la ventana de juego abierta (`SessionControl` en `127.0.0.1:8766`): `player_simulate.py` y `visual_feedback.py` ejecutan y recargan escenas/scripts dentro de esa misma instancia, que permanece abierta. Solo CI o `--headless` usan workers efímeros registrados; `ui_sessions.py ensure` solo lanza si la ventana se cerró.
 
+## Android Gradle/GDExtension (regla del usuario)
+
+- La extensión Android debe llamarse `lib<nombre>...so` (Godot 4.8 lo exige en Gradle); no quitar el prefijo `lib` de `SConstruct`/`.gdextension`.
+- Build/instalación/medición con `python scripts/tools/phase4_android_pipeline.py` (Gradle Build activado en el preset Android; plantilla `android/build` ignorada, se instala con `--install-android-build-template` si falta). Sin dispositivo ADB imprime `ANDROID_DEVICE_PENDING`; con Ayn Thor conectado instala, lanza, recoge logcat + `dumpsys meminfo` + JSONL y exige pico ≤6 GB y 0 errores.
+- No versionar `builds/android`, `android/`, APK/AAB ni firmas release; la release Android queda pendiente de dispositivo/keystore.
+
 ## Web/WASM y Cloudflare (regla del usuario)
 
 - Exportar Web solo con `python scripts/tools/phase3_web_regenerate.py` (Emscripten **6.0.12** en `E:\Programa\tools\emsdk`, extensión `threads=no`, preset Web con `extensions_support=true`). No compilar plantillas Godot si ya están las `web_dlink_nothreads_*` oficiales.

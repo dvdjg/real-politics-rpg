@@ -75,12 +75,18 @@ adb logcat -s godot:V GodotEngine:V
 ## Android Studio y NDK para código nativo
 
 - Android Studio sirve para abrir proyectos Android/Gradle, gestionar SDK/NDK/AVD y depurar con dispositivo real.
-- Godot exporta con la plantilla APK precompilada sin NDK. Para incluir librerías nativas (llama.cpp, plugins Android v2 o GDExtension Android) hay que activar **Gradle Build** en el preset Android y crear la plantilla de build de Android de Godot.
+- 2026-12-24: preset Android con `gradle_build/use_gradle_build=true`; plantilla de build instalada localmente con `--install-android-build-template` (vive en `android/build/`, ignorada por Git; ~1 GB con caches Gradle). APK debug de 78 MB en `builds/android/real-politics-debug.apk` con `lib/arm64-v8a/libreal_politics_native.android.template_debug.arm64.so` (182 KB) y `assets/assets.sparsepck`. **Godot 4.8 exige prefijo `lib` en los `.so` Android**; `SConstruct` y `.gdextension` ya lo aplican.
 - El NDK r29 (`29.0.14206865`) incluye el compilador Clang 21 para `aarch64-linux-android24` y sirve para compilar llama.cpp para `arm64-v8a`.
 - Para compilar el backend Hexagon de llama.cpp con el script oficial `scripts/snapdragon/build.py` hace falta Docker Desktop (imágenes de toolchain de Snapdragon con NDK, OpenCL SDK y Hexagon SDK); no está instalado todavía. Ver `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`.
 
+## Pipeline Fase 4 (2026-12-24)
+
+- `python scripts/tools/phase4_android_pipeline.py` compila la GDExtension Android debug, exporta el APK Gradle (reutiliza la plantilla si existe), comprueba el contenido de la APK y, si hay dispositivo ADB, instala, lanza, espera 12 s, recoge logcat + `dumpsys meminfo` (TOTAL PSS) + `user://logs/phase2_smoke.jsonl` y valida 0 errores y PSS ≤6 GB. Sin dispositivo imprime `ANDROID_DEVICE_PENDING`; `--build-only` construye sin ADB; `--skip-build` reutiliza la APK.
+- Evidencia local (sin dispositivo conectado): `ANDROID_EXT_OK`, `ANDROID_BUILD_OK apk=games/retro_rpg/godot-projects/real-politics/builds/android/real-politics-debug.apk bytes=~78MB gdextension=libreal_politics_native...so`, `ANDROID_DEVICE_PENDING`. Detalle en `docs/references/android_pipeline.md`.
+- Para cerrar el criterio de Fase 4: conectar/emparejar el Ayn Thor (`adb pair`/`adb connect`, `adb devices -l`) y ejecutar `phase4_android_pipeline.py --skip-build --device <serial>`; revisar `builds/phase4_android_device_*.log`.
+
 ## Pendiente
 
-- Conectar un dispositivo Snapdragon 8 Gen 2+ real y validar `adb devices`, instalación de la APK y ejecución.
+- Conectar un dispositivo Snapdragon 8 Gen 2+ real (Ayn Thor) y validar `adb devices`, instalación de la APK, ejecución y log de FPS/RAM/PSS (criterio de Fase 4).
 - Instalar Docker Desktop y las imágenes de toolchain de Snapdragon si se confirma la vía llama.cpp Hexagon.
 - Valorar QAIRT/QNN SDK más adelante (requiere cuenta/aceptación en Qualcomm Software Center; no descargado).

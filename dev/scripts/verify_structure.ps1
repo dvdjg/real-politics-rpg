@@ -64,6 +64,8 @@ $required = @(
   "scripts\tools\pipeline3d_regenerate.py",
   "scripts\tools\phase3_web_regenerate.py",
   "scripts\tools\serve_web.py",
+  "scripts\tools\phase4_android_pipeline.py",
+  "docs\references\android_pipeline.md",
   "docs\references\web_wasm_cloudflare.md",
   "games\retro_rpg\godot-projects\real-politics\scripts\pipeline3d_smoke.gd",
   "games\retro_rpg\godot-projects\real-politics\scenes\scn_pipeline3d_smoke.tscn",
