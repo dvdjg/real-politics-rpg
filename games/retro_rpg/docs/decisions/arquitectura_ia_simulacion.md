@@ -124,6 +124,10 @@ Todas las acciones entran por `validate_actions()` con lista blanca de tipos, re
 
 Reglas de salvaguarda: no contradecir hechos consolidados de `world/history_timeline/timeline_eventos.md`, no superar las 2 acciones por tick, no borrar el historial objetivo al reescribir una semilla y dejar rastro en el log de intervenciones.
 
+### Conversación libre con el jugador y arbitraje
+
+La conversación libre con el jugador se gobierna con un contrato por NPC (hilos de quest, anclas temáticas, estilo de reconducción, paciencia, límites de conocimiento y seguridad), filtros de entrada/salida y un evento `ConversationTurn` por intercambio. El Amo escucha todas las conversaciones mediante resúmenes y banderas (no manda cada línea al LLM), y solo arbitra en modos acotados: redirección suave con `nudge_goal`/ajustes pequeños, intervención diegética con `inject_event`/`force_encounter`, o árbitro duro ante contradicción de canon, seguridad o bloqueo; máximo 2 acciones por tick y sin reescribir la línea temporal objetiva. El rechazo a preguntas meta («eres un personaje de un videojuego») se hace en personaje, con humor breve y sin recompensar la insistencia; el abuso se corta con plantilla segura y moderación fuera de juego. Detalle completo y estado de implementación en [[guardrails_conversacion_libre|Guardrails de conversación libre y papel del Amo del Calabozo]].
+
 ## Estrategia de modelos y rendimiento
 
 La referencia es GARP y los sistemas de *generative agents*: modelos pequeños cuantizados en Q4/Q5 para agentes normales (rango objetivo 0.5B-3B) y, para el Amo del Calabozo, el mismo modelo, uno algo mayor o un backend remoto si hace falta más calidad narrativa. En PC, Steam Deck y Android de gama alta se prioriza inferencia local; en navegador se puede usar backend remoto ligero o inferencia local futura con WebGPU, manteniendo siempre el modo estructurado como respaldo.
@@ -137,6 +141,7 @@ Las compensaciones de rendimiento que deben respetarse son: filtrar acciones ant
 - El plan del motor local compartido (llama.cpp + GGUF, backends Vulkan/CPU en PC/Steam Deck y Hexagon/OpenCL/CPU en Android, con wrapper C++ y GDExtension; foco actual PC y compilación Android preparada) está en `roadmaps/roadmap_motor_ia_local_android_steamdeck.md` ([[roadmap_motor_ia_local_android_steamdeck|roadmap_motor_ia_local_android_steamdeck]]). El esqueleto C++ base está en `gdextension/` y su toolchain en `dev/cpp.md`.
 - Definir el formato de guardado y el conversor de fichas Markdown del vault a `CharacterProfile` `.tres`/JSON.
 - Ajustar cadencias del director y umbrales de estancamiento con pruebas de juego reales.
+- **Idea futura a evaluar (no MVP)**: que el Amo del Calabozo genere quests, aventuras y tramas nuevas usando los personajes existentes del lore; ver [[../ideas_to_evaluate/amo_del_calabozo_quests_generativas|Idea futura: el Amo del Calabozo como creador de quests]]. Cualquier experimento exigirá canon primero, propuestas validadas por el host y control de autoría.
 
 ## Referencias externas evaluadas (2026-12-24)
 

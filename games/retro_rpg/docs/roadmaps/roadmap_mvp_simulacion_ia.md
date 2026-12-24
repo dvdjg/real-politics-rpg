@@ -88,4 +88,5 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 
 - El coste de inferencia local en 8 GB y en navegador puede obligar a un modo híbrido con backend remoto para el director o para web.
 - La calidad narrativa del Amo del Calabozo depende del modelo elegido; el modo sin LLM debe seguir siendo jugable.
+- **Idea futura registrada (no MVP, 2026-12-24)**: que el Amo del Calabozo ejerza como creador de quests/aventuras nuevas con personajes del lore; ver [[../ideas_to_evaluate/amo_del_calabozo_quests_generativas|Idea futura: el Amo del Calabozo como creador de quests]]. No se implementa hasta que el juego esté más avanzado y con validación de canon, autoría y seguridad.
 - Mantener coherencia entre el lore Markdown y los recursos del juego exige un conversor y validaciones para no duplicar fuentes de verdad.

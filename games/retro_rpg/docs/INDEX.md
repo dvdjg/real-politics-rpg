@@ -3,11 +3,13 @@
 Archivos en esta carpeta y subcarpetas:
 
 - [[decisions/arquitectura_ia_simulacion.md]]
+- [[decisions/guardrails_conversacion_libre.md]]
 - [[decisions/convencion_npcs.md]]
 - [[decisions/direccion_visual_perspectiva.md]]
 - [[decisions/voz_dialogos_online_editor.md]]
 - [[decisions/metodologia_personajes_desde_dual.md]]
 - [[ideas_to_evaluate/accidentes_incompetencia_institucional.md]]
+- [[ideas_to_evaluate/amo_del_calabozo_quests_generativas.md]]
 - [[ideas_to_evaluate/atrofia_iniciativa_civil.md]]
 - [[ideas_to_evaluate/bipartidismo_terceras_fuerzas.md]]
 - [[ideas_to_evaluate/control_medios_masivos_vs_independientes.md]]
