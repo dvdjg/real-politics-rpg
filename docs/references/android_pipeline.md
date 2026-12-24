@@ -38,3 +38,4 @@ Gradle requiere `ANDROID_HOME`/`ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT` y `JAVA_HO
 - `android/build/` y `builds/` están ignorados; la plantilla de build no se versiona.
 - La app main scene es el mini-juego `scn_town_phase2_smoke.tscn`; al lanzarla en dispositivo debe verse la misma escena que en Web/PC y escribir telemetría en `user://logs/phase2_smoke.jsonl`.
 - Pendiente también: release firmada, APK/AAB de release y backend llama.cpp Android (Hexagon/OpenCL/CPU) fuera de este spike.
+- **Reexport con Marcelino (2026-12-24)**: `python scripts/tools/phase4_android_pipeline.py --build-only` reconstruyó extensión (`ANDROID_EXT_OK ... bytes=186008`) y APK (`ANDROID_BUILD_OK ... bytes=81274858`, `ANDROID_BUILD_ONLY_OK`). Se corrigió el cwd de `run()` para que SCons se ejecute en `gdextension/` (antes el `--build-only` fallaba con `No SConstruct file found`). Sin dispositivo ADB: el despliegue/telemetría en dispositivo sigue pendiente (`ANDROID_DEVICE_PENDING`).

@@ -46,6 +46,7 @@ python -m SCons platform=web target=template_release arch=wasm32 threads=no -j8
 - Interacción real en remoto: clic en suelo → jugador se acerca; clic en «Hablar con Marcelino» → menú; clic en «Pedir un favor (regla C++)» → `Favor: 1 · Interacciones: 1 · Dato: revelado · Puerta: abierta`, puerta verde, objeto `Dato` visible; **0 errores de consola**.
 - Capturas/informes (ignorados): `builds/reviews/web_remote_final_loaded.png`, `web_remote_after_favor.png`, `web_local_after_favor.png`; logs en `builds/phase3_web_*.log`, `builds/web_server.log`.
 - Tras cambiar el `.wasm` servido, el navegador puede conservar caché (`max-age=300`): hacer hard reload o reabrir la sesión para verificar el binario nuevo.
+- **Reexport con Marcelino (2026-12-24)**: `python scripts/tools/phase3_web_regenerate.py --skip-ext` reconstruyó el PCK (1.053.792 bytes) reutilizando el WASM nativo; `npm run deploy` subió el PCK nuevo al Worker. Verificado contra la URL privada: `/play/index.pck` remoto con el mismo SHA-256 que el local, `/play/index.side.wasm` sirviendo 36.021.148 bytes y recarga visible en `phase3remote` sin errores de consola, con Marcelino y su animación compartida en `/play/`.
 
 ## Límites
 

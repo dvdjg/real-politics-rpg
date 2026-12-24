@@ -41,11 +41,11 @@ def android_environment(sdk: Path, ndk: Path, java: Path) -> dict[str, str]:
     return environment
 
 
-def run(command: list[str], environment: dict[str, str] | None, timeout: float, log_path: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run(command: list[str], environment: dict[str, str] | None, timeout: float, log_path: Path | None = None, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
     print("$ " + " ".join(command))
     result = subprocess.run(
         command,
-        cwd=str(ROOT),
+        cwd=str(cwd),
         env=environment,
         text=True,
         encoding="utf-8",
@@ -68,6 +68,7 @@ def build_extension(environment: dict[str, str], ndk: Path) -> Path:
         environment,
         600.0,
         log_path,
+        GDEXT,
     )
     so_path = GDEXT / "bin" / "android" / SO_NAME
     if result.returncode != 0 or not so_path.is_file():
