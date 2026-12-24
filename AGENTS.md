@@ -148,11 +148,18 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - Constitución putrefacta vs carta magna auténtica. Ver `mechanics/legal_system/constitucion_maliciosa.md`,
   `mechanics/legal_system/carta_magna_autentica.md`, `docs/plots_consolidated/conclusion_constitucion_putrefacta.md`.
 
+## Coordinación entre agentes e instancias (regla del usuario)
+
+- Antes de abrir un hilo/agente nuevo o tocar una parte del roadmap, consultar `python scripts/tools/agent_coord.py status` y documentación en `dev/coordination.md`.
+- Cada agente se identifica (`start-agent --agent ...`, exportar `RP_AGENT_ID`) y **reclama su tarea y rutas** con `agent_coord.py claim` antes de editar; si hay `CLAIM_CONFLICT` no se tocan esas rutas. Se actualiza con `progress --note` y se libera con `release`/`stop-agent`. Las rutas compartidas (`AGENTS.md`, `README.md`, `dev/HANDOFF.md`, `run_tests`, CI, `project.godot`, `roadmaps/**`) requieren claim explícito.
+- **Control de instancias**: todo programa abierto se registra en `agent_coord`/`ui_sessions.py`. No se abren instancias nuevas si ya hay una reutilizable para el mismo propósito; no se cierra/relanza una sesión de otro agente o del usuario sin permiso.
+- Las pruebas visuales y de jugador en local reutilizan la ventana de juego abierta (`SessionControl` en `127.0.0.1:8766`): `player_simulate.py` y `visual_feedback.py` ejecutan y recargan escenas/scripts dentro de esa misma instancia, que permanece abierta. Solo CI o `--headless` usan workers efímeros registrados; `ui_sessions.py ensure` solo lanza si la ventana se cerró.
+
 ## Sesiones UI persistentes (regla del usuario)
 
-- Las sesiones gráficas de Blender y Godot se dejan abiertas para que el usuario pueda ver el avance; no se cierran al terminar una operación.
+- Las sesiones gráficas de Blender y Godot se dejan abiertas para que el usuario pueda ver el avance; no se cierran al terminar una operación ni se relanzan para cada prueba.
 - Antes de abrir una instancia UI, comprobar procesos/ventanas existentes con `scripts/tools/ui_sessions.py status` y reutilizar o conectar la sesión abierta (`ensure`); solo relanzar si el usuario la cerró.
-- En Blender abierto, reutilizar su servidor MCP local (`localhost:9876`) para ejecutar código en la instancia visible; en Godot, reutilizar editor/ventana de juego abiertos y usar ejecuciones headless solo para tests/CI.
+- En Blender abierto, reutilizar su servidor MCP local (`localhost:9876`) para ejecutar código en la instancia visible; en Godot, reutilizar editor/ventana de juego abiertos: la ventana de juego expone `SessionControl` (`8766`) para autotest/captura/simulación de jugador y recarga fresca de escenas sin abrir otra instancia; las ejecuciones headless quedan solo para CI/tests efímeros.
 - Trazas activas de UI/MCP: las sesiones lanzadas por `ui_sessions.py` escriben stdout/stderr en `games/retro_rpg/godot-projects/real-politics/builds/logs/` (ignorado por Git) y `python scripts/tools/ui_sessions.py trace` verifica puertos MCP y errores conocidos; ejecutarlo tras abrir/operar herramientas y antes de cerrar un turno con sesiones UI.
 
 ## Feedback visual, storyboards y simulación del jugador (regla del usuario)

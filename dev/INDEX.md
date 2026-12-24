@@ -14,4 +14,5 @@ Archivos en esta carpeta y subcarpetas:
 - [[../docs/style/DOC_CONTRACTS|docs/style/DOC_CONTRACTS.md]] — plantillas de contratos
 - [[../docs/tools/README|docs/tools/README.md]] — biblioteca de tools reutilizables
 - [[../docs/references/README|docs/references/README.md]] — referencias locales de APIs
+- [[coordination.md]] — coordinación entre agentes e instancias
 - [[scripts/verify_structure.ps1]]

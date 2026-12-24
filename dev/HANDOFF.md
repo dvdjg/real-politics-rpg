@@ -75,6 +75,13 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 - Referencias locales: `docs/references/legion_ia/` (guía API, plantilla FLUX.2 Klein e índice de workflows) indexadas en `docs/references/README.md`.
 - Fase 2 completada (regla C++20, escena mini-juego, guardado JSON y telemetría JSONL); ver bloque siguiente. Próximo: Fase 3 (web) o Fase 4 cuando el usuario configure Android; ver `roadmaps/roadmap_spikes_validacion.md`.
 
+## Control de instancias y coordinación entre agentes (2026-12-24)
+
+- `scripts/tools/agent_coord.py`: estado local compartido en `builds/coordination/state.json` (ignorado) con lock: agentes/heartbeat, tareas con rutas/globs reclamadas (evita colisiones con `CLAIM_CONFLICT`), progreso y registro de instancias (PID, dueño, log, `reuse_key`, puerto de control). Documentado en `dev/coordination.md`; regla en `AGENTS.md`.
+- `scripts/tools/ui_sessions.py` registra `blender`, `godot-editor` y `godot-game`; `ensure all` reutiliza si están abiertas y solo lanza si faltan; `status` muestra procesos UI + estado de coordinación. `trace` verifica MCP Blender `9876`, Godot AI `8642/9500` y control de juego `8766`.
+- La ventana `godot-game` se lanza con `RP_SESSION_CONTROL=1` y autoload `SessionControl` (`scripts/dev/session_control.gd`) escuchando en `127.0.0.1:8766`: ejecuta autotest/captura y simulación de jugador **dentro de la misma instancia**, recarga la escena y su script raíz frescos (`ResourceLoader.CACHE_MODE_IGNORE` al instanciar) y restaura la escena original; no abre ni cierra ventanas por prueba. Los scripts propios del control/simulador se cargan al abrir la ventana (si cambian, relanzarla una vez con aviso); las pruebas headless de CI siguen siendo workers efímeros registrados.
+- `player_simulate.py` visible reutiliza la instancia (`PLAYER_SIMULATE_OK driver=instance-reuse pid=... reused=true`, mismo PID) y `visual_feedback.py` captura por `SessionControl` (`reused=true`, `run_autotest` + VLM); `--headless`/CI usan workers efímeros registrados/desregistrados en `agent_coord`. Primera prueba de reutilización: PID `20804` ejecutó autotest/captura y restauró la ventana; el hot reload de `phase2_scene.gd` se comprobó con un marcador temporal y se retiró.
+
 ## Feedback visual, storyboards, expresividad y simulación del jugador (2026-12-24)
 
 - Regla permanente: todo cambio visual se captura visible y se revisa con VLM local en Legion-IA (`qwen3-vl:8b-instruct-q8_0`, Ollama `:11434`/IP), contrastando con la captura y el código; sin APIs de nube. Pipeline y límites en `games/retro_rpg/docs/decisions/feedback_visual_expresividad_y_simulacion_jugador.md` y `docs/references/game_programming_vlm.md`.
