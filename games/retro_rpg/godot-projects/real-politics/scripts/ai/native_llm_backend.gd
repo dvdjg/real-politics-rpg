@@ -56,14 +56,18 @@ func request_decision(prompt: Dictionary) -> Dictionary:
 func request_director_actions(prompt: Dictionary) -> Dictionary:
 	if not is_available():
 		return {"ok": false, "error": "native_model_not_loaded"}
-	var prompt_text := JSON.stringify(prompt)
-	var raw := str(_native.call("generate", prompt_text, max_tokens, temperature, seed))
+	var chat_prompt := _format_director_chat_prompt(prompt)
+	var grammar := _build_director_grammar(prompt) if use_grammar else ""
+	var raw := str(_native.call("generate", chat_prompt, max_tokens, temperature, seed, grammar))
 	var parsed := _parse_json_object(raw)
 	if parsed.is_empty():
+		if OS.get_environment("RP_LLM_DEBUG") == "1":
+			print("LLM_DIRECTOR_INVALID raw=%s native=%s stats=%s" % [raw, str(_native.call("get_last_error")), str(_native.call("get_last_stats"))])
 		return {"ok": false, "error": "invalid_json_response", "raw": raw}
 	var raw_actions: Variant = parsed.get("actions", [])
-	var actions: Array = raw_actions if raw_actions is Array else []
-	return {"ok": true, "actions": actions}
+	if not (raw_actions is Array):
+		return {"ok": false, "error": "missing_actions_array", "raw": raw}
+	return {"ok": true, "actions": raw_actions}
 
 func get_backend_info() -> Dictionary:
 	if _native == null:
@@ -97,6 +101,111 @@ func _parse_json_object(raw: String) -> Dictionary:
 	if parsed is Dictionary:
 		return parsed
 	return {}
+
+func _format_director_chat_prompt(prompt: Dictionary) -> String:
+	var view: Dictionary = prompt.get("world_view", {}) if prompt.get("world_view", {}) is Dictionary else {}
+	var compact_characters: Array[Dictionary] = []
+	var raw_characters: Variant = view.get("characters", [])
+	if raw_characters is Array:
+		for raw_character in raw_characters:
+			if not (raw_character is Dictionary):
+				continue
+			var character: Dictionary = raw_character
+			compact_characters.append({
+				"id": str(character.get("id", "")),
+				"name": str(character.get("name", "")),
+				"current_activity": str(character.get("current_activity", "")),
+				"most_urgent_need": str(character.get("most_urgent_need", "")),
+				"short_term_goals": character.get("short_term_goals", []),
+				"frustrations": character.get("frustrations", []),
+				"hidden_agenda": str(character.get("hidden_agenda", "")),
+			})
+	var payload := {
+		"task": str(prompt.get("task", "pulso")),
+		"characters": compact_characters,
+		"stagnant_thread_ids": view.get("stagnant_thread_ids", []),
+		"recent_key_events": view.get("recent_key_events", []),
+		"trigger_reason": str(view.get("trigger_reason", "")),
+		"max_actions": 2,
+	}
+	var system_prompt := "Eres el Amo del Calabozo de una simulación social. Recibes un resumen del mundo, no el estado completo. Propón como máximo dos intervenciones justificadas para mantener vivas las tramas sin contradecir los hechos consolidados. Responde SOLO con un objeto JSON válido, sin markdown ni texto extra. Formato exacto: {\"actions\":[{\"type\":\"nudge_goal\",\"character_id\":\"<id>\",\"goal\":\"frase breve\",\"reason\":\"frase breve\",\"priority\":6}]}. Si no hace falta intervenir usa {\"actions\":[{\"type\":\"no_op\",\"reason\":\"frase breve\"}]}. Los personajes disponibles y sus ids están en el JSON del usuario."
+	return "<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % [system_prompt, JSON.stringify(payload)]
+
+func _first_known_character_id(prompt: Dictionary) -> String:
+	var view: Dictionary = prompt.get("world_view", {}) if prompt.get("world_view", {}) is Dictionary else {}
+	var raw_characters: Variant = view.get("characters", [])
+	if raw_characters is Array:
+		for raw_character in raw_characters:
+			if raw_character is Dictionary:
+				var character_id := str((raw_character as Dictionary).get("id", "")).strip_edges()
+				if character_id != "":
+					return character_id
+	return ""
+
+func _build_director_grammar(prompt: Dictionary) -> String:
+	var lines: Array[String] = []
+	lines.append("root ::= " + " ".join(PackedStringArray([
+		_gbnf_literal("{"),
+		_gbnf_literal("\"actions\":"),
+		_gbnf_literal("["),
+		"action",
+		_gbnf_literal("]"),
+		_gbnf_literal("}"),
+	])))
+	var character_id := _first_known_character_id(prompt)
+	if character_id != "":
+		lines.append("action ::= nudge | noop")
+		lines.append("nudge ::= " + " ".join(PackedStringArray([
+			_gbnf_literal("{"),
+			_gbnf_literal("\"type\":"),
+			_gbnf_literal("\"nudge_goal\""),
+			_gbnf_literal(","),
+			_gbnf_literal("\"character_id\":"),
+			_gbnf_literal("\"" + character_id + "\""),
+			_gbnf_literal(","),
+			_gbnf_literal("\"goal\":"),
+			"string",
+			_gbnf_literal(","),
+			_gbnf_literal("\"reason\":"),
+			"string",
+			_gbnf_literal(","),
+			_gbnf_literal("\"priority\":"),
+			"digit",
+			_gbnf_literal("}"),
+		])))
+		lines.append("noop ::= " + " ".join(PackedStringArray([
+			_gbnf_literal("{"),
+			_gbnf_literal("\"type\":"),
+			_gbnf_literal("\"no_op\""),
+			_gbnf_literal(","),
+			_gbnf_literal("\"reason\":"),
+			"string",
+			_gbnf_literal("}"),
+		])))
+	else:
+		lines.append("action ::= inject")
+		lines.append("inject ::= " + " ".join(PackedStringArray([
+			_gbnf_literal("{"),
+			_gbnf_literal("\"type\":"),
+			_gbnf_literal("\"inject_event\""),
+			_gbnf_literal(","),
+			_gbnf_literal("\"event_type\":"),
+			_gbnf_literal("\"stagnation_rumor\""),
+			_gbnf_literal(","),
+			_gbnf_literal("\"severity\":"),
+			_gbnf_literal("1"),
+			_gbnf_literal(","),
+			_gbnf_literal("\"reason\":"),
+			"string",
+			_gbnf_literal("}"),
+		])))
+	lines.append("string ::= " + _gbnf_literal("\"") + " [^\"]* " + _gbnf_literal("\""))
+	lines.append("digit ::= " + " | ".join(PackedStringArray([
+		_gbnf_literal("1"), _gbnf_literal("2"), _gbnf_literal("3"),
+		_gbnf_literal("4"), _gbnf_literal("5"), _gbnf_literal("6"),
+		_gbnf_literal("7"), _gbnf_literal("8"), _gbnf_literal("9"),
+	])))
+	return "\n".join(lines) + "\n"
 
 func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 	var allowed_actions := PackedStringArray()

@@ -59,7 +59,7 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 - Poblar el MVP con 10-20 NPCs y conversaciones 1 a 1 y en grupo pequeño.
 - Activar la evolución de relaciones, emociones y memoria entre sesiones.
 - Conectar el Amo del Calabozo a un backend y validar que no rompe hechos consolidados y que respeta el límite de 2 acciones por tick.
-- **Avance PC (2026-12-24)**: `DirectorAgent.run_tick` añade fallback determinista `rule_based_fallback` (`nudge_goal`/`inject_event`) cuando hay hilo estancado y el LLM no devuelve acciones válidas; el HUD PC tiene `Pulso del Amo del Calabozo` y el autotest exige 1–2 acciones (`DIRECTOR_AGENT_SMOKE_OK`, `PC_APP_SMOKE_OK ... director_actions=1`). Los 12 NPCs del lore están cargados y validados; falta usarlos en el turno/selector y conectar el LLM propio del Amo.
+- **Avance PC (2026-12-24)**: `DirectorAgent.run_tick` añade fallback determinista `rule_based_fallback` (`nudge_goal`/`inject_event`) cuando hay hilo estancado y el LLM no devuelve acciones válidas; el HUD PC tiene `Pulso del Amo del Calabozo` y el autotest exige 1–2 acciones (`DIRECTOR_AGENT_SMOKE_OK`, `PC_APP_SMOKE_OK ... director_actions=1`). Los 12 NPCs del lore están cargados y validados; el Amo ya usa el LLM local con ChatML+GBNF y fallback (`PC_APP_SMOKE_OK ... director_actions=1 director_backend=llm`); falta usarlos en el turno/selector, pasar el contrato del Amo a C++20 y hacerlo asíncrono.
 
 ### Fase 4 — Endurecimiento multiplataforma (Steam Deck vía Proton con build Windows)
 

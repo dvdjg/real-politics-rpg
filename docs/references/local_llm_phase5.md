@@ -18,6 +18,11 @@ Referencia local del spike de inferencia con `llama.cpp`/GGUF detrás de `Native
 - `NativeLLMBackend.request_decision` usa `NativeDecisionContract` cuando el prompt trae `allowed_actions`; si el contrato falla devuelve `ok=false` y `AgentDecisionCycle` cae a su fallback determinista. `NativeLLMBackend.configure` acepta `p_threads` opcional.
 - La gramática usada por el spike fuerza exactamente `{"action":"talk|wait|observe","dialogue":"...","emotion_delta":{"trust":0|1|-1}}`; el prompt del test es ChatML específico de Qwen2.5 y `tests/phase5_llm_spike.gd` hace 10 llamadas seguidas con contextos distintos y luego libera el modelo. La integración de plantillas de chat genéricas y del contrato del Amo del Calabozo queda fuera de este spike.
 
+## Amo del Calabozo en PC (2026-12-24)
+
+- `NativeLLMBackend.request_director_actions` ya no manda el prompt como JSON crudo: construye ChatML compacto con resumen de personajes, hilos estancados, eventos y motivo, y una gramática GBNF para `{"actions":[action]}` con `nudge_goal`/`no_op` ligados a ids conocidos (o `inject_event` si no hay personajes). `DirectorAgent.validate_actions` mantiene la lista blanca y el máximo de 2 acciones/tick; si no hay acción válida con hilo estancado se usa el fallback determinista `rule_based_fallback`.
+- Evidencia en el `.exe` exportado de PC: `PC_APP_SMOKE_OK ... director_actions=1 director_backend=llm` (mismo modelo Qwen2.5-0.5B Q4). El contrato específico del Amo sigue validándose en `DirectorAgent`/GDScript; llevarlo a `NativeDecisionContract` C++20 y hacerlo asíncrono/cancelable queda pendiente.
+
 ## Evidencia medida (PC Windows, CPU 4 hilos, AVX2)
 
 - `python scripts/tools/phase5_llm_spike.py` → `PHASE5_SPIKE_OK model=qwen2.5-0.5b-instruct-q4_k_m calls=10 valid=10 fallbacks=0 tokens_per_s=21.13 peak_rss_mb=670.0 unloaded=true`. Carga del modelo ~0,3 s; ~20,6 s totales para las 10 llamadas; informe en `builds/reviews/phase5_llm_spike.json` (ignorado).

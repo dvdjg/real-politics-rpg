@@ -83,6 +83,7 @@ var _pc_director_button: Button
 var _pc_director_label: Label
 var _pc_director: DirectorAgent
 var _pc_last_director_actions: int = 0
+var _pc_last_director_backend: String = "none"
 var _pc_turn_thread: Thread
 var _pc_turn_in_progress: bool = false
 var _pc_turn_cancel_requested: bool = false
@@ -881,7 +882,7 @@ func _initialize_pc_app() -> void:
 	if not llm_ready:
 		_pc_backend = LLMBackend.new()
 	_pc_cycle = AgentDecisionCycle.new(_pc_backend)
-	_pc_director = DirectorAgent.new()
+	_pc_director = DirectorAgent.new(_pc_backend)
 	_build_pc_panel()
 	_update_pc_ui()
 	_log_event("pc_app_ready", "llm_ready=%s model=%s speed=x%.0f" % [str(llm_ready), model_path, PC_SPEEDS[_pc_speed_index]])
@@ -1182,6 +1183,7 @@ func run_pc_director_pulse() -> Dictionary:
 	var actions_value: Variant = result.get("actions", [])
 	var actions: Array = actions_value if actions_value is Array else []
 	_pc_last_director_actions = actions.size()
+	_pc_last_director_backend = str(result.get("backend", "none"))
 	var types: Array[String] = []
 	for raw_action in actions:
 		if raw_action is Dictionary:
@@ -1345,6 +1347,8 @@ func _run_pc_autotest() -> void:
 			_record_error("el Amo del Calabozo no actuó con el hilo estancado")
 		if director_actions < 1 or director_actions > DirectorAgent.MAX_ACTIONS_PER_TICK:
 			_record_error("acciones del Amo fuera de rango: %d" % director_actions)
+		if not ["llm", "rule_based_fallback", "rule_based_noop"].has(_pc_last_director_backend):
+			_record_error("backend del Amo inesperado: %s" % _pc_last_director_backend)
 	if _pc_profile != null:
 		var saved_minute := _sim_minute
 		var saved_day := _sim_day
@@ -1373,7 +1377,7 @@ func _run_pc_autotest() -> void:
 		if capture_error != OK:
 			_record_error("captura PC falló: %s" % error_string(capture_error))
 	if _errors.is_empty():
-		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s lore_npcs=%d director_actions=%d" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested), _pc_lore_profiles.size(), director_actions])
+		print("PC_APP_SMOKE_OK sim_minute=%d backend=%s action=%s llm_loaded=%s async_tested=%s lore_npcs=%d director_actions=%d director_backend=%s" % [_sim_minute, backend, action, str(llm_loaded), str(async_tested), _pc_lore_profiles.size(), director_actions, _pc_last_director_backend])
 		_shutdown_logger()
 		get_tree().quit(0)
 		return
