@@ -43,6 +43,13 @@ if ! printf '%s' "$PHASE2_OUTPUT" | grep -q "PHASE2_SMOKE_OK"; then
   exit 1
 fi
 
+PLAYER_SIM_OUTPUT="$("$PYTHON_BIN" "$ROOT/scripts/tools/player_simulate.py" --headless --godot-bin "$GODOT_BIN" 2>&1)"
+printf '%s\n' "$PLAYER_SIM_OUTPUT"
+if ! printf '%s' "$PLAYER_SIM_OUTPUT" | grep -q "PLAYER_SIM_OK"; then
+  echo "falló la simulación de jugador de la Fase 2" >&2
+  exit 1
+fi
+
 set +e
 TRACE_OUTPUT="$("$PYTHON_BIN" "$ROOT/scripts/tools/ui_sessions.py" trace 2>&1)"
 TRACE_STATUS=$?

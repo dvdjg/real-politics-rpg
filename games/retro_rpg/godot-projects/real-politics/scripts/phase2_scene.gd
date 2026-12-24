@@ -16,9 +16,9 @@ const INTERACTION_RANGE := 1.8
 const PLAYER_START := Vector3(1.2, 0.0, 2.4)
 const NPC_POSITION := Vector3(-2.15, 0.0, -0.8)
 const BUILDING_POSITION := Vector3(-4.4, 0.0, -3.2)
-const TREE_POSITION := Vector3(3.2, 0.0, -2.0)
+const TREE_POSITION := Vector3(-7.2, 0.0, 1.5)
 const DOOR_POSITION := Vector3(-3.7, 0.9, -1.1)
-const DATA_TOKEN_POSITION := Vector3(-3.0, 1.35, 0.15)
+const DATA_TOKEN_POSITION := Vector3(-3.0, 0.45, 0.15)
 const CAMERA_POSITION := Vector3(12.2, 14.0, 12.2)
 const CAMERA_TARGET := Vector3(-1.0, 0.8, -0.5)
 const SAVE_PATH := "user://saves/phase2_state.json"
@@ -184,6 +184,15 @@ func _build_world() -> void:
 	_data_token.material_override = token_material
 	_data_token.position = DATA_TOKEN_POSITION
 	_data_token.visible = false
+	var token_label := Label3D.new()
+	token_label.name = "TokenLabel"
+	token_label.text = "Dato"
+	token_label.position = Vector3(0.0, 0.75, 0.0)
+	token_label.font_size = 32
+	token_label.pixel_size = 0.01
+	token_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	token_label.modulate = Color("ffd54a")
+	_data_token.add_child(token_label)
 	add_child(_data_token)
 
 	var pawn_scene := load(MODEL_PATHS["pawn"]) as PackedScene
@@ -231,8 +240,8 @@ func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3,
 	var label := Label3D.new()
 	label.name = "NameLabel"
 	label.text = label_text
-	label.position = Vector3(0.0, 2.1, 0.0)
-	label.font_size = 42
+	label.position = Vector3(0.0, 2.4, 0.0)
+	label.font_size = 34
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color.WHITE
@@ -245,16 +254,19 @@ func _build_ui() -> void:
 	add_child(layer)
 	var root_control := Control.new()
 	root_control.name = "RootControl"
+	root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root_control)
 
 	var top_background := ColorRect.new()
+	top_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_background.color = Color(0.05, 0.07, 0.10, 0.78)
 	root_control.add_child(top_background)
 	top_background.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top_background.offset_bottom = 150.0
 
 	var top_margin := MarginContainer.new()
+	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_margin.add_theme_constant_override("margin_left", 16)
 	top_margin.add_theme_constant_override("margin_top", 10)
 	top_margin.add_theme_constant_override("margin_right", 16)
@@ -263,53 +275,64 @@ func _build_ui() -> void:
 	top_margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top_margin.offset_bottom = 150.0
 	var top_column := VBoxContainer.new()
+	top_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_column.add_theme_constant_override("separation", 4)
 	top_margin.add_child(top_column)
 
 	var title := Label.new()
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.text = "Fase 2 · Un NPC, una puerta, un dato"
 	title.add_theme_font_size_override("font_size", 26)
 	top_column.add_child(title)
 
 	_status_label = Label.new()
+	_status_label.name = "StatusLabel"
+	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(_status_label)
 
 	_metrics_label = Label.new()
+	_metrics_label.name = "MetricsLabel"
+	_metrics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_metrics_label.add_theme_font_size_override("font_size", 14)
 	top_column.add_child(_metrics_label)
 
 	var icon_rect := TextureRect.new()
 	icon_rect.name = "Icon"
-	icon_rect.texture = _textures.get("icon") as Texture2D
-	icon_rect.position = Vector2(1140.0, 170.0)
-	icon_rect.size = Vector2(96.0, 96.0)
+	icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_rect.custom_minimum_size = Vector2(96.0, 96.0)
+	icon_rect.texture = _textures.get("icon") as Texture2D
 	root_control.add_child(icon_rect)
+	icon_rect.position = Vector2(1140.0, 170.0)
+	icon_rect.size = Vector2(96.0, 96.0)
 
 	var portrait_rect := TextureRect.new()
 	portrait_rect.name = "Portrait"
-	portrait_rect.texture = _textures.get("portrait") as Texture2D
-	portrait_rect.position = Vector2(1136.0, 280.0)
-	portrait_rect.size = Vector2(128.0, 128.0)
+	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait_rect.custom_minimum_size = Vector2(128.0, 128.0)
+	portrait_rect.texture = _textures.get("portrait") as Texture2D
 	root_control.add_child(portrait_rect)
+	portrait_rect.position = Vector2(1136.0, 280.0)
+	portrait_rect.size = Vector2(128.0, 128.0)
 
 	_talk_button = Button.new()
 	_talk_button.name = "TalkButton"
 	_talk_button.text = "Acércate a Marcelino"
-	_talk_button.position = Vector2(24.0, 640.0)
-	_talk_button.size = Vector2(300.0, 52.0)
+	_talk_button.position = Vector2(24.0, 628.0)
+	_talk_button.size = Vector2(320.0, 56.0)
 	root_control.add_child(_talk_button)
+	_style_button(_talk_button, true)
 	_talk_button.pressed.connect(_on_talk_pressed)
 
 	_interaction_panel = PanelContainer.new()
 	_interaction_panel.name = "InteractionPanel"
-	_interaction_panel.position = Vector2(704.0, 180.0)
-	_interaction_panel.size = Vector2(420.0, 320.0)
+	_interaction_panel.position = Vector2(752.0, 176.0)
+	_interaction_panel.size = Vector2(368.0, 334.0)
 	_interaction_panel.visible = false
 	root_control.add_child(_interaction_panel)
 	var panel_margin := MarginContainer.new()
@@ -330,28 +353,69 @@ func _build_ui() -> void:
 	var panel_description := Label.new()
 	panel_description.text = "Conserje del ayuntamiento: «Pídeme el favor con educación; si acepto, te abro la puerta y te doy el dato». La regla se ejecuta en C++20."
 	panel_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel_description.custom_minimum_size = Vector2(380.0, 0.0)
+	panel_description.custom_minimum_size = Vector2(328.0, 0.0)
 	panel_column.add_child(panel_description)
 
 	_ask_button = Button.new()
+	_ask_button.name = "AskButton"
 	_ask_button.text = "Pedir un favor (regla C++)"
 	panel_column.add_child(_ask_button)
+	_style_button(_ask_button, true)
 	_ask_button.pressed.connect(_on_ask_pressed)
 
 	_save_button = Button.new()
+	_save_button.name = "SaveButton"
 	_save_button.text = "Guardar partida (JSON)"
 	panel_column.add_child(_save_button)
+	_style_button(_save_button, false)
 	_save_button.pressed.connect(_on_save_pressed)
 
 	_load_button = Button.new()
+	_load_button.name = "LoadButton"
 	_load_button.text = "Cargar partida (JSON)"
 	panel_column.add_child(_load_button)
+	_style_button(_load_button, false)
 	_load_button.pressed.connect(_on_load_pressed)
 
 	_close_button = Button.new()
+	_close_button.name = "CloseButton"
 	_close_button.text = "Cerrar"
 	panel_column.add_child(_close_button)
+	_style_button(_close_button, false)
 	_close_button.pressed.connect(_on_close_pressed)
+
+func _make_button_style(fill_color: Color, border_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill_color
+	style.border_color = border_color
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.corner_radius_top_left = 4
+	style.corner_radius_top_right = 4
+	style.corner_radius_bottom_left = 4
+	style.corner_radius_bottom_right = 4
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+func _style_button(button: Button, accent: bool) -> void:
+	if button == null:
+		return
+	var fill := Color(0.16, 0.20, 0.26, 0.96) if accent else Color(0.12, 0.15, 0.20, 0.94)
+	var border := Color(0.91, 0.76, 0.42, 0.95) if accent else Color(0.42, 0.50, 0.60, 0.90)
+	button.add_theme_stylebox_override("normal", _make_button_style(fill, border))
+	button.add_theme_stylebox_override("hover", _make_button_style(fill.lightened(0.12), border.lightened(0.10)))
+	button.add_theme_stylebox_override("pressed", _make_button_style(fill.darkened(0.12), border))
+	button.add_theme_stylebox_override("focus", _make_button_style(fill, Color(1.0, 0.95, 0.72, 1.0)))
+	button.add_theme_stylebox_override("disabled", _make_button_style(Color(0.12, 0.14, 0.17, 0.72), Color(0.30, 0.34, 0.40, 0.70)))
+	button.add_theme_color_override("font_color", Color(0.96, 0.96, 0.94))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	button.add_theme_color_override("font_disabled_color", Color(0.65, 0.68, 0.72))
+	button.add_theme_font_size_override("font_size", 18 if accent else 16)
 
 func _update_status_ui() -> void:
 	if _status_label == null:

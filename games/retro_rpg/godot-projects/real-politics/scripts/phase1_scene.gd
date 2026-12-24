@@ -105,6 +105,7 @@ func _build_ui() -> void:
 	layer.name = "Phase1UI"
 	add_child(layer)
 	var root_control := Control.new()
+	root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root_control)
 
@@ -115,6 +116,7 @@ func _build_ui() -> void:
 
 	var icon_rect := TextureRect.new()
 	icon_rect.name = "Icon"
+	icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_rect.texture = _textures.get("icon") as Texture2D
 	icon_rect.custom_minimum_size = Vector2(96.0, 96.0)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -123,6 +125,7 @@ func _build_ui() -> void:
 
 	var portrait_rect := TextureRect.new()
 	portrait_rect.name = "Portrait"
+	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_rect.texture = _textures.get("portrait") as Texture2D
 	portrait_rect.custom_minimum_size = Vector2(128.0, 128.0)
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -131,6 +134,7 @@ func _build_ui() -> void:
 
 	_status_label = Label.new()
 	_status_label.name = "StatusLabel"
+	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_label.position = Vector2(16.0, 156.0)
 	_status_label.text = "Fase 1 · toca/arrastra el suelo para mover al personaje"
 	root_control.add_child(_status_label)

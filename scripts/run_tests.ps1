@@ -52,6 +52,12 @@ if ($LASTEXITCODE -ne 0 -or $phase2Output -notmatch "PHASE2_SMOKE_OK") {
     throw "falló el smoke test de la Fase 2"
 }
 
+$playerSimOutput = & $python.Source (Join-Path $root "scripts\tools\player_simulate.py") --headless --godot-bin $godot 2>&1 | Out-String
+Write-Output $playerSimOutput
+if ($LASTEXITCODE -ne 0 -or $playerSimOutput -notmatch "PLAYER_SIM_OK") {
+    throw "falló la simulación de jugador de la Fase 2"
+}
+
 $traceOutput = & $python.Source (Join-Path $root "scripts\tools\ui_sessions.py") trace 2>&1 | Out-String
 Write-Output $traceOutput
 if ($LASTEXITCODE -ne 0 -or $traceOutput -notmatch "TRACE_OK") {

@@ -1,0 +1,118 @@
+extends SceneTree
+
+const SCENE_PATH := "res://scenes/scn_town_phase2_smoke.tscn"
+const MOVE_TARGET := Vector3(0.6, 0.0, 1.2)
+
+var _errors: Array[String] = []
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _fail(message: String) -> void:
+	_errors.append(message)
+
+
+func _find_control(scene: Node, node_name: String) -> Control:
+	return scene.find_child(node_name, true, false) as Control
+
+
+func _find_node(scene: Node, node_name: String) -> Node:
+	return scene.find_child(node_name, true, false)
+
+
+func _wait_physics_frames(count: int) -> void:
+	for _index in range(count):
+		await physics_frame
+
+
+func _run() -> void:
+	var packed := load(SCENE_PATH) as PackedScene
+	if packed == null:
+		push_error("PLAYER_SIM_FAIL: no se pudo cargar %s" % SCENE_PATH)
+		quit(1)
+		return
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
+	await process_frame
+	var scene := packed.instantiate()
+	root.add_child(scene)
+	await process_frame
+	await process_frame
+	var player := scene.find_child("Player", true, false) as Node3D
+	var npc := scene.find_child("NPC_Marcelino", true, false) as Node3D
+	var camera := scene.find_child("IsometricCamera", true, false) as Camera3D
+	var simulator := PlayerInputSimulator.new(root)
+	if player == null or npc == null or camera == null:
+		push_error("PLAYER_SIM_FAIL: faltan jugador, NPC o cámara")
+		quit(1)
+		return
+
+	var viewport_size := root.get_visible_rect().size
+	var start_position := player.global_position
+	var touch_screen := camera.unproject_position(MOVE_TARGET)
+	if touch_screen.x < 0.0 or touch_screen.y < 0.0 or touch_screen.x > viewport_size.x or touch_screen.y > viewport_size.y:
+		_fail("objetivo táctil fuera de pantalla: %s (viewport %s)" % [str(touch_screen), str(viewport_size)])
+	await simulator.tap_touch(touch_screen)
+	await _wait_physics_frames(24)
+	if player.global_position.distance_to(start_position) < 0.15:
+		_fail("el toque sintético no movió al jugador")
+
+	var npc_click_world := npc.global_position + Vector3(1.4, 0.0, -0.9)
+	var npc_screen := camera.unproject_position(npc_click_world)
+	await simulator.click_mouse(npc_screen)
+	await _wait_physics_frames(110)
+	var offset := player.global_position - npc.global_position
+	offset.y = 0.0
+	if offset.length() > 1.8:
+		_fail("el clic sintético no acercó al jugador al NPC (distancia %.2f)" % offset.length())
+	await _wait_physics_frames(2)
+
+	var talk_button := _find_control(scene, "TalkButton") as Button
+	if talk_button == null:
+		_fail("falta TalkButton")
+	elif talk_button.disabled:
+		_fail("TalkButton sigue deshabilitado tras acercarse")
+	else:
+		await simulator.click_control(talk_button)
+		await process_frame
+		var panel := _find_control(scene, "InteractionPanel")
+		if panel == null or not panel.visible:
+			_fail("el clic sintético en TalkButton no abrió InteractionPanel")
+		var ask_button := _find_control(scene, "AskButton") as Button
+		if ask_button == null:
+			_fail("falta AskButton")
+		else:
+			await simulator.click_control(ask_button)
+			await process_frame
+			await process_frame
+			var status_label := _find_control(scene, "StatusLabel") as Label
+			var status_text := status_label.text if status_label != null else ""
+			if status_text.find("Favor: 1") < 0 or status_text.find("Puerta: abierta") < 0 or status_text.find("Dato: revelado") < 0:
+				_fail("el clic en AskButton no actualizó el estado: %s" % status_text)
+			var data_token := _find_node(scene, "DataToken") as Node3D
+			if data_token == null or not data_token.visible:
+				_fail("DataToken no se hizo visible tras pedir el favor")
+
+		var close_button := _find_control(scene, "CloseButton") as Button
+		if close_button != null:
+			await simulator.click_control(close_button)
+			await process_frame
+			var panel_after_close := _find_control(scene, "InteractionPanel")
+			if panel_after_close != null and panel_after_close.visible:
+				_fail("CloseButton no cerró InteractionPanel")
+
+	var before_drag := player.global_position
+	var drag_from := camera.unproject_position(Vector3(0.0, 0.0, 1.8))
+	var drag_to := camera.unproject_position(Vector3(2.4, 0.0, 3.4))
+	await simulator.drag_touch(drag_from, drag_to)
+	await _wait_physics_frames(40)
+	if player.global_position.distance_to(before_drag) < 0.15:
+		_fail("el arrastre táctil no movió al jugador")
+
+	if _errors.is_empty():
+		print("PLAYER_SIM_OK actions=touch_move,mouse_move,click_talk,click_ask,click_close,drag_move favor=1 door=open data=revelado")
+	else:
+		push_error("PLAYER_SIM_FAIL: " + "; ".join(_errors))
+	quit(0 if _errors.is_empty() else 1)
