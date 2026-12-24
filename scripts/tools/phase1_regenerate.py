@@ -13,9 +13,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import ui_sessions
+
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "games" / "retro_rpg" / "godot-projects" / "real-politics"
 TOOLS = ROOT / "scripts" / "tools"
+BLEND_PATH = ROOT / "games" / "retro_rpg" / "assets_src" / "blender" / "blend_phase1_assets.blend"
 
 DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 DEFAULT_GODOT = r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe"
@@ -55,27 +58,58 @@ def main() -> int:
     args = parser.parse_args()
 
     if not args.skip_blender:
-        command = [
-            args.blender_bin,
-            "--factory-startup",
-            "--python",
-            str(TOOLS / "blender_phase1_assets.py"),
-            "--python-exit-code",
-            "1",
-            "--",
+        script = TOOLS / "blender_phase1_assets.py"
+        script_args = [
             "--output-dir",
             str(PROJECT / "assets" / "models"),
             "--blend-path",
-            str(ROOT / "games" / "retro_rpg" / "assets_src" / "blender" / "blend_phase1_assets.blend"),
+            str(BLEND_PATH),
         ]
         if args.background_blender:
-            command.insert(1, "--background")
+            command = [
+                args.blender_bin,
+                "--background",
+                "--factory-startup",
+                "--python",
+                str(script),
+                "--python-exit-code",
+                "1",
+                "--",
+                *script_args,
+            ]
+            result = run(command)
+            ensure_ok(result, "Blender")
+            if "BLENDER_PHASE1_OK" not in result.stdout:
+                raise RuntimeError("Blender no confirmó BLENDER_PHASE1_OK")
         else:
-            command.append("--quit")
-        result = run(command)
-        ensure_ok(result, "Blender")
-        if "BLENDER_PHASE1_OK" not in result.stdout:
-            raise RuntimeError("Blender no confirmó BLENDER_PHASE1_OK")
+            existing = ui_sessions.find_blender()
+            if existing is None:
+                ui_sessions.ensure("blender", args.blender_bin, ui_sessions.DEFAULT_GODOT_GUI, str(BLEND_PATH), "", 30.0)
+            try:
+                response = ui_sessions.run_blender_script(script, script_args, timeout=600.0)
+                if response.get("status") != "success":
+                    raise RuntimeError(f"Blender MCP devolvió error: {response}")
+                result_text = str(response.get("result", {}).get("result", ""))
+                if "BLENDER_PHASE1_OK" not in result_text:
+                    raise RuntimeError("Blender no confirmó BLENDER_PHASE1_OK")
+                print(result_text.rstrip())
+            except OSError as exc:
+                print(f"Aviso: no se pudo usar el servidor MCP de Blender ({exc}); se regenera en segundo plano sin abrir otra ventana.")
+                command = [
+                    args.blender_bin,
+                    "--background",
+                    "--factory-startup",
+                    "--python",
+                    str(script),
+                    "--python-exit-code",
+                    "1",
+                    "--",
+                    *script_args,
+                ]
+                result = run(command)
+                ensure_ok(result, "Blender")
+                if "BLENDER_PHASE1_OK" not in result.stdout:
+                    raise RuntimeError("Blender no confirmó BLENDER_PHASE1_OK")
 
     if not args.skip_comfy:
         result = run([

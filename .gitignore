@@ -69,3 +69,7 @@ Testing/
 
 # Blender backups
 *.blend1
+
+# Python cache
+__pycache__/
+*.pyc

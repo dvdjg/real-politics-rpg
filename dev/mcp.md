@@ -39,9 +39,17 @@ La configuración se lee al arrancar OpenCode; hay que reiniciar la sesión/el c
 - Uso previsto: bloquear mapas, nombrar colecciones, aplicar materiales base y exportar `.glb`/`.gltf` hacia Godot (`execute_blender_code`, `get_scene_info`, `look`, etc.).
 - Si Blender ya estaba abierto antes de instalar el addon, hay que reiniciarlo; después abrir el panel lateral `N` en el viewport 3D, pestaña **MCP for Blender**, y pulsar **Start MCP Server** si no está iniciado.
 
+## Sesiones UI persistentes y trazas activas (2026-12-24)
+
+- Regla del usuario: las ventanas visibles de Blender y Godot se dejan abiertas para observar el avance; antes de abrir otra instancia se comprueban procesos/ventanas existentes y se reutilizan o conectan. Solo se relanza si el usuario cerró la ventana.
+- Herramienta: `scripts/tools/ui_sessions.py` (`status`, `ensure blender|godot-editor|godot-game|all`, `trace`, `exec-blender --code|--file`). Cada sesión lanzada guarda stdout/stderr en `games/retro_rpg/godot-projects/real-politics/builds/logs/` (ignorado por Git) y `ensure`/`trace` verifican los puertos MCP y buscan errores conocidos en el log.
+- **Causa y corrección del error de Godot AI**: el `PATH` del editor heredaba primero `C:\Python313\Scripts`, donde vive un `uvx 1.0.3` antiguo que no acepta `--from` ni `--link-mode`; Godot AI fallaba con `Usage: uvx [OPTIONS] COMMAND [ARGS]...` y `No such option`. `ui_sessions.py` antepone `C:\Users\David\AppData\Local\Microsoft\WinGet\Links` al `PATH` del proceso hijo; al reabrir el editor el log muestra `MCP | using uvx (godot-ai==4.6.2)` y los puertos `8642/9500` responden. Si se abre Godot fuera de la tool, el mismo orden de `PATH` debe aplicarse.
+- Verificación: `python scripts/tools/ui_sessions.py trace` → `TRACE_OK` con `blender=True`, `godot_ai_http=True`, `godot_ai_ws=True`; logs en `builds/logs/blender_ui.log`, `godot_editor.log`, `godot_game.log` (si la ventana de juego está abierta).
+
 ## Verificación realizada
 
 - `opencode mcp list`: `godot`, `godot-ai` y `blender` conectados.
+- Tras reiniciar el editor Godot con el `PATH` corregido por `ui_sessions.py`, `godot_ai` arrancó con `MCP | using uvx (godot-ai==4.6.2)` y `trace` verificó `8642/9500`; Blender MCP `9876` sigue respondiendo (`UI_EXEC_OK`).
 - Handshake MCP directo: godot 386 herramientas, godot-ai 47 herramientas, blender 14 herramientas.
 - Limitación actual: el editor Godot y Blender que estaban abiertos antes de instalar los addons deben reiniciarse para cargarlos; hasta entonces las herramientas MCP de escena responderán que no hay editor/Blender conectado aunque el servidor MCP sí esté conectado.
 

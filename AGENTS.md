@@ -148,6 +148,13 @@ Cada concepto debe tener sus propias tramas y misiones independientes.
 - Constitución putrefacta vs carta magna auténtica. Ver `mechanics/legal_system/constitucion_maliciosa.md`,
   `mechanics/legal_system/carta_magna_autentica.md`, `docs/plots_consolidated/conclusion_constitucion_putrefacta.md`.
 
+## Sesiones UI persistentes (regla del usuario)
+
+- Las sesiones gráficas de Blender y Godot se dejan abiertas para que el usuario pueda ver el avance; no se cierran al terminar una operación.
+- Antes de abrir una instancia UI, comprobar procesos/ventanas existentes con `scripts/tools/ui_sessions.py status` y reutilizar o conectar la sesión abierta (`ensure`); solo relanzar si el usuario la cerró.
+- En Blender abierto, reutilizar su servidor MCP local (`localhost:9876`) para ejecutar código en la instancia visible; en Godot, reutilizar editor/ventana de juego abiertos y usar ejecuciones headless solo para tests/CI.
+- Trazas activas de UI/MCP: las sesiones lanzadas por `ui_sessions.py` escriben stdout/stderr en `games/retro_rpg/godot-projects/real-politics/builds/logs/` (ignorado por Git) y `python scripts/tools/ui_sessions.py trace` verifica puertos MCP y errores conocidos; ejecutarlo tras abrir/operar herramientas y antes de cerrar un turno con sesiones UI.
+
 ## Herramientas reutilizables y referencias
 
 - Antes de escribir código para una tarea repetitiva, buscar una tool existente en `scripts/tools/` y ampliarla si es posible; documentar cada tool nueva en `docs/tools/README.md` con parámetros, salidas y dependencias.
