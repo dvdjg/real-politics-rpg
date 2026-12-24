@@ -79,6 +79,11 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 5. **Blender**: definir mapa/distrito de prueba, hacer blockout y exportar `.glb` validado en Godot; si se adoptan skills de `arjun988/blender-skills`, copiar solo las 3–4 seleccionadas y revisar su contenido.
 6. **PC/exportación**: añadir preset Windows Desktop y probar build PC/Steam Deck; más adelante firma release Android, Web pospuesta.
 
+## Comparativa con las propuestas de skills de Gemini
+
+- `npc-memory-contract`: la versión de Gemini usa un esquema inventado (`dialogue_line`, `tone`, `stance_shift`, `memory_update`, `rumor_generated`, `confidence`, `distortion_tag`, `SaveState`, `world_truth`, `argumentario_activo`, `district_state`) que no existe en el código del repo. Se han incorporado a nuestra skill solo como **extensiones futuras** con mapeo a los campos reales y sin tocar el contrato vigente; también se añadieron dos reglas útiles: la contradicción entre memorias subjetivas de NPCs es válida y el LLM no modifica leyes/presupuestos/banderas de main_story sin regla de juego. Sus ideas de logs de modelo/cuantización/`prompt_hash`, rechazo estricto de claves desconocidas y rumores por canal quedan anotadas como pendientes.
+- `godot-isometric-budget`: no se crea tal cual porque presupone decisiones no tomadas (isométrico, cel-shading/toon, iluminación horneada, HUD táctil+teclado, nombres `Environment/Actors/Interactables/UI/`) y mezcla el foco actual PC con Android. Sí se conservan como ideas futuras: medir VRAM/RAM/frame pacing por plataforma, cargar LLM bajo demanda, fallback sin LLM para pruebas de UI, evitar editar `.tscn` grandes a ciegas y separar macro-simulación de spawn local. Si más adelante se crea, llamarla `godot-low-spec-budget` y partir de los hechos confirmados (PC/Steam Deck primero, Android compatible, renderer Mobile, web pospuesta).
+
 ## Limitaciones conocidas
 
 - No hay inferencia real con modelo ni benchmark; `NativeLlamaBackend` no está probado con un GGUF.

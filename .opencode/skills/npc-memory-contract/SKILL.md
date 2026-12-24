@@ -30,6 +30,8 @@ No la uses para equilibrar contenido narrativo puro ni para editar lore sin toca
 5. **La verdad objetiva no se reescribe desde el LLM.** Los eventos consolidados viven en `world/history_timeline/timeline_eventos.md`. El director puede proponer `rewrite_seed` con `preserve_objective_history=true`, pero no alterar hechos objetivos.
 6. **Relaciones bidireccionales cuando sea relevante.** Un cambio de `CharacterRelation` de A hacia B debe valorar actualizar la relación recíproca mediante el sistema de mundo; el episodio actual usa `get_or_create_relation(target_id)`.
 7. **Los valores están acotados en código.** No confiar en que el modelo respete rangos: aplicar los `clamp` de `validate_decision()` y `apply_decision()`.
+8. **La subjetividad puede contradecir.** Dos NPCs pueden recordar el mismo suceso de forma incompatible sin que el motor lo trate como error de validación; esa discrepancia es contenido, no un fallo del contrato. La verdad objetiva sigue viviendo en `world/history_timeline/timeline_eventos.md`.
+9. **Lo institucional no se cambia desde el LLM.** El modelo no modifica por sí solo leyes, presupuestos, el timeline objetivo ni banderas de `quests/main_story`; debe existir una acción/regla de juego explícita que el host valide y aplique.
 
 ## Contrato de salida del agente
 
@@ -104,6 +106,17 @@ Tipos permitidos actuales: `inject_event`, `nudge_goal`, `rewrite_seed`, `introd
 - [ ] ¿El prompt sigue siendo compacto y sin volcar todo el estado?
 - [ ] ¿El código compila en PC y Android?
 - [ ] ¿Se actualizó la documentación de arquitectura si cambió el contrato?
+
+## Extensiones evaluadas, no implementadas todavía
+
+Estas ideas (propuestas externas/Gemini) son razonables como evolución, pero **no forman parte del contrato actual**; no añadirlas al prompt ni al código sin actualizar primero los recursos, la validación, la documentación y las pruebas:
+
+- `dialogue_line` ↔ campo actual `dialogue`; `npc_id` ↔ `id`.
+- `stance_shift` ↔ combinar `emotion_delta` y `relation_deltas` (`trust`, `affection`, `debt`, `rivalry`).
+- `memory_update` ↔ `memory_summary` + `MemoryItem`; `distortion_tag` (`official_narrative`, `family_loyalty`, `scapegoat`, `witness`) y `confidence` (0..1) son metadatos futuros para la memoria subjetiva.
+- `tone` (`neutral`, `loyalist`, `resentful`, `cynical`, `fearful`) y `rumor_generated` (texto, objetivo, canal) requerirían ampliar el esquema de decisión y/o una acción/tipo de memoria nuevo.
+- `save_state`, `world_truth`, `argumentario_activo`, `district_state` **no existen** como identificadores en el código actual; no inventarlos en prompts ni validaciones.
+- Buenas prácticas futuras a incorporar con código real: rechazo estricto de claves desconocidas (hoy se sanean las conocidas y se ignoran las demás), registro de `source_model`, cuantización y `prompt_hash` para reproducir playtests, y presupuesto de contexto con 2–3 recuerdos relevantes por caso (hoy el máximo es 8).
 
 ## Errores frecuentes a evitar
 
