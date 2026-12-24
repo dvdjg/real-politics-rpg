@@ -60,4 +60,5 @@ Modelos/familias útiles para pruebas 2D: SDXL, Illustrious-XL (anime/ilustraci�
 ## Uso previsto en este repositorio
 
 - Generación de imágenes 2D de prueba (conceptos de personajes/edificios, sprites provisionales, retratos, escenarios, UI) para iterar arte y comunicación antes de producir assets finales en Blender/Godot.
-- No se ha generado ninguna imagen todavía; cuando se haga, documentar el prompt, modelo, plantilla, seed y ubicación de salida, y decidir si el asset se queda en local o se incorpora al repo (evitar binarios pesados no revisados).
+- 2026-12-24: primer storyboard/referencia de personaje generado con FLUX.2 Klein vía `scripts/tools/comfyui_storyboard.py`: `games/retro_rpg/assets_src/storyboards/sb_town_marcelino_estados_v01.png` + `storyboard_manifest.json`; primera revisión VLM de escena Fase 2 en `builds/reviews/phase2_scene_initial.md` y `phase2_scene_after_fixes.md`, y revisión final `scn_town_phase2_smoke.md`.
+- VLM local para QA visual: `qwen3-vl:8b-instruct-q8_0` en `http://legion:11434` (fallback `http://192.168.1.136:11434`), usado por `scripts/tools/vlm_review.py` y `visual_feedback.py` (imágenes, GIF y vídeo). Acceso resumido en `docs/references/game_programming_vlm.md`; sin nube para QA.

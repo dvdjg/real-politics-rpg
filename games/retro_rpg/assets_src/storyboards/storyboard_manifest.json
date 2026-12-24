@@ -1,0 +1,21 @@
+{
+  "tool": "comfyui_storyboard",
+  "updated_at": "2026-12-24T14:59:02",
+  "base_url": "http://legion:8000",
+  "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
+  "storyboards": [
+    {
+      "file": "sb_town_marcelino_estados_v01.png",
+      "name": "town_marcelino_estados",
+      "version": 1,
+      "prompt": "Character reference storyboard sheet for a political satire RPG: six clearly separated panels showing the same character Marcelino, a Spanish town hall concierge in his fifties, short and stocky, blue uniform cap, navy suit, white shirt and blue tie, round expressive face with big eyes and a neat small moustache. Stylized low-poly 3D animation look, funny slightly childlike proportions, realistic soft studio lighting, warm neutral light grey background, consistent character design across all six panels. Panel 1: warm friendly smile and welcoming open hand. Panel 2: arrogant and disdainful, chin raised, arms crossed. Panel 3: disappointed and hurt, eyebrows lowered, arms hanging. Panel 4: melancholic and pensive, looking to the side. Panel 5: humiliated and embarrassed, looking down, hunched shoulders. Panel 6: joyful laughing, big smile, relaxed lively posture. Show full upper body with expressive posture and gestures, clear silhouette, no text, no letters, no watermark.",
+      "size": 1024,
+      "steps": 20,
+      "seed": 20261224,
+      "prompt_id": "4f66ced6-9be9-4440-9fdf-760906dfb23f",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-24T14:59:02"
+    }
+  ]
+}

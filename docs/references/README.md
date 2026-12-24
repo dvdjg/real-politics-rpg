@@ -9,6 +9,7 @@ Documentación de referencia descargada o copiada al repositorio para consulta o
 | `legion_ia/24-acceso-ia-lan.md` | `\\LEGION\Legion-IA\24-acceso-ia-lan.md` (copiado 2026-12-24) | Guía operativa completa de ComfyUI/Ollama en LAN: endpoints, modelos, plantillas, prompts, vídeo, seguridad. Resumen en `dev/legion_ia.md`. |
 | `legion_ia/flux2_klein_txt2img.json` | `\\LEGION\Legion-IA\workflows\api\flux2_klein_txt2img.json` | Plantilla API de FLUX.2 Klein usada por `scripts/tools/comfyui_phase1_assets.py`. |
 | `legion_ia/workflows_index.json` | `\\LEGION\Legion-IA\workflows\api\index.json` | Índice de las 14 plantillas API de ComfyUI y sus campos editables. |
+| `game_programming_vlm.md` | `E:\Game Programming\config\README.md` (2026-12-24) | Acceso al VLM de Legion-IA para QA visual: endpoints, modelos (`qwen3-vl:8b-instruct-q8_0`) y uso con `scripts/tools/vlm_review.py`. |
 
 ## APIs y herramientas consultadas localmente
 

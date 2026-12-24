@@ -27,6 +27,7 @@ DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 DEFAULT_GODOT_GUI = r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64.exe"
 DEFAULT_BLEND = ROOT / "games" / "retro_rpg" / "assets_src" / "blender" / "blend_phase1_assets.blend"
 DEFAULT_GAME_SCENE = "res://scenes/scn_town_phase2_smoke.tscn"
+LOG_MAX_AGE_HOURS = 24
 WINGET_LINKS = r"C:\Users\David\AppData\Local\Microsoft\WinGet\Links"
 GODOT_AI_HTTP_PORT = 8642
 GODOT_AI_WS_PORT = 9500
@@ -308,6 +309,33 @@ def run_blender_script(script_path: Path, script_args: list[str], timeout: float
     return send_blender_command({"type": "execute_code", "params": {"code": code}}, timeout=timeout)
 
 
+def prune_old_logs(max_age_hours: float = LOG_MAX_AGE_HOURS) -> list[str]:
+    removed: list[str] = []
+    if not LOG_DIR.is_dir():
+        return removed
+    active_names: set[str] = set()
+    if find_blender() is not None:
+        active_names.add(BLENDER_LOG.name)
+    if find_godot_editor() is not None:
+        active_names.add(GODOT_EDITOR_LOG.name)
+    if find_godot_game() is not None:
+        active_names.add(GODOT_GAME_LOG.name)
+    cutoff = time.time() - max_age_hours * 3600.0
+    for path in sorted(LOG_DIR.iterdir()):
+        if not path.is_file() or path.suffix.lower() not in {".log", ".jsonl", ".txt"}:
+            continue
+        if path.name in active_names:
+            continue
+        try:
+            if path.stat().st_mtime >= cutoff:
+                continue
+            path.unlink()
+            removed.append(str(path.relative_to(ROOT)))
+        except OSError:
+            continue
+    return removed
+
+
 def print_status() -> int:
     processes = list_ui_processes()
     if not processes:
@@ -367,6 +395,9 @@ def main() -> int:
     exec_parser.add_argument("--timeout", type=float, default=600.0)
     args = parser.parse_args()
 
+    removed_logs = prune_old_logs()
+    if removed_logs:
+        print("TRACE_PRUNE removed=%d files=%s" % (len(removed_logs), ",".join(removed_logs)))
     if args.command == "status":
         return print_status()
     if args.command == "trace":

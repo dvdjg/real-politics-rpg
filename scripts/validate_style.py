@@ -30,7 +30,7 @@ ASSET_PATTERNS = {
     ".blend": re.compile(r"^blend_[a-z0-9]+(?:_[a-z0-9]+)+\.blend$"),
     ".glb": re.compile(r"^msh_[a-z0-9]+(?:_[a-z0-9]+)+_lod\d{2}\.glb$"),
     ".gltf": re.compile(r"^msh_[a-z0-9]+(?:_[a-z0-9]+)+_lod\d{2}\.gltf$"),
-    ".png": re.compile(r"^tex_[a-z0-9]+(?:_[a-z0-9]+)+_\d+\.png$"),
+    ".png": re.compile(r"^(?:tex_[a-z0-9]+(?:_[a-z0-9]+)+_\d+|sb_[a-z0-9]+(?:_[a-z0-9]+)+_v\d{2})\.png$"),
     ".webp": re.compile(r"^tex_[a-z0-9]+(?:_[a-z0-9]+)+_\d+\.webp$"),
     ".jpg": re.compile(r"^tex_[a-z0-9]+(?:_[a-z0-9]+)+_\d+\.jpg$"),
     ".jpeg": re.compile(r"^tex_[a-z0-9]+(?:_[a-z0-9]+)+_\d+\.jpeg$"),

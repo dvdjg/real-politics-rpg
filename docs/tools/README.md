@@ -11,11 +11,30 @@ Tools paramétricas y reutilizables del repositorio. Antes de escribir un script
 | Generador Blender Fase 1 | `scripts/tools/blender_phase1_assets.py` | Crea edificio, árbol y peón low-poly con pivote en la base y exporta `.glb` + `.blend`. | `--output-dir`, `--blend-path`, `--quit` |
 | Generador ComfyUI Fase 1 | `scripts/tools/comfyui_phase1_assets.py` | Genera icono, retrato y textura tileable vía API Legion-IA y los redimensiona a PNG. | `--base-url`, `--output-dir`, `--template`, `--manifest`, `--size`, `--steps`, `--seed`, `--only` |
 | Regenerador Fase 1 | `scripts/tools/phase1_regenerate.py` | Orquesta Blender → ComfyUI → import/smoke Godot con un solo comando; reutiliza la sesión Blender abierta vía MCP. | `--blender-bin`, `--godot-bin`, `--background-blender`, `--skip-blender`, `--skip-comfy`, `--skip-godot`, `--size`, `--steps`, `--seed` |
-| Sesiones UI y trazas | `scripts/tools/ui_sessions.py` | Comprueba/reutiliza/abre Blender, editor Godot y ventana de juego; captura logs en `builds/logs/` y verifica puertos MCP/errores. | `status`, `ensure blender\|godot-editor\|godot-game\|all`, `trace`, `exec-blender --code\|--file`; `--scene`, `--wait`, `--godot-bin`, `--blender-bin` |
+| Sesiones UI y trazas | `scripts/tools/ui_sessions.py` | Comprueba/reutiliza/abre Blender, editor Godot y ventana de juego; captura logs en `builds/logs/`, poda logs >24 h y verifica puertos MCP/errores. | `status`, `ensure blender\|godot-editor\|godot-game\|all`, `trace`, `exec-blender --code\|--file`; `--scene`, `--wait`, `--godot-bin`, `--blender-bin` |
+| Revisión visual VLM local | `scripts/tools/vlm_review.py` | Analiza imágenes sueltas, GIF o vídeo (hoja de contactos) con `qwen3-vl` en Legion-IA; guarda informe y metadatos en `builds/reviews/`. | `images...`, `--preset detailed\|scene\|character\|animation\|storyboard_compare\|ui`, `--context`, `--focus`, `--extra-prompt`, `--out`, `--frame-count`, `--endpoint`, `--model`, `--quiet` |
+| Feedback visual de escena | `scripts/tools/visual_feedback.py` | Ejecuta escena Godot visible con `--autotest`, captura PNG y lanza la revisión VLM en un paso. | `--scene`, `--context`, `--focus`, `--preset`, `--screenshot`, `--report`, `--expect`, `--no-capture` |
+| Simulación de jugador | `scripts/tools/player_simulate.py` + `scripts/sim/player_input_simulator.gd` | Lanza un driver con eventos sintéticos de toque, ratón, arrastre, teclado y clic en UI; guarda log en `builds/logs/player_sim.log`. | `--headless`, `--driver`, `--scene` (driver), `--godot-bin`, `--log`, `--timeout` |
+| Storyboards ComfyUI | `scripts/tools/comfyui_storyboard.py` | Genera reference/storyboard con FLUX.2 Klein y versiona `sb_<nombre>_vNN.png` + manifiesto. | `--name`, `--prompt`, `--size`, `--steps`, `--seed`, `--base-url`, `--output-dir`, `--template` |
 
 ## Ejemplos
 
 ```powershell
+# Capturar una escena y revisarla con VLM local
+python scripts/tools/visual_feedback.py --scene res://scenes/scn_town_phase2_smoke.tscn `
+  --context "Escena Fase 2" --focus "¿Hay solapamientos, recortes o objetos flotantes?"
+
+# Revisar una imagen o animación concreta
+python scripts/tools/vlm_review.py builds/reviews/scn_town_phase2_smoke.png --preset character
+python scripts/tools/vlm_review.py animacion.gif --preset animation --frame-count 6
+
+# Simular al jugador (visible por defecto; --headless para CI)
+python scripts/tools/player_simulate.py
+python scripts/tools/player_simulate.py --headless
+
+# Generar storyboard de referencia antes de modelar
+python scripts/tools/comfyui_storyboard.py --name town_marcelino_estados --prompt "..."
+
 # Sesiones UI persistentes (reutiliza ventanas abiertas; solo relanza si se cerraron)
 python scripts/tools/ui_sessions.py ensure all
 python scripts/tools/ui_sessions.py trace
@@ -46,7 +65,10 @@ python scripts/tools/comfyui_phase1_assets.py --only icon --size 256
 - `blender_phase1_assets.py`: se ejecuta dentro de Blender 5.3.1 (sin dependencias Python externas); exporta con `bpy.ops.export_scene.gltf` y guarda fuentes en `games/retro_rpg/assets_src/blender/`.
 - `comfyui_phase1_assets.py`: Python 3 + Pillow; requiere ComfyUI en Legion-IA (`http://legion:8000`, alternativa `http://192.168.1.136:8000`) y la plantilla local `docs/references/legion_ia/flux2_klein_txt2img.json`. Deja manifiesto de trazabilidad en `games/retro_rpg/assets_src/comfyui/phase1_manifest.json`.
 - `phase1_regenerate.py`: Python 3 stdlib; usa `BLENDER_BIN` y `GODOT_BIN` si están definidos. Por defecto reutiliza la sesión Blender visible abierta (MCP `localhost:9876`) o la abre si no existe; `--background-blender` solo para CI/headless.
-- `ui_sessions.py`: Python 3 stdlib en Windows; `ensure` antepone WinGet Links al `PATH` del hijo para que Godot AI use `uvx 0.14.0` y no el `uvx` antiguo de `C:\Python313\Scripts`. Verifica MCP Blender `9876` y Godot AI `8642/9500`; logs activos en `builds/logs/{blender_ui,godot_editor,godot_game}.log`. `trace` falla si una sesión abierta no responde o el log contiene errores conocidos (`Usage: uvx`, `No such option`, `SCRIPT ERROR`, etc.).
+- `ui_sessions.py`: Python 3 stdlib en Windows; `ensure` antepone WinGet Links al `PATH` del hijo para que Godot AI use `uvx 0.14.0` y no el `uvx` antiguo de `C:\Python313\Scripts`. Verifica MCP Blender `9876` y Godot AI `8642/9500`; logs activos en `builds/logs/{blender_ui,godot_editor,godot_game}.log`. `trace` falla si una sesión abierta no responde o el log contiene errores conocidos (`Usage: uvx`, `No such option`, `SCRIPT ERROR`, etc.). Al ejecutarse poda logs con más de 24 h (nunca los de sesiones abiertas) y avisa con `TRACE_PRUNE`.
+- `vlm_review.py` / `visual_feedback.py`: Python 3 + Pillow; `ffmpeg` opcional para vídeo. Por defecto consulta Ollama local `qwen3-vl:8b-instruct-q8_0` (Legion `:11434`/IP) y guarda informes en `builds/reviews/`; no usa nube. `visual_feedback.py` escribe el log de Godot en `builds/logs/visual_feedback.log`.
+- `player_simulate.py` + `PlayerInputSimulator`: usan `Input.parse_input_event` con coordenadas de viewport (el driver fija `root.size` en headless) y `InputEventScreenTouch`/`MouseButton`/`ScreenDrag`/`Key`; no mueven el cursor real del SO. El driver `phase2_player_sim.gd` prueba toque, clic, clic en botones, cierre de panel y arrastre.
+- `comfyui_storyboard.py`: requiere Pillow y ComfyUI Legion-IA; salida `games/retro_rpg/assets_src/storyboards/sb_<nombre>_vNN.png` + `storyboard_manifest.json`; primera referencia `sb_town_marcelino_estados_v01.png`.
 - Referencias de API locales: `docs/references/README.md` (incluye API de Legion-IA/ComfyUI).
 - Los assets generados (`assets/models/msh_*_lod00.glb`, `assets/textures/tex_*_256.png`) se versionan (son pequeños y reproducibles); los binarios de compilación/modelos GGUF no.
 

@@ -14,6 +14,7 @@ Siempre minúsculas, ASCII, `snake_case`, prefijo de dominio y sin sufijos tipo 
 | Audio (SFX/TTS/STT/música) | `aud_<tipo>_<id>_<lang>.ogg` | `aud_tts_clerk_greeting_es.ogg` |
 | Material Godot | `mat_<familia>_<acabado>.tres` | `mat_concrete_base.tres` |
 | Datos / definiciones | `res_<dominio>_<nombre>.<ext>` | `res_town_courthouse.tres` |
+| Storyboard / referencia visual | `sb_<dominio>_<tema>_v<NN>.png` en `assets_src/storyboards/` | `sb_town_marcelino_estados_v01.png` |
 
 ## Reglas Blender → Godot
 
@@ -21,6 +22,7 @@ Siempre minúsculas, ASCII, `snake_case`, prefijo de dominio y sin sufijos tipo 
 - 1 unidad Blender = 1 metro (salvo excepciones de legibilidad táctil documentadas); exportar glTF con `+Y Up`.
 - Un material/atlas por malla siempre que sea posible; materiales PBR compatibles con glTF; sin nodos procedurales no exportables.
 - Colecciones de trabajo: `COL_*`; materiales `MAT_*`; objetos internos `GEO_*` (el archivo exportado usa `msh_*`). No exportar `COL_Blockout`, `COL_Trash` ni referencias.
+- `assets_src/storyboards/` es la referencia previa al modelado (personajes, escenarios e interacciones); los storyboards usan `sb_<dominio>_<tema>_v<NN>.png` y `storyboard_manifest.json` registra prompt, semilla y modelo. El render final debe compararse contra el storyboard con QA visual (VLM local + revisión de la captura).
 - Los `.blend`, workflows de ComfyUI y scripts de exportación viven en `games/retro_rpg/assets_src/`; los assets importados, en `games/retro_rpg/godot-projects/real-politics/assets/`.
 - Ver la receta operativa en `.opencode/skills/blender-to-godot-glb/SKILL.md`.
 

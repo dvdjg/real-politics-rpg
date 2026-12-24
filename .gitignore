@@ -73,3 +73,6 @@ Testing/
 # Python cache
 __pycache__/
 *.pyc
+
+# Generated review captures/reports
+builds/
