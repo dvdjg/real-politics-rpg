@@ -245,6 +245,8 @@ func _run_llm_checks() -> String:
 	if model_path == "":
 		model_path = OS.get_environment("PHASE5_MODEL")
 	if model_path == "":
+		model_path = ProjectSettings.globalize_path("res://../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path()
+	if not FileAccess.file_exists(model_path):
 		model_path = ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path()
 	if not FileAccess.file_exists(model_path):
 		_failures.append("llm_model_missing=%s" % model_path)

@@ -86,13 +86,17 @@ var _last_turn_llm_used: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_model_path = _resolve_file(["RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
+		OS.get_user_data_dir().path_join("models/Qwen3-1.7B-Q4_K_M.gguf"),
+		ProjectSettings.globalize_path("res://../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
 		OS.get_user_data_dir().path_join("models/qwen2.5-0.5b-instruct-q4_k_m.gguf"),
 		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path(),
 	])
 	_backend = NativeLLMBackend.new()
-	_llm_loaded = _model_path != "" and _backend.configure(_model_path, 2048, 64, 0.0, 8)
+	_llm_loaded = _model_path != "" and _backend.configure(_model_path, 1024, 64, 0.0, 8)
 	if not _llm_loaded:
 		_backend = null
 	_core = VoiceSpikeCore.new(_backend if _llm_loaded else LLMBackend.new())

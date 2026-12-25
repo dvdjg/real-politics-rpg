@@ -210,12 +210,16 @@ func _build_director_grammar(prompt: Dictionary) -> String:
 	return "\n".join(lines) + "\n"
 
 func _format_raw_chat_prompt(system_prompt: String, user_prompt: String) -> String:
+	var effective_user := user_prompt
+	if _model_path.to_lower().contains("qwen3") and not effective_user.ends_with("/no_think"):
+		effective_user += "
+/no_think"
 	return "<|im_start|>system
 %s<|im_end|>
 <|im_start|>user
 %s<|im_end|>
 <|im_start|>assistant
-" % [system_prompt, user_prompt]
+" % [system_prompt, effective_user]
 
 func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 	var allowed_actions := PackedStringArray()

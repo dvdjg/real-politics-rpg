@@ -38,7 +38,8 @@ PIPER_DIR = VOICE_DIR / "piper_wheel"
 PIPER_BIN = PIPER_DIR / "bin/piper.exe"
 PIPER_VOICE = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx"
 PIPER_VOICE_JSON = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx.json"
-MODEL = ROOT / "builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+MODEL = ROOT / "builds/models/Qwen3-1.7B-Q4_K_M.gguf"
+FALLBACK_MODEL = ROOT / "builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 DEFAULT_GODOT = Path(r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe")
 DEFAULT_EXE = EXE
 WHISPER_PROMPT = "Auditoría del expediente de la fuente en el ayuntamiento. Marcelino, Nieves y Roque. Hola, buenos días."
@@ -131,6 +132,8 @@ def voice_environment() -> dict[str, str]:
     env = os.environ.copy()
     if MODEL.is_file():
         env["RP_VOICE_MODEL"] = str(MODEL)
+    elif FALLBACK_MODEL.is_file():
+        env["RP_VOICE_MODEL"] = str(FALLBACK_MODEL)
     env["RP_WHISPER_BIN"] = str(WHISPER_BIN)
     env["RP_WHISPER_MODEL"] = str(WHISPER_MODEL)
     env["RP_PIPER_BIN"] = str(PIPER_BIN)
