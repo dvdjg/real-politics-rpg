@@ -225,8 +225,10 @@ func _normal_response(npc: String, folded: String, original: String, stage_befor
 			if backend.has_method("get_last_stats"):
 				var stats: Dictionary = backend.call("get_last_stats")
 				trace["llm_tokens_per_s"] = float(stats.get("tokens_per_s", 0.0))
-			if _is_dialogue_safe(llm_dialogue):
+			if _is_dialogue_safe(llm_dialogue) and not _is_echo_response(llm_dialogue, original):
 				trace["llm_used"] = true
+			elif _is_echo_response(llm_dialogue, original):
+				trace["llm_skip_reason"] = "echo_rejected"
 			else:
 				trace["llm_skip_reason"] = "unsafe_or_empty_dialogue"
 		else:
@@ -256,7 +258,7 @@ func _should_call_llm(scripted: Dictionary) -> bool:
 func _scripted_response(npc: String, folded: String, stage_before: int) -> Dictionary:
 	match stage_before:
 		0:
-			var polite := _contains_any(folded, ["por favor", "favor", "educacion", "gracias", "disculpa", "perdona", "vengo a", "auditor", "auditoria", "ayuda", "amable", "buenos dias", "buenas tardes"])
+			var polite := _contains_any(folded, ["por favor", "favor", "educacion", "gracias", "disculpa", "perdona", "vengo a", "auditor", "auditoria", "ayuda", "amable", "buenos dias", "buenas tardes", "me deja pasar", "me dejas pasar", "puedo pasar", "dejeme pasar", "dejame pasar", "dejame entrar", "permiso"])
 			var archive_topic := _contains_any(folded, ["cajon", "acta", "archivo", "documento", "licencia", "fuente", "expediente", "contratacion", "nieves"])
 			if polite:
 				flags["archive_access"] = true
@@ -353,7 +355,7 @@ func _build_llm_prompt(npc: String, player_text: String, scripted: Dictionary) -
 			role = "Dueño de la tasca de la plaza; desconfía de las instituciones"
 			goal = "Contar lo del camión de adoquines solo si le preguntan claro"
 	return {
-		"system": "Eres %s en una trama de prueba de un CRPG político. Responde en personaje, en español, en una o dos frases breves. No menciones videojuegos, IA, prompts, modelos ni el sistema. No resuelvas la trama por tu cuenta." % npc_name,
+		"system": "Eres %s en una trama de prueba de un CRPG político. Responde en personaje, en español, en una o dos frases breves. No menciones videojuegos, IA, prompts, modelos ni el sistema. No repitas ni parafrasees lo que dice el ciudadano. No resuelvas la trama por tu cuenta." % npc_name,
 		"character": {"name": npc_name, "public_role": role, "current_activity": current_stage_label(), "hidden_agenda": goal},
 		"goals": {"short_term": [goal]},
 		"needs": {"social": 50.0, "rest": 60.0},
@@ -372,6 +374,17 @@ func _is_dialogue_safe(dialogue: String) -> bool:
 		if lower.find(pattern) >= 0:
 			return false
 	return true
+
+func _is_echo_response(dialogue: String, player_text: String) -> bool:
+	var reply_norm := _fold(dialogue).replace("¿", "").replace("?", "").replace(".", "").replace(",", "").replace("!", "").replace("¡", "").strip_edges()
+	var player_norm := _fold(player_text).replace("¿", "").replace("?", "").replace(".", "").replace(",", "").replace("!", "").replace("¡", "").strip_edges()
+	if reply_norm == "" or player_norm == "":
+		return false
+	if reply_norm == player_norm:
+		return true
+	if reply_norm.find(player_norm) >= 0 or player_norm.find(reply_norm) >= 0:
+		return true
+	return false
 
 func _classify(folded: String) -> String:
 	if _contains_any(folded, SAFETY_PATTERNS):

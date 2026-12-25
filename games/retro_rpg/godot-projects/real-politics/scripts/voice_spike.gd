@@ -94,6 +94,7 @@ func _ready() -> void:
 	if not _llm_loaded:
 		_backend = null
 	_core = VoiceSpikeCore.new(_backend if _llm_loaded else LLMBackend.new())
+	_core.set_llm_enabled(false)
 	_resolve_audio_tools()
 	_build_ui()
 	_setup_audio()
@@ -158,10 +159,10 @@ func _resolve_audio_tools() -> void:
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/whisper-build/bin/whisper-cli.exe").simplify_path(),
 	])
 	_whisper_model = _resolve_file(["RP_WHISPER_MODEL"], [
-		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
-		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
-		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
 		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
+		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
 	])
@@ -354,7 +355,7 @@ func _build_ui() -> void:
 	options_row.add_child(_tts_toggle)
 	_llm_toggle = CheckButton.new()
 	_llm_toggle.text = "LLM local para color"
-	_llm_toggle.button_pressed = true
+	_llm_toggle.button_pressed = false
 	_llm_toggle.disabled = not _llm_loaded
 	_llm_toggle.toggled.connect(_on_llm_toggled)
 	options_row.add_child(_llm_toggle)
@@ -623,10 +624,12 @@ func _run_whisper_on_wav(wav_path: String) -> Dictionary:
 	if FileAccess.file_exists(txt_path):
 		DirAccess.remove_absolute(txt_path)
 	var output: Array = []
+	var threads := clampi(maxi(4, OS.get_processor_count()), 4, 8)
 	var exit_code := OS.execute(_whisper_bin, [
 		"-m", _whisper_model,
 		"-f", wav_path,
 		"-nt",
+		"-t", str(threads),
 		"-l", "es",
 		"--prompt", WHISPER_PROMPT,
 		"-otxt",
@@ -836,9 +839,11 @@ func _stop_recording() -> void:
 func _clean_whisper_output(output: Array) -> String:
 	var collected: Array[String] = []
 	for raw_line in output:
-		for piece in str(raw_line).replace("
+		for piece in str(raw_line).replace("
+
 ", "
-").replace("", "
+").replace("
+", "
 ").split("
 "):
 			var line := piece.strip_edges()
@@ -970,6 +975,8 @@ func _wait_until_idle(timeout_ms: int) -> void:
 		await get_tree().process_frame
 
 func _run_ui_autoplay() -> void:
+	if _llm_loaded:
+		_llm_toggle.button_pressed = true
 	if _mic_option == null or _speaker_option == null or _mic_option.item_count < 1 or _speaker_option.item_count < 1:
 		push_error("VOICE_SPIKE_UI_FAIL device_menus_missing")
 		get_tree().quit(1)

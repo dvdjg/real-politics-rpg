@@ -7,7 +7,7 @@ Uso:
   python scripts/tools/voice_spike_pc.py --play
 
 Dependencias locales (ignoradas por Git) en builds/voice/:
-- whisper.cpp v1.9.6 compilado (whisper-cli.exe) + ggml-small-q5_1.bin (MIT).
+- whisper.cpp v1.9.6 compilado (whisper-cli.exe) + ggml-base-q5_1.bin (MIT).
 - Piper 1.9.2 en builds/voice/piper_wheel + voz es_ES-davefx-medium (CC0, dataset CC0).
 El GGUF Qwen2.5-0.5B Q4_K_M del proyecto se reutiliza para el color LLM.
 """
@@ -33,7 +33,7 @@ VOICE_DIR = ROOT / "builds/voice"
 WHISPER_DIR = VOICE_DIR / "whisper.cpp-1.9.6"
 WHISPER_BUILD = VOICE_DIR / "whisper-build"
 WHISPER_BIN = WHISPER_BUILD / "bin/whisper-cli.exe"
-WHISPER_MODEL = VOICE_DIR / "ggml-small-q5_1.bin"
+WHISPER_MODEL = VOICE_DIR / "ggml-base-q5_1.bin"
 PIPER_DIR = VOICE_DIR / "piper_wheel"
 PIPER_BIN = PIPER_DIR / "bin/piper.exe"
 PIPER_VOICE = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx"
@@ -51,7 +51,7 @@ def active_exe() -> Path:
     return max(candidates, key=lambda path: path.stat().st_mtime)
 REPORT = ROOT / "builds/reviews/voice_spike_selftest.json"
 WHISPER_ZIP_URL = "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.zip"
-WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin?download=true"
+WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin?download=true"
 PIPER_WHEEL_URL = "https://github.com/OHF-Voice/piper1-gpl/releases/download/v1.9.2/piper_tts-1.9.2-cp39-abi3-win_amd64.whl"
 PIPER_VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium"
 
@@ -166,7 +166,7 @@ def audio_loop_test() -> dict:
         return {"ok": False, "error": "piper_failed", "stderr": (piper.stderr or "")[-500:]}
     stt_start = time.monotonic()
     stt_base = VOICE_DIR / "selftest_stt"
-    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-l", "es", "--prompt", WHISPER_PROMPT, "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-t", "8", "-l", "es", "--prompt", WHISPER_PROMPT, "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     stt_ms = round((time.monotonic() - stt_start) * 1000)
     transcript_path = stt_base.with_suffix(".txt")
     transcript = transcript_path.read_text(encoding="utf-8", errors="replace").strip() if transcript_path.is_file() else ""

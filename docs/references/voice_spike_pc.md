@@ -24,11 +24,11 @@ python scripts/tools/voice_spike_pc.py --play
 & "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --path games\retro_rpg\godot-projects\real-politics --scene res://scenes/scn_voice_spike.tscn
 ```
 
-El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La última build corregida es `builds/windows/real-politics-v5.exe` (`105.774.632` bytes, 01:31); si tienes una ventana vieja abierta (p. ej. `real-politics.exe` o `real-politics-fixed.exe`), ciérrala antes de relanzar. `voice_spike_pc.py --play/--selftest --use-exe` elige automáticamente el `real-politics*.exe` más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
+El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La última build corregida es `builds/windows/real-politics-v7.exe` (`105.775.464` bytes, 01:55); si tienes una ventana vieja abierta (p. ej. `real-politics.exe` o `real-politics-fixed.exe`), ciérrala antes de relanzar. `voice_spike_pc.py --play/--selftest --use-exe` elige automáticamente el `real-politics*.exe` más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
 
 ## Dependencias y licencias (no versionadas)
 
-- **Whisper.cpp v1.9.6** (MIT), compilado local en `builds/voice/whisper-build/bin/whisper-cli.exe`; modelo `ggml-small-q5_1.bin` (~182 MB) desde `ggerganov/whisper.cpp` (MIT) como predeterminado (la comparación con `ggml-base-q5_1.bin` transcribió «Por favor, vengo a auditar…» frente a «venmo a evitar…»; en otra pasada small oyó «habitar», así que la precisión del STT varía).
+- **Whisper.cpp v1.9.6** (MIT), compilado local en `builds/voice/whisper-build/bin/whisper-cli.exe`; modelo por defecto `ggml-base-q5_1.bin` (~57 MB) con `-t 8` y prompt inicial ES: ~1,2–1,5 s por WAV corto frente a 4–5 s de `ggml-small-q5_1.bin` (~182 MB). Small reconoce algo mejor algunas palabras, pero la latencia percibida era demasiado alta; small queda como alternativa con `RP_WHISPER_MODEL` y se documenta la variación de precisión de ambos.
 - **Piper 1.9.2** (`OHF-Voice/piper1-gpl`, GPL-3.0 compatible con el repo) instalado como wheel en `builds/voice/piper_wheel`; voz `es_ES-davefx-medium` (CC0, dataset CC0; 61 MB) desde `rhasspy/piper-voices`.
 - **Qwen2.5-0.5B-Instruct Q4_K_M** (Apache-2.0) reutilizado de `builds/models/` con manifiesto en `games/retro_rpg/assets_src/models/phase5_llm_manifest.json`.
 - Binarios, modelos, audios y capturas viven en `builds/` (ignorado por Git); `--install-voice` documenta/descarga y compila lo necesario.
@@ -68,10 +68,17 @@ El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La 
 - Cada sesión escribe un log JSONL por turno (STT crudo/normalizado, tiempos, LLM, fallback, TTS, guard) en `user://voice_spike/sessions/session_*.jsonl`; la UI imprime `VOICE_SPIKE_SESSION` al arrancar. Para depurar un fallo real ya no hace falta adivinar: el archivo dice exactamente qué oyó Whisper y qué respondió el núcleo.
 - Pruebas adicionales: `VOICE_SELFTEST` con `runner=real-politics-v2.exe` → reglas 4102, LLM 3/3, `audio_loop=True` (TTS→STT «Por favor, vengo a auditar la fuente del ayuntamiento»), UI autoplay (mic/speakers switch true), `switch_capture=True` (`default_before=392 switched_peak=125 default_after=41`), `ptt_flow=True`.
 
+## Latencia y eco (corregido 2026-12-25)
+
+- **Eco**: «¿Me deja pasar?» se respondía igual porque caía en la respuesta genérica + LLM y el 0.5B repetía la pregunta. Ahora las peticiones de paso (`¿Me deja pasar?`, `¿Me dejas pasar?`, `déjame pasar`, `permiso`) son hito determinista de Marcelino (abre el cajón 4 / Nieves), y cualquier diálogo del LLM igual o contenido en el texto del jugador se rechaza (`echo_rejected`) y se sustituye por la respuesta de reglas. El prompt además prohíbe repetir/parafrasear al ciudadano.
+- **Latencia**: por defecto el LLM local queda **desactivado** en la UI de voz (`LLM local para color` apagado); las respuestas de trama, saludos y peticiones de paso son inmediatas por reglas. Se puede activar la casilla para probar color LLM (~2,5 s extra). Whisper pasa a base-q5_1 con 8 hilos y prompt ES: `stt_ms` medido 1,2–1,5 s (antes small: 4–5 s); el bucle completo TTS→STT del selftest da ~1,2 s de STT. El TTS Piper tarda ~1,5–6 s variables en generar antes de sonar; el texto de la respuesta aparece antes.
+- **Evidencia v7**: `VOICE_SELFTEST_OK` (`runner=real-politics-v7.exe`): reglas 4102, LLM 3/3, `audio_loop` transcripción «Por favor vengo a auditar la fuente del ayuntamiento», STT 1239 ms; UI autoplay 5 turnos. El WAV real `input_4.wav` con base-q5_1 dio «Sí, déjame pasar.» en 1355 ms; la sonda de núcleo confirma que «¿Me deja pasar?» y «Sí, déjame pasar.» avanzan a la etapa 1 sin LLM.
+
 ## STT vacío en la UI (corregido 2026-12-25)
 
 - Los WAV reales del usuario eran válidos (`input_1..4.wav`, 1,2–1,4 s) y Whisper los transcribía directamente como «Hola, ¿qué tal?», pero la app guardaba `stt_result raw=""` y mostraba «STT no entendió». Causa: en Windows `OS.execute(..., output, true)` devolvió **una sola cadena** con todos los logs y la transcripción; `_clean_whisper_output` veía una línea que empezaba por `whisper_init...` y la descartaba entera.
-- Corrección: `whisper-cli` se ejecuta con `-otxt -of <base>` y el texto se lee del `.txt` generado; si falta, el parser divide la salida combinada por `
+- Corrección: `whisper-cli` se ejecuta con `-otxt -of <base>` y el texto se lee del `.txt` generado; si falta, el parser divide la salida combinada por `
+
 `/`
 ` y filtra línea a línea. Verificado con el WAV real del usuario: `VOICE_SPIKE_STT_FILE_RESULT exit=0 ms=4419 text=Hola, ¿qué tal?`. Las pruebas de bucle usaban archivo `.txt` y por eso no detectaron este fallo de la UI; se añade el modo `RP_VOICE_STT_FILE_TEST`.
 - Con el texto ya llegando a `VoiceSpikeCore`, «Hola, ¿qué tal?» cae en saludo determinista (`skip_llm`) y responde al instante.
