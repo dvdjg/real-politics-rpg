@@ -66,6 +66,8 @@ Principio: **offline-first y un solo núcleo de simulación**. El juego base deb
 
 ## Decisiones abiertas
 
+- Estrategia de tamaño, fine-tuning y límites de los modelos locales de voz: ver [[estrategia_modelos_locales_voz|Estrategia de modelos locales de voz y diálogo]].
+
 - Transporte/backend concreto de online y autenticación (ENet/WebSocket + backend propio o Nakama).
 - Si los minijuegos comunitarios permitirán scripting aislado o solo datos declarativos en la primera versión pública.
 - Prioridad de voz por plataforma (TTS primero, luego STT; Piper vs Kokoro por gama).

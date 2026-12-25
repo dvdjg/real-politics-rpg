@@ -128,12 +128,13 @@ def install_voice() -> int:
     return 0
 
 
-def voice_environment() -> dict[str, str]:
+def voice_environment(*, force_model: bool = True) -> dict[str, str]:
     env = os.environ.copy()
-    if MODEL.is_file():
-        env["RP_VOICE_MODEL"] = str(MODEL)
-    elif FALLBACK_MODEL.is_file():
-        env["RP_VOICE_MODEL"] = str(FALLBACK_MODEL)
+    if force_model and not env.get("RP_VOICE_MODEL"):
+        if MODEL.is_file():
+            env["RP_VOICE_MODEL"] = str(MODEL)
+        elif FALLBACK_MODEL.is_file():
+            env["RP_VOICE_MODEL"] = str(FALLBACK_MODEL)
     env["RP_WHISPER_BIN"] = str(WHISPER_BIN)
     env["RP_WHISPER_MODEL"] = str(WHISPER_MODEL)
     env["RP_PIPER_BIN"] = str(PIPER_BIN)
@@ -249,7 +250,7 @@ def main() -> int:
     if args.install_voice:
         return install_voice()
     if args.play:
-        env = voice_environment()
+        env = voice_environment(force_model=False)
         selected_exe = active_exe()
         if selected_exe.is_file():
             subprocess.Popen([str(selected_exe), "--", "--voice-spike"], env=env, cwd=str(selected_exe.parent))

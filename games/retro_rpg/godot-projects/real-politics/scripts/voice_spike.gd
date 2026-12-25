@@ -197,6 +197,11 @@ func _resolve_audio_tools() -> void:
 		if str(voice.get("language", "")).to_lower().begins_with("es"):
 			_tts_voice_id = str(voice.get("id", ""))
 			break
+	if _piper_pythonpath != "":
+		var current_pythonpath := OS.get_environment("PYTHONPATH")
+		if current_pythonpath.find(_piper_pythonpath) < 0:
+			var separator := ";" if OS.get_name() == "Windows" else ":"
+			OS.set_environment("PYTHONPATH", _piper_pythonpath + (separator + current_pythonpath if current_pythonpath != "" else ""))
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
@@ -727,13 +732,14 @@ func _start_tts_job(text: String) -> void:
 		var wav_path := cache_dir.path_join(cache_key + ".wav")
 		if FileAccess.file_exists(wav_path):
 			var cached_stream: AudioStreamWAV = AudioStreamWAV.load_from_file(wav_path)
-			if cached_stream != null:
+			if cached_stream != null and cached_stream.data.size() > 0:
 				_tts_engine_last = "Piper-cache"
 				_audio_player.stream = cached_stream
 				_audio_player.play()
 				_write_session("tts_cache_hit", {"key": cache_key, "chars": text.length()})
 				_finish_busy()
 				return
+			DirAccess.remove_absolute(wav_path)
 		var text_path := work_dir.path_join("tts_text_input_%d.txt" % _tts_counter)
 		_launch_job("tts", Callable(self, "_tts_worker").bind(text, text_path, wav_path))
 	else:
@@ -746,9 +752,16 @@ func _tts_worker(text: String, text_path: String, wav_path: String) -> Dictionar
 		return {"exit_code": 1, "wav": ""}
 	file.store_string(text)
 	file.close()
-	var command := "set \"PYTHONPATH=%s\" && type \"%s\" | \"%s\" --model \"%s\" --output_file \"%s\"" % [_piper_pythonpath, text_path, _piper_bin, _piper_voice, wav_path]
 	var output: Array = []
-	var exit_code := OS.execute("cmd.exe", ["/c", command], output, true)
+	var exit_code := OS.execute(_piper_bin, ["--model", _piper_voice, "--input_file", text_path, "--output_file", wav_path], output, true)
+	if exit_code == 0:
+		var wav_file := FileAccess.open(wav_path, FileAccess.READ)
+		if wav_file == null or wav_file.get_length() <= 44:
+			exit_code = 1
+		elif wav_file != null:
+			wav_file.close()
+		if exit_code != 0 and FileAccess.file_exists(wav_path):
+			DirAccess.remove_absolute(wav_path)
 	return {"exit_code": exit_code, "wav": wav_path if exit_code == 0 else ""}
 
 func _speak_sapi(text: String) -> void:

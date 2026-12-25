@@ -61,6 +61,7 @@ La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam
 - **Selección de backend en tiempo de ejecución**: en Android intentar Hexagon HTP (según arquitectura del SoC/driver) → OpenCL Adreno → CPU; en PC/Steam Deck Vulkan → CPU (CUDA opcional). Registrar en log el backend elegido y la memoria disponible.
 - **Modelo y cuantización**: GGUF Q4/Q5; para móviles 0.5B–1.5B como rango inicial y hasta 3B en Steam Deck/PC según memoria; validar que el modelo quepa en el espacio de sesión HTP (~3,5 GB por sesión) y en RAM total de 8 GB.
 - **Gestión de modelos**: descarga bajo demanda, caché local (sandbox de la app en Android, carpeta de usuario en PC), verificación de integridad, permiso/aviso de tamaño y borrado desde ajustes.
+- **Estrategia de tamaño y fine-tuning**: no entrenar un LLM desde cero solo para ES/EN; el modelo pequeño local (0,5B–2B) resuelve voz en tiempo real y reglas/estado validan la simulación, mientras un 3B–4B queda como opción asíncrona de PC/editor y el fine-tuning QLoRA se plantea tras tener datos y evaluación. Reflexión completa en [[docs/decisions/estrategia_modelos_locales_voz|Estrategia de modelos locales de voz y diálogo]].
 
 ## Herramientas instaladas y pendientes
 
