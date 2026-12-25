@@ -10,6 +10,8 @@ status: "reference"
 
 Leer en este orden: `AGENTS.md`, `README.md`, este `dev/HANDOFF.md`, `dev/cpp.md`, `dev/mcp.md`, `dev/godot.md`, `dev/android.md`, y los roadmaps `roadmaps/roadmap_general.md` y `roadmaps/roadmap_motor_ia_local_android_steamdeck.md`. Para el diseño de simulación, `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md` y `games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia.md`.
 
+Para abrir varios hilos/agentes en paralelo, leer `dev/parallel_briefing.md` (estado, frentes, rutas a reclamar y comandos de coordinación).
+
 ## Estado en una frase (2026-12-24)
 
 Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo compilación/export Android preparados; núcleo nativo en **C++20** vía GDExtension; `llama.cpp` compilado en Windows y enlazado al wrapper C++/GDExtension detrás de `LLMBackend`; MCP de Godot, Godot AI y Blender configurados y verificados por handshake; dos skills locales creadas. Dirección visual confirmada (2026-12-24): **isométrico/pseudo-3D** con edificios, exteriores e interiores, fácil de manejar en táctil Android, iluminación tradicional **sin cel-shading** y figuras graciosas ligeramente infantilizadas; decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`. Utility LAN `\\LEGION\Legion-IA` (ComfyUI/Ollama) documentada y verificada en `dev/legion_ia.md`. Pendiente principal: Fase 5 Android (llama.cpp arm64 + dispositivo Ayn Thor), cerrar el pipeline de simulación/mundo y reiniciar las apps para activar addons/MCP en la interfaz.
