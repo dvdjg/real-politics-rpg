@@ -717,9 +717,20 @@ func _start_tts_job(text: String) -> void:
 		_busy_kind = "tts"
 		_tts_counter += 1
 		var work_dir := ProjectSettings.globalize_path("user://voice_spike")
-		DirAccess.make_dir_recursive_absolute(work_dir)
+		var cache_dir := work_dir.path_join("tts_cache")
+		DirAccess.make_dir_recursive_absolute(cache_dir)
+		var cache_key := (text + "|" + _piper_voice).sha256_text()
+		var wav_path := cache_dir.path_join(cache_key + ".wav")
+		if FileAccess.file_exists(wav_path):
+			var cached_stream: AudioStreamWAV = AudioStreamWAV.load_from_file(wav_path)
+			if cached_stream != null:
+				_tts_engine_last = "Piper-cache"
+				_audio_player.stream = cached_stream
+				_audio_player.play()
+				_write_session("tts_cache_hit", {"key": cache_key, "chars": text.length()})
+				_finish_busy()
+				return
 		var text_path := work_dir.path_join("tts_text_input_%d.txt" % _tts_counter)
-		var wav_path := work_dir.path_join("tts_output_%d.wav" % _tts_counter)
 		_launch_job("tts", Callable(self, "_tts_worker").bind(text, text_path, wav_path))
 	else:
 		_speak_sapi(text)
@@ -775,6 +786,8 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 	if kind == "tts":
 		var result: Dictionary = result_value if result_value is Dictionary else {}
 		var wav_path := str(result.get("wav", ""))
+		if int(result.get("exit_code", 1)) != 0 and wav_path != "" and FileAccess.file_exists(wav_path):
+			DirAccess.remove_absolute(wav_path)
 		if int(result.get("exit_code", 1)) == 0 and wav_path != "" and FileAccess.file_exists(wav_path):
 			var stream: AudioStreamWAV = AudioStreamWAV.load_from_file(wav_path)
 			if stream != null:

@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <string>
+#include <vector>
 
 struct llama_model;
 struct llama_context;
@@ -26,6 +27,8 @@ class NativeLlamaBackend : public godot::RefCounted {
 	const llama_vocab *vocab_ = nullptr;
 	std::string model_path_;
 	std::string last_error_;
+	std::vector<int32_t> cached_prompt_tokens_;
+	int32_t last_reused_tokens_ = 0;
 	int32_t context_size_ = 0;
 	bool backend_initialized_ = false;
 	bool cancelled_ = false;

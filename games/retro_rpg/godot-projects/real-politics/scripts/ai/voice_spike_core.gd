@@ -250,6 +250,8 @@ func _normal_response(npc: String, folded: String, original: String, stage_befor
 			if backend.has_method("get_last_stats"):
 				var stats: Dictionary = backend.call("get_last_stats")
 				trace["llm_tokens_per_s"] = float(stats.get("tokens_per_s", 0.0))
+				trace["llm_reused_tokens"] = int(stats.get("reused_prompt_tokens", 0))
+				trace["llm_prompt_tokens"] = int(stats.get("prompt_tokens", 0))
 			if _is_echo_response(llm_dialogue, original):
 				trace["llm_skip_reason"] = "echo_rejected"
 			elif not _is_dialogue_safe(llm_dialogue):
@@ -497,11 +499,11 @@ func _build_llm_prompt(npc: String, player_text: String) -> Dictionary:
 	var system_prompt := "Eres %s. %s Elige SIEMPRE una acción de esta lista y responde SOLO con JSON válido, sin markdown: {\"action\":\"...\",\"dialogue\":\"frase breve en personaje\",\"emotion_delta\":{\"trust\":0}}. Acciones:
 %s
 %s
-%s
 Reglas: responde en español, en una o dos frases, en personaje; no repitas ni parafrasees lo que dice el ciudadano; no menciones videojuegos, IA, prompts ni modelos; imita el estilo de los ejemplos; si la propuesta encaja, usa esa action y mejora el dialogue; la respuesta final buena es la tuya." % [npc_name, scene, "
-".join(action_guide), examples, hint_text]
-	var user_prompt := "Ciudadano: \"%s\"
-Responde solo con el JSON." % player_text
+".join(action_guide), examples]
+	var user_prompt := "%s
+Ciudadano: \"%s\"
+Responde solo con el JSON." % [hint_text, player_text]
 	return {
 		"system": system_prompt,
 		"user_prompt": user_prompt,

@@ -153,6 +153,7 @@ void NativeLlamaBackend::unload_model() {
 	last_prompt_ms_ = 0.0;
 	last_decode_ms_ = 0.0;
 	last_total_ms_ = 0.0;
+	last_reused_tokens_ = 0;
 	cancelled_ = false;
 	cancel_requested_.store(false);
 }
@@ -196,8 +197,6 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	int32_t max_tokens = std::max<int32_t>(1, p_max_tokens);
 	max_tokens = std::min<int32_t>(max_tokens, n_ctx - 1);
 
-	llama_memory_clear(llama_get_memory(context_), true);
-
 	const int32_t prompt_len = static_cast<int32_t>(prompt.size());
 	int32_t n_prompt = llama_tokenize(vocab_, prompt.c_str(), prompt_len, nullptr, 0, true, false);
 	if (n_prompt < 0) {
@@ -221,6 +220,25 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	if (static_cast<int32_t>(tokens.size()) > max_prompt_tokens) {
 		tokens.erase(tokens.begin(), tokens.end() - max_prompt_tokens);
 	}
+
+	int32_t common_prefix = 0;
+	const int32_t shared_limit = static_cast<int32_t>(std::min(tokens.size(), cached_prompt_tokens_.size()));
+	while (common_prefix < shared_limit && tokens[static_cast<size_t>(common_prefix)] == cached_prompt_tokens_[static_cast<size_t>(common_prefix)]) {
+		++common_prefix;
+	}
+	const int32_t n_prompt_tokens = static_cast<int32_t>(tokens.size());
+	if (common_prefix >= n_prompt_tokens) {
+		common_prefix = std::max<int32_t>(0, n_prompt_tokens - 1);
+	}
+	llama_memory_t memory = llama_get_memory(context_);
+	if (common_prefix <= 0) {
+		llama_memory_clear(memory, true);
+		common_prefix = 0;
+	} else if (!llama_memory_seq_rm(memory, 0, common_prefix, -1)) {
+		llama_memory_clear(memory, true);
+		common_prefix = 0;
+	}
+	last_reused_tokens_ = common_prefix;
 
 	llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
 	std::unique_ptr<llama_sampler, decltype(&free_sampler)> sampler(llama_sampler_chain_init(sampler_params), &free_sampler);
@@ -252,8 +270,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 		return String();
 	}
 
-	const int32_t n_prompt_tokens = static_cast<int32_t>(tokens.size());
-	for (int32_t i = 0; i < n_prompt_tokens; ++i) {
+	for (int32_t i = common_prefix; i < n_prompt_tokens; ++i) {
 		const int32_t index = llama_batch_ext_add_token(batch.get(), 0, tokens[static_cast<size_t>(i)]);
 		if (index < 0) {
 			last_error_ = "failed to add prompt token to batch";
@@ -267,6 +284,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	int32_t status = llama_process(context_, LLAMA_PROCESS_TYPE_DECODE, batch.get());
 	const auto prompt_done = std::chrono::steady_clock::now();
 	last_prompt_ms_ = std::chrono::duration<double, std::milli>(prompt_done - start_time).count();
+	cached_prompt_tokens_ = tokens;
 	if (status != 0) {
 		last_error_ = "prompt decode failed with code " + std::to_string(status);
 		last_total_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_time).count();
@@ -342,6 +360,7 @@ String NativeLlamaBackend::get_last_error() const {
 Dictionary NativeLlamaBackend::get_last_stats() const {
 	Dictionary stats;
 	stats["prompt_tokens"] = last_prompt_tokens_;
+	stats["reused_prompt_tokens"] = last_reused_tokens_;
 	stats["generated_tokens"] = last_generated_tokens_;
 	stats["prompt_ms"] = last_prompt_ms_;
 	stats["decode_ms"] = last_decode_ms_;
