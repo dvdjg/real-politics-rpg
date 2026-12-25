@@ -19,6 +19,7 @@ $required = @(
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\agent_decision_cycle.gd",
   "games\retro_rpg\godot-projects\real-politics\scripts\ai\director_agent.gd",
   "dev\HANDOFF.md",
+  "dev\parallel_briefing.md",
   "dev\android.md",
   "dev\cloudflare.md",
   "dev\cpp.md",
