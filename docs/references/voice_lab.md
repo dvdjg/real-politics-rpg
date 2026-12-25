@@ -31,7 +31,7 @@ El panel derecho de `scn_voice_lab.tscn` muestra la ficha extensa, el estado act
 - Modelo por defecto: **Qwen2.5-1.5B-Instruct Q4_K_M** (1.117.320.736 bytes, SHA-256 `6a1a2eb6…e434e9407e`; Apache-2.0; GGUF ignorado en `builds/models/`; manifiesto `voice_lab_manifest.json` y licencia `Qwen2.5-1.5B-Instruct-GGUF.LICENSE` en `games/retro_rpg/assets_src/models/`). Alternativas: Qwen3-1.7B-Q4_K_M y Qwen2.5-0.5B; `RP_VOICE_MODEL` permite forzar otro GGUF. En el lab: contexto **3072**, 160 tokens de chat (192 en turno autónomo), 8 hilos, temperatura 0.35 y sampler con top_k 20, top_p 0.80 y penalización de repetición 1.12. La sonda de RSS de Qwen2.5-1.5B a 3072 está pendiente (la de Qwen3-1.7B a 1024 fue 2.058 MB RSS). `NativeLlamaBackend` tokeniza con `parse_special=true` para que ChatML y los tokens de fin de turno funcionen. Criterio de tamaño, fine-tuning y límites en `games/retro_rpg/docs/decisions/estrategia_modelos_locales_voz.md`.
 - Archivos: `scripts/voice_lab.gd`, `scenes/scn_voice_lab.tscn`, `scripts/ai/voice_lab_profiles.gd`, `scripts/ai/voice_lab_engine.gd`, `tests/voice_lab_autotest.gd`. `phase2_scene.gd` abre el laboratorio con `real-politics.exe -- --voice-spike` (el banco antiguo sigue en `--voice-spike-legacy`).
 - Sesiones: `user://voice_lab/sessions/session_*.jsonl` (turnos, autonomía, STT/TTS); informes `user://voice_lab/voice_lab_*.json`.
-- Lanzador: `python scripts/tools/voice_spike_pc.py --play` (la app abre el laboratorio; el selftest clásico usa el modo legacy).
+- Lanzador: `python scripts/tools/voice_spike_pc.py --play` (la app abre el laboratorio y activa su ventana en primer plano; en Windows fuerza `SW_SHOWNORMAL` y `AppActivate` por PID; el selftest clásico usa el modo legacy).
 
 ## Pruebas
 

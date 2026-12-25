@@ -298,6 +298,90 @@ def run_hardware_mode(godot: Path, mode_env: str, marker_ok: str, marker_fail: s
     return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": markers[-8:]}
 
 
+
+def bring_window_to_front(process: subprocess.Popen, timeout: float = 8.0) -> dict:
+    """Intenta restaurar y activar la ventana recién lanzada (Windows)."""
+    if os.name != "nt":
+        return {"focused": False, "reason": "non_windows"}
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.BringWindowToTop.argtypes = [wintypes.HWND]
+    user32.BringWindowToTop.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+    user32.AttachThreadInput.restype = wintypes.BOOL
+    kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+    try:
+        user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+        user32.AllowSetForegroundWindow.restype = wintypes.BOOL
+    except AttributeError:
+        pass
+
+    found: list[int] = []
+
+    def callback(hwnd, _lparam):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == process.pid and user32.IsWindowVisible(hwnd):
+            found.append(int(hwnd))
+            return False
+        return True
+
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(callback)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and not found and process.poll() is None:
+        user32.EnumWindows(enum_proc, 0)
+        if not found:
+            time.sleep(0.12)
+    if not found:
+        return {"focused": False, "reason": "window_not_found"}
+    hwnd = wintypes.HWND(found[0])
+    try:
+        user32.AllowSetForegroundWindow(0xFFFFFFFF)
+    except Exception:
+        pass
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.BringWindowToTop(hwnd)
+    user32.SetForegroundWindow(hwnd)
+    if user32.GetForegroundWindow() != hwnd:
+        fg = user32.GetForegroundWindow()
+        fg_pid = wintypes.DWORD()
+        fg_thread = user32.GetWindowThreadProcessId(fg, ctypes.byref(fg_pid)) if fg else 0
+        cur_thread = kernel32.GetCurrentThreadId()
+        if fg_thread and fg_thread != cur_thread:
+            user32.AttachThreadInput(cur_thread, fg_thread, True)
+            user32.ShowWindow(hwnd, 9)
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+            user32.AttachThreadInput(cur_thread, fg_thread, False)
+        if user32.GetForegroundWindow() != hwnd:
+            try:
+                user32.SwitchToThisWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
+                user32.SwitchToThisWindow(hwnd, True)
+            except Exception:
+                pass
+    if user32.GetForegroundWindow() != hwnd:
+        try:
+            script = f"$sh=New-Object -ComObject WScript.Shell; if ($sh.AppActivate({process.pid})) {{ exit 0 }} else {{ exit 1 }}"
+            activated = subprocess.run(["powershell.exe", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=6)
+            if activated.returncode == 0:
+                time.sleep(0.2)
+        except Exception:
+            pass
+    return {"focused": int(user32.GetForegroundWindow() or 0) == found[0], "hwnd": found[0], "pid": process.pid}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install-voice", action="store_true")
@@ -315,12 +399,22 @@ def main() -> int:
     if args.play:
         env = voice_environment(force_model=False, prefer_quality_stt=True)
         selected_exe = active_exe()
+        startupinfo = None
+        if os.name == "nt":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = 1  # SW_SHOWNORMAL
         if selected_exe.is_file():
-            subprocess.Popen([str(selected_exe), "--", "--voice-spike"], env=env, cwd=str(selected_exe.parent))
-            print(f"VOICE_SPIKE_PLAY exe={selected_exe}")
+            command = [str(selected_exe), "--", "--voice-spike"]
+            cwd = str(selected_exe.parent)
+            label = f"exe={selected_exe}"
         else:
-            subprocess.Popen([str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_lab.tscn"], env=env, cwd=str(ROOT))
-            print("VOICE_SPIKE_PLAY godot_proyecto")
+            command = [str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_lab.tscn"]
+            cwd = str(ROOT)
+            label = "godot_proyecto"
+        process = subprocess.Popen(command, env=env, cwd=cwd, startupinfo=startupinfo)
+        focus = bring_window_to_front(process)
+        print(f"VOICE_SPIKE_PLAY {label} pid={process.pid} focus={focus.get('focused')}")
         return 0
     if not args.selftest:
         parser.print_help()
