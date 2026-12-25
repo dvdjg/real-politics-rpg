@@ -139,6 +139,8 @@ static func _topic_instruction(id: String, user_text: String) -> String:
 			return "El jugador está corrigiendo acto por acta. Acepta la corrección como Marcelino y pregunta de qué sesión o asunto es el acta."
 		if talks_acta:
 			return "El jugador pide o menciona un acta o documento. Responde a eso como Marcelino, sin sacar otros temas."
+		if _matches_terms(keywords, ["ofrece", "ofrecer", "ayuda", "ayudar"]):
+			return "El jugador te saluda y te pregunta qué se te ofrece o se ofrece a ayudarte. No repitas su pregunta; reacciona con extrañeza y responde que tú estás en tu puesto y que él diga qué quiere."
 		if talks_source:
 			return "El jugador está investigando o preguntando por la fuente. Responde a eso en personaje, con evasiva o desconfianza; no preguntes por actas, papeles ni otros asuntos que no haya mencionado."
 		if _matches_terms(keywords, ["amigo", "pueblo", "conoces", "pequenos", "jugamos"]):
@@ -155,6 +157,7 @@ static func _chat_examples(id: String, user_text: String = "") -> String:
 		"marcelino":
 			entries = [
 				["Hola, Marcelino.", "Buenos días. ¿Qué se le ofrece?", []],
+				["Hola, Marcelino. ¿Qué se le ofrece?", "Buenos días. ¿Usted ofreciéndome ayuda? Yo estoy en mi puesto. Diga qué quiere.", ["ofrece", "ofrecer", "ayuda", "ayudar"]],
 				["Buenos días, ¿cómo te llamas?", "Buenos días. Marcelino, el conserje. ¿Y usted?", ["llamas", "llama", "nombre"]],
 				["Soy amigo del pueblo, ¿me conoces?", "No me suena su cara. ¿Cómo dice que se llama?", ["amigo", "pueblo", "conoces", "pequenos", "jugamos"]],
 				["Necesito un acta del ayuntamiento.", "¿Un acta? ¿De qué sesión o de qué asunto?", ["acta", "acto", "documento", "papel", "archivo"]],

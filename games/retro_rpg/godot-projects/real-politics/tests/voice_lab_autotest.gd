@@ -77,6 +77,9 @@ Hola, vecino."
 	var greeting_prompt := engine.build_chat_prompt("marcelino", "Hola, Marcelino.")
 	if str(greeting_prompt.get("system", "")).to_lower().find("acta") >= 0:
 		errors.append("saludo contamina el prompt con acta")
+	var offer_prompt := engine.build_chat_prompt("marcelino", "Hola, Marcelino. ¿Qué se le ofrece?")
+	if str(offer_prompt.get("system", "")).find("ofreciéndome ayuda") < 0 or str(offer_prompt.get("system", "")).find("No repitas su pregunta") < 0:
+		errors.append("escena de ofrecer ayuda sin reacción en personaje")
 	var source_prompt := engine.build_chat_prompt("marcelino", "Estoy investigando lo de la fuente.")
 	if str(source_prompt.get("system", "")).find("cajón 4") >= 0:
 		errors.append("prompt de fuente filtra el cajón 4")
