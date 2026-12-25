@@ -20,11 +20,19 @@ func _initialize() -> void:
 				errors.append("%s dossier sin %s" % [id, section])
 		engine.select_context(id)
 		var prompt := engine.build_chat_prompt(id, "Hola, ¿qué tal?")
-		if str(prompt.get("system", "")).find(str(info.get("name", ""))) < 0 or str(prompt.get("user_prompt", "")).find("Hola, ¿qué tal?") < 0:
-			errors.append("%s prompt incompleto" % id)
-		for section in ["FICHA Y CONTEXTO COMPLETO", "ESTADO ACTUAL", "HISTORIAL RECIENTE"]:
-			if str(prompt.get("system", "")).find(section) < 0:
-				errors.append("%s prompt sin %s" % [id, section])
+		var prompt_system := str(prompt.get("system", ""))
+		var prompt_user := str(prompt.get("user_prompt", ""))
+		if prompt_user.find("Hola, ¿qué tal?") < 0:
+			errors.append("%s prompt sin texto del jugador" % id)
+		if id == "modelo":
+			if prompt_system.find("asistente de IA local") < 0:
+				errors.append("modelo sin instrucción de asistente")
+		else:
+			if prompt_system.find(str(info.get("name", ""))) < 0:
+				errors.append("%s prompt sin nombre" % id)
+			for section in ["FICHA Y CONTEXTO COMPLETO", "ESTADO ACTUAL", "HISTORIAL RECIENTE", "CÓMO RESPONDER AHORA", "EJEMPLOS DE TU VOZ"]:
+				if prompt_system.find(section) < 0:
+					errors.append("%s prompt sin %s" % [id, section])
 	engine.select_context("marcelino")
 	engine.record_exchange("marcelino", "¿Me deja pasar?", "Está bien, pase.")
 	if engine.history_lines("marcelino").find("¿Me deja pasar?") < 0:
@@ -35,6 +43,26 @@ func _initialize() -> void:
 	var applied := engine.apply_autonomous_result("marcelino", "{\"action\":\"move\",\"location\":\"Tasca de la plaza\",\"activity\":\"tomar un café\",\"thought\":\"Voy a hablar con Roque.\",\"dialogue\":\"\"}")
 	if str(applied.get("location", "")) != "Tasca de la plaza" or str(engine.state("marcelino").get("location", "")) != "Tasca de la plaza":
 		errors.append("turno autónomo no actualizó ubicación")
+	var applied_text := engine.apply_autonomous_result("marcelino", "action: move
+location: Tasca de la plaza
+activity: tomar un café
+thought: Voy a hablar con Roque.
+dialogue:")
+	if str(applied_text.get("location", "")) != "Tasca de la plaza" or not bool(applied_text.get("parsed", false)):
+		errors.append("turno autónomo no parsea líneas clave: valor")
+	var open_think := String.chr(60) + "think" + String.chr(62)
+	var close_think := String.chr(60) + "/think" + String.chr(62)
+	var raw_think := " " + open_think + "
+
+razonamiento privado
+
+" + close_think + "
+
+Hola, vecino."
+	if NativeLLMBackend.clean_free_text(raw_think) != "Hola, vecino.":
+		errors.append("clean_free_text deja etiquetas de razonamiento")
+	if VoiceLabEngine.strip_speaker_prefix("Marcelino", "Marcelino: Hola, vecino.") != "Hola, vecino.":
+		errors.append("strip_speaker_prefix no limpia el nombre")
 	if errors.is_empty():
 		print("VOICE_LAB_AUTOTEST_OK profiles=5 contexts=5 dossier_sections=ok prompt=ok autonomous_move=ok")
 		quit(0)

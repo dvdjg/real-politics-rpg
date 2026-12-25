@@ -1,0 +1,23 @@
+{
+  "id": "qwen2.5-1.5b-instruct-q4_k_m",
+  "purpose": "Modelo por defecto del laboratorio de voces PC para conversación natural de NPC, Amo del Calabozo y modelo directo",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "size_bytes": 1117320736,
+  "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "license": "Apache-2.0",
+  "license_file": "games/retro_rpg/assets_src/models/Qwen2.5-1.5B-Instruct-GGUF.LICENSE",
+  "local_path_ignored": "builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "origin_note": "GGUF local ya presente en builds/models; no se registró URL ni revisión de cuantización en esta sesión. Se conserva la licencia Apache-2.0 de la familia Qwen2.5.",
+  "alternatives": [
+    {
+      "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+      "manifest": "games/retro_rpg/assets_src/models/voice_llm_manifest.json"
+    },
+    {
+      "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "manifest": "games/retro_rpg/assets_src/models/phase5_llm_manifest.json"
+    }
+  ],
+  "notes": "El laboratorio usa contexto 3072, 160 tokens de chat (192 en turno autónomo), 8 hilos, temperatura 0.35 y sampler con top_k 20, top_p 0.80 y penalización de repetición 1.12. Qwen3-1.7B queda como alternativa forzable con RP_VOICE_MODEL; Qwen2.5-3B se descartó por memoria/latencia. El GGUF no se versiona; la medición de RSS a contexto 3072 y la prueba en Ayn Thor/Steam Deck siguen pendientes."
+}

@@ -16,7 +16,7 @@ Documentación de referencia descargada o copiada al repositorio para consulta o
 | `local_llm_phase5.md` | Pruebas Fase 5 (llama.cpp + Qwen2.5-0.5B-Instruct Q4_K_M + contrato JSON C++20, 2026-12-24) | Modelo/licencia, gramática GBNF, `NativeDecisionContract`, métricas PC (10/10 JSON, ~21 t/s, ~670 MB RSS) y pendiente Android. |
 | `pc_native_app.md` | App nativa PC (preset Windows Desktop, `phase6_pc_export.py`, HUD/ticks y LLM local, 2026-12-24) | Exportación `.exe` verificada, `PC_APP_SMOKE_OK ... backend=llm`, ChatML+GBNF en juego, capturas y límites PC. |
 | `voice_spike_pc.md` | Spike de voz PC Fase 6 «El expediente de la fuente vacía» (2026-12-24) | Trama de prueba no canónica, guardrails/caos, inspector LLM, Whisper.cpp+Piper, matriz de 4102 comprobaciones, bucle TTS→STT y lanzador Windows. |
-| `voice_lab.md` | Laboratorio de voces: fichas completas, contextos de quest, Amo y autonomía (2026-12-25) | Fichas psicológicas visibles y prompts completos para Marcelino, Nieves, Roque, Amo y modelo directo; chat libre, turnos autónomos, Qwen3-1.7B y autoplay de la build exportada. |
+| `voice_lab.md` | Laboratorio de voces: fichas completas, contextos de quest, Amo y autonomía (2026-12-25) | Fichas psicológicas visibles y prompts con ejemplos para Marcelino, Nieves, Roque, Amo y modelo directo; chat libre, turnos autónomos, Qwen2.5-1.5B por defecto (Qwen3-1.7B alternativo), limpieza de razonamiento y autoplay de la build exportada. |
 
 ## APIs y herramientas consultadas localmente
 

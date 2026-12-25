@@ -77,6 +77,10 @@ func _ready() -> void:
 	_engine = VoiceLabEngine.new()
 	_active_id = _engine.active_id
 	_model_path = _resolve_file(["RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
+		OS.get_user_data_dir().path_join("models/qwen2.5-1.5b-instruct-q4_k_m.gguf"),
+		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
 		OS.get_user_data_dir().path_join("models/Qwen3-1.7B-Q4_K_M.gguf"),
 		ProjectSettings.globalize_path("res://../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
@@ -343,7 +347,7 @@ func _build_ui() -> void:
 	options_row.add_child(_tts_toggle)
 	_prov_voice_toggle = CheckButton.new()
 	_prov_voice_toggle.text = "Voz rápida provisional (SAPI)"
-	_prov_voice_toggle.button_pressed = true
+	_prov_voice_toggle.button_pressed = false
 	options_row.add_child(_prov_voice_toggle)
 	var direct_note := Label.new()
 	direct_note.text = "Chat libre: el LLM lee la ficha completa, historial y estado; Turno autónomo usa el LLM como cerebro del NPC."
@@ -467,7 +471,7 @@ func _render_transcript() -> void:
 			"player":
 				parts.append("[color=#f0d264]Tú → %s:[/color] %s\n" % [str(entry.get("target", "")), str(entry.get("text", ""))])
 			"provisional":
-				parts.append("[color=#d9b8ff]%s (rápido):[/color] [color=#c9a7ff]%s[/color]\n" % [str(entry.get("name", "")), str(entry.get("text", ""))])
+				parts.append("[color=#d9b8ff]%s (provisional):[/color] [color=#c9a7ff]%s[/color]\n" % [str(entry.get("name", "")), str(entry.get("text", ""))])
 			"turn":
 				parts.append("[color=#7fd6a4]%s:[/color] %s\n" % [str(entry.get("name", "")), str(entry.get("text", ""))])
 	_transcript.text = "".join(parts)
@@ -577,10 +581,10 @@ func _launch_job(kind: String, callable: Callable) -> void:
 		_refresh_dossier()
 
 func _chat_worker(system_prompt: String, user_prompt: String) -> Dictionary:
-	return _backend.chat_free(system_prompt, user_prompt, 128, 0.35, 1234)
+	return _backend.chat_free(system_prompt, user_prompt, 160, 0.35, 1234)
 
 func _auto_worker(system_prompt: String, user_prompt: String) -> Dictionary:
-	return _backend.chat_free(system_prompt, user_prompt, 144, 0.2, 4321)
+	return _backend.chat_free(system_prompt, user_prompt, 192, 0.25, 4321)
 
 func _submit_text(raw_text: String) -> void:
 	if _busy:
@@ -652,8 +656,8 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 		var result: Dictionary = result_value if result_value is Dictionary else {}
 		var info := _engine.profile(_pending_id)
 		var name := str(info.get("name", _pending_id))
-		if bool(result.get("ok", false)):
-			var reply := str(result.get("text", "")).strip_edges()
+		var reply := VoiceLabEngine.strip_speaker_prefix(name, str(result.get("text", ""))) if bool(result.get("ok", false)) else ""
+		if bool(result.get("ok", false)) and reply != "":
 			var stats: Dictionary = result.get("stats", {}) if result.get("stats", {}) is Dictionary else {}
 			_last_llm_ms = int(result.get("ms", 0))
 			_last_reused_tokens = int(stats.get("reused_prompt_tokens", 0))
@@ -667,6 +671,8 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 			_start_tts_job(reply)
 		else:
 			var error_text := str(result.get("error", "error_desconocido"))
+			if bool(result.get("ok", false)):
+				error_text = "empty_response"
 			_replace_provisional(name, "[El cerebro del personaje no pudo responder: %s]" % error_text)
 			_refresh_dossier()
 			_set_busy(false)

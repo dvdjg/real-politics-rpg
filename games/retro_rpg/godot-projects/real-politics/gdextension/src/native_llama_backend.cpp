@@ -258,8 +258,9 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	if (p_temperature <= 0.0) {
 		llama_sampler_chain_add(sampler.get(), llama_sampler_init_greedy());
 	} else {
-		llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(40));
-		llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.95f, 1));
+		llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(llama_vocab_n_tokens(vocab_), 64, 1.12f, 0.0f, 0.0f));
+		llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(20));
+		llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.80f, 1));
 		llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(static_cast<float>(p_temperature)));
 		llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(static_cast<uint32_t>(p_seed)));
 	}

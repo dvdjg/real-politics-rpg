@@ -62,11 +62,29 @@ func chat_free(system_prompt: String, user_prompt: String, p_max_tokens: int = 1
 	var start_ms := Time.get_ticks_msec()
 	var raw := str(_native.call("generate", chat_prompt, p_max_tokens, p_temperature, p_seed, ""))
 	var elapsed := Time.get_ticks_msec() - start_ms
-	var text := raw.replace("<|im_end|>", "").replace("<|endoftext|>", "").replace("<|im_start|>", "")
-	text = text.replace("", "").replace("", "").replace("thinking", "").strip_edges()
+	var text := clean_free_text(raw)
 	if text == "":
 		return {"ok": false, "error": "empty_response", "raw": raw, "ms": elapsed, "stats": get_last_stats()}
 	return {"ok": true, "text": text, "raw": raw, "ms": elapsed, "stats": get_last_stats()}
+
+static func clean_free_text(raw: String) -> String:
+	var crlf := String.chr(13) + String.chr(10)
+	var text := raw.replace(crlf, String.chr(10)).replace(String.chr(13), String.chr(10))
+	var open_tag := "<think>"
+	var close_tag := "</think>"
+	while true:
+		var start := text.find(open_tag)
+		if start < 0:
+			break
+		var finish := text.find(close_tag, start + open_tag.length())
+		if finish < 0:
+			text = text.substr(0, start)
+			break
+		text = text.substr(0, start) + text.substr(finish + close_tag.length())
+	text = text.replace(open_tag, "").replace(close_tag, "")
+	for marker in ["<|im_end|>", "<|endoftext|>", "<|im_start|>", "<|im_start|>assistant", "<|assistant|>", "</s>", "/no_think"]:
+		text = text.replace(marker, "")
+	return text.strip_edges()
 
 func request_director_actions(prompt: Dictionary) -> Dictionary:
 	if not is_available():

@@ -135,6 +135,8 @@ $required = @(
   "games\retro_rpg\godot-projects\real-politics\scenes\scn_voice_lab.tscn",
   "games\retro_rpg\godot-projects\real-politics\tests\voice_lab_autotest.gd",
   "docs\references\voice_lab.md",
+  "games\retro_rpg\assets_src\models\voice_lab_manifest.json",
+  "games\retro_rpg\assets_src\models\Qwen2.5-1.5B-Instruct-GGUF.LICENSE",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\manifest.json",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\profiles.json",
   "games\retro_rpg\godot-projects\real-politics\data\lore_npcs\bonifacio.md",
