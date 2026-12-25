@@ -55,10 +55,10 @@ func request_decision(prompt: Dictionary) -> Dictionary:
 		return {"ok": false, "error": str(validated.get("error", "invalid_decision")), "raw": raw}
 	return {"ok": true, "decision": validated.get("decision", {})}
 
-func chat_free(system_prompt: String, user_prompt: String, p_max_tokens: int = 192, p_temperature: float = 0.3, p_seed: int = 1234) -> Dictionary:
+func chat_free(system_prompt: String, user_prompt: String, p_max_tokens: int = 192, p_temperature: float = 0.3, p_seed: int = 1234, p_history: Array = []) -> Dictionary:
 	if not is_available():
 		return {"ok": false, "error": "native_model_not_loaded"}
-	var chat_prompt := _format_raw_chat_prompt(system_prompt, user_prompt)
+	var chat_prompt := _format_raw_chat_prompt(system_prompt, user_prompt, p_history)
 	var start_ms := Time.get_ticks_msec()
 	var raw := str(_native.call("generate", chat_prompt, p_max_tokens, p_temperature, p_seed, ""))
 	var elapsed := Time.get_ticks_msec() - start_ms
@@ -240,7 +240,7 @@ func _build_director_grammar(prompt: Dictionary) -> String:
 	])))
 	return "\n".join(lines) + "\n"
 
-func _format_raw_chat_prompt(system_prompt: String, user_prompt: String) -> String:
+func _format_raw_chat_prompt(system_prompt: String, user_prompt: String, history: Array = []) -> String:
 	var effective_user := user_prompt
 	var effective_system := system_prompt
 	if _model_path.to_lower().contains("qwen3"):
@@ -249,12 +249,26 @@ func _format_raw_chat_prompt(system_prompt: String, user_prompt: String) -> Stri
 		if not effective_user.ends_with("/no_think"):
 			effective_user += "
 /no_think"
-	return "<|im_start|>system
-%s<|im_end|>
-<|im_start|>user
-%s<|im_end|>
-<|im_start|>assistant
-" % [effective_system, effective_user]
+	var parts: Array[String] = ["<|im_start|>system"]
+	parts.append(effective_system)
+	parts.append("<|im_end|>")
+	for entry in history:
+		if not (entry is Dictionary):
+			continue
+		var role := str((entry as Dictionary).get("role", "")).strip_edges().to_lower()
+		var content := str((entry as Dictionary).get("content", "")).strip_edges()
+		if (role != "user" and role != "assistant") or content == "":
+			continue
+		parts.append("<|im_start|>" + role)
+		parts.append(content)
+		parts.append("<|im_end|>")
+	parts.append("<|im_start|>user")
+	parts.append(effective_user)
+	parts.append("<|im_end|>")
+	parts.append("<|im_start|>assistant")
+	parts.append("")
+	return "
+".join(parts)
 
 func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 	var allowed_actions := PackedStringArray()

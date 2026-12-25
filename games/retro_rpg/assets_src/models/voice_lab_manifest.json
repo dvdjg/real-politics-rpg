@@ -1,6 +1,6 @@
 {
   "id": "qwen2.5-1.5b-instruct-q4_k_m",
-  "purpose": "Modelo por defecto del laboratorio de voces PC para conversación natural de NPC, Amo del Calabozo y modelo directo",
+  "purpose": "Alternativa rápida del laboratorio de voces PC (Qwen3-1.7B es el modelo por defecto desde 2026-12-25)",
   "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
   "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
   "size_bytes": 1117320736,
@@ -19,5 +19,6 @@
       "manifest": "games/retro_rpg/assets_src/models/phase5_llm_manifest.json"
     }
   ],
-  "notes": "El laboratorio usa contexto 3072, 160 tokens de chat (192 en turno autónomo), 8 hilos, temperatura 0.35 y sampler con top_k 20, top_p 0.80 y penalización de repetición 1.12. Qwen3-1.7B queda como alternativa forzable con RP_VOICE_MODEL; Qwen2.5-3B se descartó por memoria/latencia. El GGUF no se versiona; la medición de RSS a contexto 3072 y la prueba en Ayn Thor/Steam Deck siguen pendientes."
+  "notes": "Qwen2.5-1.5B-Instruct Q4_K_M se usa con RP_VOICE_MODEL o como alternativa al modelo por defecto Qwen3-1.7B. El laboratorio usa contexto 3072, 160 tokens de chat (192 en turno autónomo), 8 hilos, temperatura 0.35, sampler top_k 20/top_p 0.80/penalización 1.12 y ChatML multiturno con historial real. Qwen2.5-3B se descartó por memoria/latencia. El GGUF no se versiona; la medición de RSS a 3072 y la prueba en Ayn Thor/Steam Deck siguen pendientes.",
+  "default_model": "Qwen3-1.7B-Q4_K_M.gguf (manifest voice_llm_manifest.json)"
 }

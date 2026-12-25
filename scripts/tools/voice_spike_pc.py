@@ -270,11 +270,11 @@ def run_lab_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     output = (result.stdout or "") + (result.stderr or "")
     lines = [line for line in output.splitlines() if line.startswith("VOICE_LAB_")]
     tts_ok = len(sizes) >= 3 and not bad
-    model_ok = "model=qwen2.5-1.5b-instruct-q4_k_m.gguf" in output
+    model_ok = "model=Qwen3-1.7B-Q4_K_M.gguf" in output
     if not tts_ok:
         lines.append(f"TTS_FRESH_FAIL wavs={len(sizes)} bad={','.join(bad[:4])}")
     if not model_ok:
-        lines.append("LAB_MODEL_DEFAULT_FAIL expected=qwen2.5-1.5b-instruct-q4_k_m.gguf")
+        lines.append("LAB_MODEL_DEFAULT_FAIL expected=Qwen3-1.7B-Q4_K_M.gguf")
     ok = result.returncode == 0 and "VOICE_LAB_UI_OK" in output and "tts_verified=3" in output and tts_ok and model_ok
     return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:], "tts_files": len(sizes), "tts_min_bytes": min(sizes) if sizes else 0}
 

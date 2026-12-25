@@ -30,13 +30,24 @@ func _initialize() -> void:
 		else:
 			if prompt_system.find(str(info.get("name", ""))) < 0:
 				errors.append("%s prompt sin nombre" % id)
-			for section in ["FICHA Y CONTEXTO COMPLETO", "ESTADO ACTUAL", "HISTORIAL RECIENTE", "CÓMO RESPONDER AHORA", "EJEMPLOS DE TU VOZ"]:
+			for section in ["FICHA Y CONTEXTO COMPLETO", "ESTADO ACTUAL", "CÓMO RESPONDER AHORA", "EJEMPLOS DE TU VOZ"]:
 				if prompt_system.find(section) < 0:
 					errors.append("%s prompt sin %s" % [id, section])
+			if not (prompt.get("history", null) is Array):
+				errors.append("%s prompt sin historial estructurado" % id)
 	engine.select_context("marcelino")
+	var prompt_without_history := engine.build_chat_prompt("marcelino", "Hola.")
+	if str(prompt_without_history.get("system", "")).find("HISTORIAL RECIENTE") >= 0:
+		errors.append("el system prompt duplica el historial")
 	engine.record_exchange("marcelino", "¿Me deja pasar?", "Está bien, pase.")
 	if engine.history_lines("marcelino").find("¿Me deja pasar?") < 0:
 		errors.append("historial no registra el intercambio")
+	var prompt_with_history := engine.build_chat_prompt("marcelino", "Gracias.")
+	var structured_history: Variant = prompt_with_history.get("history", null)
+	if not (structured_history is Array) or (structured_history as Array).size() != 2:
+		errors.append("prompt sin historial estructurado de 2 mensajes")
+	elif str((structured_history as Array)[0].get("role", "")) != "user" or str((structured_history as Array)[1].get("role", "")) != "assistant":
+		errors.append("roles de historial incorrectos")
 	var auto_prompt := engine.build_autonomous_prompt("marcelino")
 	if str(auto_prompt.get("user_prompt", "")).find("Estado actual") < 0 or str(auto_prompt.get("system", "")).find("JSON") < 0:
 		errors.append("prompt autónomo incompleto")

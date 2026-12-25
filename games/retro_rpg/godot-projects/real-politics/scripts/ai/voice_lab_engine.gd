@@ -53,6 +53,15 @@ func history_lines(id: String, max_messages: int = 10) -> String:
 		lines.append("%s: %s" % [speaker, str(entry.get("content", ""))])
 	return "\n".join(lines)
 
+func history_entries(id: String, max_messages: int = 6) -> Array:
+	var out: Array = []
+	var history: Array = histories.get(id, [])
+	var start := maxi(0, history.size() - max_messages)
+	for index in range(start, history.size()):
+		var entry: Dictionary = history[index]
+		out.append({"role": str(entry.get("role", "user")), "content": str(entry.get("content", ""))})
+	return out
+
 func world_summary() -> String:
 	var parts: Array[String] = []
 	for id in ["marcelino", "nieves", "roque"]:
@@ -63,12 +72,10 @@ func world_summary() -> String:
 func build_chat_prompt(id: String, user_text: String) -> Dictionary:
 	var info := profile(id)
 	var kind := str(info.get("kind", "npc"))
-	var history := history_lines(id, 6)
+	var history := history_entries(id, 6)
 	var system_prompt := ""
-	var user_prompt := ""
 	if kind == "direct":
-		system_prompt = "Eres un asistente de IA local. No interpretas ningún personaje. Estás en un laboratorio de voz de un CRPG político que prueba reconocimiento de voz (STT), síntesis de voz (TTS) y diálogo con NPCs. Responde en español, de forma clara, natural y breve, en una o dos frases. Contesta exactamente a lo que se te pregunta, sin repetir la pregunta ni empezar copiando las palabras del usuario. No menciones etiquetas, fichas ni razonamiento. Si no sabes algo, dilo con naturalidad.\n\nHISTORIAL RECIENTE:\n%s" % (history if history != "" else "(sin mensajes previos)")
-		user_prompt = "Usuario: «%s»\nAsistente:" % user_text
+		system_prompt = "Eres un asistente de IA local. No interpretas ningún personaje. Estás en un laboratorio de voz de un CRPG político que prueba reconocimiento de voz (STT), síntesis de voz (TTS) y diálogo con NPCs. Responde en español, de forma clara, natural y breve, en una o dos frases. Contesta exactamente a lo que se te pregunta, sin repetir la pregunta ni empezar copiando las palabras del usuario. No menciones etiquetas, fichas ni razonamiento. Si no sabes algo, dilo con naturalidad."
 	else:
 		var speaker := "Amo del Calabozo" if kind == "amo" else str(info.get("name", id))
 		var instructions := ""
@@ -77,12 +84,11 @@ func build_chat_prompt(id: String, user_text: String) -> Dictionary:
 			instructions = "Eres el Amo del Calabozo, meta-agente de dirección de este CRPG político, y eres plenamente consciente de tu papel. Hablas desde fuera de la ficción con el jugador/desarrollador: puedes analizar la escena, los NPC, las tramas, proponer quests o eventos y explicar qué validaría el host. No afirmes que has cambiado el mundo si no consta."
 			guide = "- Responde en español, en primera persona, en dos o tres frases claras y concretas.\n- Contesta directamente a lo que se te pregunta; no repitas ni devuelvas la pregunta.\n- Puedes hablar del juego y de tu papel de director, pero no inventes cambios de estado que no consten.\n- Si faltan datos, dilo o pregúntalos."
 		else:
-			instructions = "Eres %s, una persona real de este mundo. Hablas en español, en primera persona, con tu voz, tus sesgos, tus recuerdos y tus límites." % speaker
-			guide = "- Responde en una o dos frases naturales, como hablarías en tu puerta, despacho o tasca.\n- Contesta directamente a lo que te dice el jugador; no repitas ni devuelvas la pregunta ni empieces copiando sus palabras.\n- No menciones fichas, prompts, IA, modelos ni videojuegos; no narres acciones entre asteriscos.\n- Si no entiendes algo o no sabes a qué se refiere, pídelo con naturalidad; no inventes objetos ni hechos."
+			instructions = "Eres %s, una persona real de este mundo (no un asistente). Hablas en español, en primera persona, con tu voz, tus sesgos, tus recuerdos y tus límites." % speaker
+			guide = "- Responde en una o dos frases naturales, como hablarías en tu puerta, despacho o tasca.\n- Nunca hables como asistente virtual: prohibido «¿En qué puedo ayudarte?», «¿Cómo puedo ayudarte?» o «Lo siento, no puedo responder a esa pregunta». Eres una persona con carácter, no un chatbot.\n- No repitas al jugador ni empieces copiando sus palabras; contesta con tus propias palabras y, si se equivoca, corrígele con naturalidad.\n- No menciones fichas, prompts, IA, modelos ni videojuegos; no narres acciones entre asteriscos.\n- Si te preguntan por algo que no quieres contar, responde con evasiva o desconfianza en personaje; no uses una negativa de asistente.\n- Si no entiendes algo, pídelo con naturalidad; no inventes objetos ni hechos."
 		var examples := _chat_examples(id)
-		system_prompt = "%s\n\nFICHA Y CONTEXTO COMPLETO (resumen operativo de todas las secciones; la ficha extensa está visible en la interfaz):\n%s\n\nESTADO ACTUAL: %s\n\nHISTORIAL RECIENTE:\n%s\n\nCÓMO RESPONDER AHORA:\n%s\n\nEJEMPLOS DE TU VOZ:\n%s" % [instructions, _compact_context(id), JSON.stringify(state(id)), history if history != "" else "(sin mensajes previos)", guide, examples]
-		user_prompt = "Jugador: «%s»\n%s:" % [user_text, speaker]
-	return {"system": system_prompt, "user_prompt": user_prompt, "dossier": dossier(id)}
+		system_prompt = "%s\n\nFICHA Y CONTEXTO COMPLETO (resumen operativo de todas las secciones; la ficha extensa está visible en la interfaz):\n%s\n\nESTADO ACTUAL: %s\n\nCÓMO RESPONDER AHORA:\n%s\n\nEJEMPLOS DE TU VOZ:\n%s" % [instructions, _compact_context(id), JSON.stringify(state(id)), guide, examples]
+	return {"system": system_prompt, "user_prompt": user_text, "history": history, "dossier": dossier(id)}
 
 static func _chat_examples(id: String) -> String:
 	var exchanges: Array = []
@@ -90,7 +96,11 @@ static func _chat_examples(id: String) -> String:
 		"marcelino":
 			exchanges = [
 				["Buenos días, ¿cómo te llamas?", "Buenos días. Marcelino, el conserje. ¿Y usted?"],
-				["¿Qué es esto?", "Esto es el ayuntamiento. ¿En qué puedo ayudarle?"],
+				["Hola, Marcelino.", "Buenos días. ¿Qué se le ofrece?"],
+				["Soy amigo del pueblo, ¿me conoces?", "No me suena su cara. ¿Cómo dice que se llama?"],
+				["Necesito un acta del ayuntamiento.", "¿Un acta? ¿De qué sesión o de qué asunto?"],
+				["No un acto, un acta.", "Ya, un acta. ¿De qué sesión o de qué asunto?"],
+				["Es sobre la fuente esa que se mandó construir. ¿Sabes algo de ella?", "De la fuente no tengo nada que decir. Si busca un acta, primero dígame cuál."],
 				["¿Me deja pasar?", "Depende de para qué venga. Dígame qué busca."],
 			]
 		"nieves":

@@ -80,14 +80,14 @@ func _ready() -> void:
 	_active_id = _engine.active_id
 	_mute_playback = OS.get_environment("RP_LAB_AUTOPLAY") == "1" or OS.get_environment("RP_VOICE_MUTE") == "1"
 	_model_path = _resolve_file(["RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
-		OS.get_user_data_dir().path_join("models/qwen2.5-1.5b-instruct-q4_k_m.gguf"),
-		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
-		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
-		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
 		OS.get_user_data_dir().path_join("models/Qwen3-1.7B-Q4_K_M.gguf"),
 		ProjectSettings.globalize_path("res://../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/Qwen3-1.7B-Q4_K_M.gguf").simplify_path(),
+		OS.get_user_data_dir().path_join("models/qwen2.5-1.5b-instruct-q4_k_m.gguf"),
+		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
 		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path(),
 	])
 	_backend = NativeLLMBackend.new()
@@ -591,8 +591,8 @@ func _launch_job(kind: String, callable: Callable) -> void:
 		_set_busy(false)
 		_refresh_dossier()
 
-func _chat_worker(system_prompt: String, user_prompt: String) -> Dictionary:
-	return _backend.chat_free(system_prompt, user_prompt, 160, 0.35, 1234)
+func _chat_worker(system_prompt: String, user_prompt: String, history: Array) -> Dictionary:
+	return _backend.chat_free(system_prompt, user_prompt, 160, 0.35, 1234, history)
 
 func _auto_worker(system_prompt: String, user_prompt: String) -> Dictionary:
 	return _backend.chat_free(system_prompt, user_prompt, 192, 0.25, 4321)
@@ -620,9 +620,10 @@ func _start_chat_turn(text: String) -> void:
 	_append_provisional(name, str(info.get("provisional", "Un momento…")))
 	_speak_provisional(str(info.get("provisional", "Un momento…")))
 	var prompts := _engine.build_chat_prompt(_pending_id, text)
-	_last_prompt_preview = "Sistema (%d caracteres): %s…\nUsuario: %s" % [str(prompts.get("system", "")).length(), str(prompts.get("system", "")).substr(0, 500), str(prompts.get("user_prompt", ""))]
+	var history_value: Array = prompts.get("history", []) if prompts.get("history", []) is Array else []
+	_last_prompt_preview = "Sistema (%d caracteres): %s…\nHistorial: %d mensajes\nUsuario: %s" % [str(prompts.get("system", "")).length(), str(prompts.get("system", "")).substr(0, 500), history_value.size(), str(prompts.get("user_prompt", ""))]
 	_set_busy(true, "chat")
-	_launch_job("chat", Callable(self, "_chat_worker").bind(str(prompts.get("system", "")), str(prompts.get("user_prompt", ""))))
+	_launch_job("chat", Callable(self, "_chat_worker").bind(str(prompts.get("system", "")), str(prompts.get("user_prompt", "")), history_value))
 
 func _stop_all_speech() -> void:
 	if not DisplayServer.tts_get_voices().is_empty():
