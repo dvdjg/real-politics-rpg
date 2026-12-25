@@ -72,6 +72,11 @@ jobs:
           PROJECT=games/retro_rpg/godot-projects/real-politics
           godot --headless --path "$PROJECT" --script res://tests/voice_lab_autotest.gd 2>&1 | tee /tmp/voice_lab.log
           grep -q "VOICE_LAB_AUTOTEST_OK" /tmp/voice_lab.log
+      - name: Run dialogue spike smoke
+        run: |
+          PROJECT=games/retro_rpg/godot-projects/real-politics
+          godot --headless --path "$PROJECT" --script res://tests/dialogue_spike_autotest.gd 2>&1 | tee /tmp/dialogue_spike.log
+          grep -q "DIALOGUE_SPIKE_AUTOTEST_OK" /tmp/dialogue_spike.log
       - name: Run voice spike rules matrix
         run: |
           PROJECT=games/retro_rpg/godot-projects/real-politics

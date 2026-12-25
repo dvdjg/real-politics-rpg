@@ -109,3 +109,4 @@ El ADC funciona como un máster de rol entre humanos: observa la partida, interp
 - [[../ideas_to_evaluate/amo_del_calabozo_quests_generativas|Idea futura: el Amo del Calabozo como creador de quests, aventuras y tramas]]
 - [[../roadmaps/roadmap_mvp_simulacion_ia|Roadmap del MVP de simulación con IA]]
 - `docs/references/voice_lab.md`, `docs/references/voice_spike_pc.md` y `docs/decisions/estrategia_modelos_locales_voz.md` (evidencia del spike)
+- [[propuesta_spike_dialogo_clasico_adc|Propuesta de spike: conversación clásica estilo LucasArts con ADC asíncrono]]

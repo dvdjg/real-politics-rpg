@@ -52,6 +52,12 @@ if ($LASTEXITCODE -ne 0 -or $voiceLabOutput -notmatch "VOICE_LAB_AUTOTEST_OK") {
     throw "falló el smoke del laboratorio de voz"
 }
 
+$dialogueSpikeOutput = & $godot --headless --path $project --script res://tests/dialogue_spike_autotest.gd 2>&1 | Out-String
+Write-Output $dialogueSpikeOutput
+if ($LASTEXITCODE -ne 0 -or $dialogueSpikeOutput -notmatch "DIALOGUE_SPIKE_AUTOTEST_OK") {
+    throw "falló el smoke del spike de diálogo clásico"
+}
+
 $voiceRulesOutput = & $godot --headless --path $project --script res://tests/voice_spike_autotest.gd 2>&1 | Out-String
 Write-Output ($voiceRulesOutput -split "`n" | Select-String -Pattern "VOICE_SPIKE_").Line
 if ($LASTEXITCODE -ne 0 -or $voiceRulesOutput -notmatch "VOICE_SPIKE_RULES_OK") {

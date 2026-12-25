@@ -9,6 +9,7 @@ Archivos en esta carpeta y subcarpetas:
 - [[decisions/voz_dialogos_online_editor.md]]
 - [[decisions/estrategia_modelos_locales_voz.md]]
 - [[decisions/conclusion_spike_voz_dialogos_clasicos_adc.md]]
+- [[decisions/propuesta_spike_dialogo_clasico_adc.md]]
 - [[decisions/metodologia_personajes_desde_dual.md]]
 - [[ideas_to_evaluate/accidentes_incompetencia_institucional.md]]
 - [[ideas_to_evaluate/amo_del_calabozo_quests_generativas.md]]

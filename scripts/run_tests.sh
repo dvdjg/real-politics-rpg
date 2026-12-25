@@ -44,6 +44,14 @@ if ! printf '%s' "$VOICE_LAB_OUTPUT" | grep -q "VOICE_LAB_AUTOTEST_OK"; then
   exit 1
 fi
 
+DIALOGUE_SPIKE_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/dialogue_spike_autotest.gd 2>&1)"
+printf '%s
+' "$DIALOGUE_SPIKE_OUTPUT"
+if ! printf '%s' "$DIALOGUE_SPIKE_OUTPUT" | grep -q "DIALOGUE_SPIKE_AUTOTEST_OK"; then
+  echo "falló el smoke del spike de diálogo clásico" >&2
+  exit 1
+fi
+
 VOICE_RULES_OUTPUT="$("$GODOT_BIN" --headless --path "$PROJECT" --script res://tests/voice_spike_autotest.gd 2>&1)"
 printf '%s\n' "$VOICE_RULES_OUTPUT" | grep -E "VOICE_SPIKE_" || true
 if ! printf '%s' "$VOICE_RULES_OUTPUT" | grep -q "VOICE_SPIKE_RULES_OK"; then

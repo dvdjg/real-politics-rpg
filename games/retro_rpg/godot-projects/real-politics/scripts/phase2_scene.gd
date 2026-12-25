@@ -93,6 +93,9 @@ var _pc_last_action: String = ""
 var _pc_last_dialogue: String = ""
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--dialogue-spike"):
+		call_deferred("_open_dialogue_spike")
+		return
 	if OS.get_cmdline_user_args().has("--voice-spike"):
 		call_deferred("_open_voice_lab")
 		return
@@ -1496,3 +1499,7 @@ func _open_voice_spike() -> void:
 
 func _open_voice_lab() -> void:
 	get_tree().change_scene_to_file("res://scenes/scn_voice_lab.tscn")
+
+
+func _open_dialogue_spike() -> void:
+	get_tree().change_scene_to_file("res://scenes/scn_dialogue_spike.tscn")

@@ -18,6 +18,10 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 
 El spike de voz se cierra: **el juego no usará STT ni TTS** y los NPC hablarán mediante **diálogos clásicos preconstruidos** en texto. El LLM local se mantiene para el **Amo del Calabozo (ADC)** como director/guía offline: recibe un registro estructurado de acciones, interacciones y descubrimientos del protagonista y propone eventos, quests y ramas/opciones de diálogo que el host valida antes de aplicarlas. Conclusión, motivaciones (latencias, precisión, prosodia y fragilidad de modelos 1–2B) y mejoras propuestas en `games/retro_rpg/docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc.md`. Las herramientas `voice_lab`/`voice_spike` quedan como evidencia y experimentación, fuera del camino del juego.
 
+### Spike de diálogo clásico + ADC asíncrono (2026-12-25)
+
+Implementado el primer spike del nuevo enfoque en `scripts/ai/dialogue_spike_engine.gd`, `scripts/dialogue_spike.gd`, `scenes/scn_dialogue_spike.tscn`, `tests/dialogue_spike_autotest.gd` y `scripts/tools/dialogue_spike_pc.py`; se abre con `real-politics.exe -- --dialogue-spike` o `python scripts/tools/dialogue_spike_pc.py --play`. UI con opciones numeradas (ratón, teclas 1–6, ↑↓/Enter, R), guion de Marcelino con humor seco estilo LucasArts y variantes autorales; el ADC corre en un `Thread` con `PRIORITY_LOW`, recibe un ledger estructurado, muestra una observación derivada del ledger y propone variantes nuevas que el host valida (rechaza duplicados/casi duplicados y fórmulas de asistente). Evidencia en `real-politics-v18.exe` (`105.900.248` bytes): `DIALOGUE_SPIKE_AUTOTEST_OK options=6 variants=ok repeat=ok adc_apply=ok adc_reject=ok restart=ok`; autoplay exportado `DIALOGUE_SPIKE_UI_OK options=6 turns=4 repeats=2 distinct_labels=3 distinct_replies=3 adc_llm=true adc_observations=1 adc_variants=1 used_adc=true model=Qwen3-1.7B-Q4_K_M.gguf`; captura `builds/reviews/dialogue_spike_selftest.png`. Propuesta y límites en `games/retro_rpg/docs/decisions/propuesta_spike_dialogo_clasico_adc.md`.
+
 ## Qué funciona y evidencia
 
 ### Godot y exportación
