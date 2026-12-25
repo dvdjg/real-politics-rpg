@@ -21,6 +21,7 @@ var _busy_dots: int = 0
 var _busy_timer: float = 0.0
 var _job_thread: Thread
 var _pending_text: String = ""
+var _last_assistant_reply: String = ""
 var _pending_id: String = ""
 var _transcript_entries: Array[Dictionary] = []
 var _provisional_entry: int = -1
@@ -661,10 +662,15 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 		var result: Dictionary = result_value if result_value is Dictionary else {}
 		var raw_text := str(result.get("text", "")).strip_edges()
 		var text := _normalize_stt_text(raw_text)
+		var text_before_echo := text
+		text = VoiceLabEngine.strip_echo_from_text(text, _last_assistant_reply)
 		_stt_ms_last = int(result.get("ms", 0))
-		_write_session("stt_result", {"raw": raw_text, "normalized": text, "ms": _stt_ms_last, "exit": result.get("exit_code", -1)})
+		_write_session("stt_result", {"raw": raw_text, "normalized": text, "echo_guard_before": text_before_echo, "ms": _stt_ms_last, "exit": result.get("exit_code", -1)})
 		if int(result.get("exit_code", 1)) != 0 or text == "":
-			_append_system("STT no entendió el audio (código %d, texto: %s). Habla más cerca del micro o escribe." % [int(result.get("exit_code", 1)), raw_text if raw_text != "" else "vacío"])
+			if text_before_echo != "" and text == "":
+				_append_system("STT solo captó mi propia voz; no envío el turno. Acerca el micro o espera a que termine la voz.")
+			else:
+				_append_system("STT no entendió el audio (código %d, texto: %s). Habla más cerca del micro o escribe." % [int(result.get("exit_code", 1)), raw_text if raw_text != "" else "vacío"])
 			_set_busy(false)
 			_refresh_dossier()
 			return
@@ -681,6 +687,7 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 			_last_llm_ms = int(result.get("ms", 0))
 			_last_reused_tokens = int(stats.get("reused_prompt_tokens", 0))
 			_engine.record_exchange(_pending_id, _pending_text, reply)
+			_last_assistant_reply = reply
 			_replace_provisional(name, reply)
 			_write_session("turn", {"id": _pending_id, "user": _pending_text, "reply": reply, "ms": _last_llm_ms, "reused": _last_reused_tokens, "stats": stats})
 			_refresh_dossier()

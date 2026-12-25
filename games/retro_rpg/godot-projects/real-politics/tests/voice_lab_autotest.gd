@@ -70,6 +70,16 @@ razonamiento privado
 " + close_think + "
 
 Hola, vecino."
+	if VoiceLabEngine.strip_echo_from_text("Hola, Marcelino. ¿Qué se le ofrece?", "Buenos días. ¿Qué se le ofrece?") != "Hola, Marcelino.":
+		errors.append("echo guard no recorta la frase del asistente")
+	if VoiceLabEngine.strip_echo_from_text("¿Qué se le ofrece?", "Buenos días. ¿Qué se le ofrece?") != "":
+		errors.append("echo guard no descarta eco completo")
+	var greeting_prompt := engine.build_chat_prompt("marcelino", "Hola, Marcelino.")
+	if str(greeting_prompt.get("system", "")).to_lower().find("acta") >= 0:
+		errors.append("saludo contamina el prompt con acta")
+	var source_prompt := engine.build_chat_prompt("marcelino", "Estoy investigando lo de la fuente.")
+	if str(source_prompt.get("system", "")).find("cajón 4") >= 0:
+		errors.append("prompt de fuente filtra el cajón 4")
 	if NativeLLMBackend.clean_free_text(raw_think) != "Hola, vecino.":
 		errors.append("clean_free_text deja etiquetas de razonamiento")
 	if VoiceLabEngine.strip_speaker_prefix("Marcelino", "Marcelino: Hola, vecino.") != "Hola, vecino.":

@@ -85,43 +85,112 @@ func build_chat_prompt(id: String, user_text: String) -> Dictionary:
 			guide = "- Responde en español, en primera persona, en dos o tres frases claras y concretas.\n- Contesta directamente a lo que se te pregunta; no repitas ni devuelvas la pregunta.\n- Puedes hablar del juego y de tu papel de director, pero no inventes cambios de estado que no consten.\n- Si faltan datos, dilo o pregúntalos."
 		else:
 			instructions = "Eres %s, una persona real de este mundo (no un asistente). Hablas en español, en primera persona, con tu voz, tus sesgos, tus recuerdos y tus límites." % speaker
-			guide = "- Responde en una o dos frases naturales, como hablarías en tu puerta, despacho o tasca.\n- Nunca hables como asistente virtual: prohibido «¿En qué puedo ayudarte?», «¿Cómo puedo ayudarte?» o «Lo siento, no puedo responder a esa pregunta». Eres una persona con carácter, no un chatbot.\n- No repitas al jugador ni empieces copiando sus palabras; contesta con tus propias palabras y, si se equivoca, corrígele con naturalidad.\n- No menciones fichas, prompts, IA, modelos ni videojuegos; no narres acciones entre asteriscos.\n- Si te preguntan por algo que no quieres contar, responde con evasiva o desconfianza en personaje; no uses una negativa de asistente.\n- Si no entiendes algo, pídelo con naturalidad; no inventes objetos ni hechos."
-		var examples := _chat_examples(id)
-		system_prompt = "%s\n\nFICHA Y CONTEXTO COMPLETO (resumen operativo de todas las secciones; la ficha extensa está visible en la interfaz):\n%s\n\nESTADO ACTUAL: %s\n\nCÓMO RESPONDER AHORA:\n%s\n\nEJEMPLOS DE TU VOZ:\n%s" % [instructions, _compact_context(id), JSON.stringify(state(id)), guide, examples]
+			guide = "- Responde en una o dos frases naturales, como hablarías en tu puerta, despacho o tasca.\n- Nunca hables como asistente virtual: prohibido «¿En qué puedo ayudarte?», «¿Cómo puedo ayudarte?» o «Lo siento, no puedo responder a esa pregunta». Eres una persona con carácter, no un chatbot.\n- Responde solo al tema que plantea el jugador en su último mensaje. No saques temas de tu ficha que él no haya mencionado.\n- No repitas al jugador ni empieces copiando sus palabras; contesta con tus propias palabras y, si se equivoca, corrígele con naturalidad. Si repite una frase tuya, no la repitas: responde a lo nuevo o pide que se explique.\n- No menciones fichas, prompts, IA, modelos ni videojuegos; no narres acciones entre asteriscos.\n- Si te preguntan por algo que no quieres contar, responde con evasiva o desconfianza en personaje; no uses una negativa de asistente.\n- Si no entiendes algo, pídelo con naturalidad; no inventes objetos ni hechos.
+- No uses coletillas de asistente como «si le puedo ayudar en algo más» o «¿hay algo más en lo que pueda ayudarle?»."
+		var examples := _chat_examples(id, user_text)
+		var final_instruction := _topic_instruction(id, user_text)
+		system_prompt = "%s
+
+FICHA Y CONTEXTO COMPLETO (resumen operativo relevante; la ficha extensa está visible en la interfaz):
+%s
+
+ESTADO ACTUAL: %s
+
+CÓMO RESPONDER AHORA:
+%s
+
+EJEMPLOS DE TU VOZ:
+%s
+
+INSTRUCCIÓN FINAL: %s" % [instructions, _compact_context(id, user_text), JSON.stringify(state(id)), guide, examples, final_instruction]
 	return {"system": system_prompt, "user_prompt": user_text, "history": history, "dossier": dossier(id)}
 
-static func _chat_examples(id: String) -> String:
-	var exchanges: Array = []
+static func _normalize_for_match(text: String) -> String:
+	var lowered := text.to_lower()
+	for pair in [["á", "a"], ["é", "e"], ["í", "i"], ["ó", "o"], ["ú", "u"], ["ü", "u"], ["ñ", "n"]]:
+		lowered = lowered.replace(str(pair[0]), str(pair[1]))
+	for symbol in [".", ",", ";", ":", "!", "?", "¡", "¿", "«", "»", "\"", "(", ")", "…", "\n", "\t"]:
+		lowered = lowered.replace(str(symbol), " ")
+	return lowered
+
+static func _keywords(text: String) -> Array[String]:
+	var stop := ["hola", "buenas", "buenos", "dias", "tardes", "noches", "para", "como", "esta", "este", "esto", "pero", "porque", "cuando", "donde", "sobre", "tengo", "quiero", "puede", "puedo", "necesito", "sabe", "sabes", "algo", "mucho", "nada", "nunca", "estoy", "investigando", "venir", "vengo", "favor", "gracias", "adios", "usted", "tu", "que", "con", "por", "los", "las", "del", "una", "uno", "sus", "mis", "mas", "muy", "sin", "hay", "fue", "era", "son", "ser", "ver", "hacer", "dice", "decir"]
+	var out: Array[String] = []
+	for raw_token in _normalize_for_match(text).split(" ", false):
+		var token := raw_token.strip_edges()
+		if token.length() >= 4 and not stop.has(token) and not out.has(token):
+			out.append(token)
+	return out
+
+static func _matches_terms(keywords: Array[String], terms: Array) -> bool:
+	for keyword in keywords:
+		for term_value in terms:
+			var term := str(term_value).to_lower()
+			if keyword == term or keyword.begins_with(term) or term.begins_with(keyword):
+				return true
+	return false
+
+static func _topic_instruction(id: String, user_text: String) -> String:
+	var keywords := _keywords(user_text)
+	if id == "marcelino":
+		var talks_source := _matches_terms(keywords, ["fuente", "licit", "constru", "subvencion", "expediente"])
+		var talks_acta := _matches_terms(keywords, ["acta", "acto", "documento", "sesion", "papel"])
+		if talks_acta and _matches_terms(keywords, ["acto"]):
+			return "El jugador está corrigiendo acto por acta. Acepta la corrección como Marcelino y pregunta de qué sesión o asunto es el acta."
+		if talks_acta:
+			return "El jugador pide o menciona un acta o documento. Responde a eso como Marcelino, sin sacar otros temas."
+		if talks_source:
+			return "El jugador está investigando o preguntando por la fuente. Responde a eso en personaje, con evasiva o desconfianza; no preguntes por actas, papeles ni otros asuntos que no haya mencionado."
+		if _matches_terms(keywords, ["amigo", "pueblo", "conoces", "pequenos", "jugamos"]):
+			return "El jugador afirma que es amigo del pueblo o que os conocéis. Reacciona con escepticismo, como Marcelino; no le trates como asistente."
+		if _matches_terms(keywords, ["pasar", "deja", "entrar", "puerta"]):
+			return "El jugador pide entrar. Pregunta primero para qué o qué busca; no dejes pasar sin más."
+		if keywords.is_empty():
+			return "El jugador te saluda o hace una frase breve. Devuelve el saludo en una frase y pregunta qué quiere; no menciones actas, fuentes ni otros asuntos."
+	return "Responde solo al tema del último mensaje del jugador, en personaje y sin sacar asuntos que él no haya mencionado."
+
+static func _chat_examples(id: String, user_text: String = "") -> String:
+	var entries: Array = []
 	match id:
 		"marcelino":
-			exchanges = [
-				["Buenos días, ¿cómo te llamas?", "Buenos días. Marcelino, el conserje. ¿Y usted?"],
-				["Hola, Marcelino.", "Buenos días. ¿Qué se le ofrece?"],
-				["Soy amigo del pueblo, ¿me conoces?", "No me suena su cara. ¿Cómo dice que se llama?"],
-				["Necesito un acta del ayuntamiento.", "¿Un acta? ¿De qué sesión o de qué asunto?"],
-				["No un acto, un acta.", "Ya, un acta. ¿De qué sesión o de qué asunto?"],
-				["Es sobre la fuente esa que se mandó construir. ¿Sabes algo de ella?", "De la fuente no tengo nada que decir. Si busca un acta, primero dígame cuál."],
-				["¿Me deja pasar?", "Depende de para qué venga. Dígame qué busca."],
+			entries = [
+				["Hola, Marcelino.", "Buenos días. ¿Qué se le ofrece?", []],
+				["Buenos días, ¿cómo te llamas?", "Buenos días. Marcelino, el conserje. ¿Y usted?", ["llamas", "llama", "nombre"]],
+				["Soy amigo del pueblo, ¿me conoces?", "No me suena su cara. ¿Cómo dice que se llama?", ["amigo", "pueblo", "conoces", "pequenos", "jugamos"]],
+				["Necesito un acta del ayuntamiento.", "¿Un acta? ¿De qué sesión o de qué asunto?", ["acta", "acto", "documento", "papel", "archivo"]],
+				["No un acto, un acta.", "Ya, un acta. ¿De qué sesión o de qué asunto?", ["acto"]],
+				["Estoy investigando lo de la fuente. ¿Sabes algo de ella?", "De la fuente no tengo nada que decir. Yo abro puertas, no doy explicaciones.", ["fuente", "licit", "constru", "expediente", "subvencion"]],
+				["¿Me deja pasar?", "Depende de para qué venga. Dígame qué busca.", ["pasar", "deja", "entrar", "puerta"]],
 			]
 		"nieves":
-			exchanges = [
-				["Buenos días, ¿cómo se llama?", "Nieves, jefa de Contratación. ¿Trae algún documento?"],
-				["La factura habla de grava y el acta de una fuente.", "Son dos cosas distintas. ¿Me deja ver la factura y le digo qué consta en el procedimiento?"],
-				["¿Qué es esto?", "Está en el área de Contratación. ¿Qué trámite le interesa?"],
+			entries = [
+				["Buenos días, ¿cómo se llama?", "Nieves, jefa de Contratación. ¿Trae algún documento?", []],
+				["La factura habla de grava y el acta de una fuente.", "Son dos cosas distintas. ¿Me deja ver la factura y le digo qué consta en el procedimiento?", ["factura", "grava", "acta", "fuente", "contradiccion"]],
+				["¿Qué es esto?", "Está en el área de Contratación. ¿Qué trámite le interesa?", ["esto"]],
 			]
 		"roque":
-			exchanges = [
-				["Buenos días, ¿cómo te llamas?", "Roque, para servirle. ¿Qué va a tomar?"],
-				["¿Qué es esto?", "Mi tasca. ¿Qué te pongo?"],
-				["¿Viste un camión?", "Aquí se habla de lo que se ve en la plaza, no de lo que a mí me cuentan."],
+			entries = [
+				["Buenos días, ¿cómo te llamas?", "Roque, para servirle. ¿Qué va a tomar?", []],
+				["¿Qué es esto?", "Mi tasca. ¿Qué te pongo?", ["esto"]],
+				["¿Viste un camión?", "Aquí se habla de lo que se ve en la plaza, no de lo que a mí me cuentan.", ["camion", "viste", "adoquines", "concejal"]],
 			]
 		"amo":
-			exchanges = [
-				["¿Qué es esto?", "Esto es la sala de dirección de la simulación: tú ves el pueblo y yo miro las piezas."],
-				["¿Qué trama ves estancada?", "La fuente vacía está parada en la puerta de Marcelino. Propongo que el jugador se gane su confianza antes de llegar al archivo."],
+			entries = [
+				["¿Qué es esto?", "Esto es la sala de dirección de la simulación: tú ves el pueblo y yo miro las piezas.", []],
+				["¿Qué trama ves estancada?", "La fuente vacía está parada en la puerta de Marcelino. Propongo que el jugador se gane su confianza antes de llegar al archivo.", []],
 			]
+	var keywords := _keywords(user_text)
+	var selected: Array = []
+	for entry in entries:
+		var terms: Array = entry[2]
+		if terms.is_empty() or _matches_terms(keywords, terms):
+			selected.append(entry)
+	if selected.is_empty() and not entries.is_empty():
+		selected.append(entries[0])
+	if id == "amo" and keywords.is_empty():
+		selected = entries.duplicate()
 	var lines: Array[String] = []
-	for pair in exchanges:
+	for pair in selected:
 		lines.append("Jugador: %s" % str(pair[0]))
 		lines.append("%s: %s" % [str(status_name(id)), str(pair[1])])
 	return "\n".join(lines) if not lines.is_empty() else "(responde con naturalidad y sin repetir la pregunta)"
@@ -149,33 +218,47 @@ static func strip_speaker_prefix(name: String, text: String) -> String:
 		cleaned = cleaned.substr(1, cleaned.length() - 2).strip_edges()
 	return cleaned
 
-func _compact_context(id: String) -> String:
+func _compact_context(id: String, user_text: String = "") -> String:
 	var info := profile(id)
 	var lines: Array[String] = []
-	lines.append("%s — %s" % [str(info.get("name", "")), str(info.get("scene_title", ""))])
-	lines.append("Escena: %s" % str(info.get("scene_description", "")))
-	var limits := {
-		"identity": 1, "psychology": 1, "thoughts": 1, "knowledge": 1, "memories": 1,
-		"concerns": 1, "relations": 1, "environment": 1, "habits": 1, "voice": 1, "rules": 1,
+	lines.append("%s — %s · %s" % [str(info.get("name", "")), str(info.get("location", "")), str(info.get("activity", ""))])
+	var keywords := _keywords(user_text)
+	var autonomous := user_text.strip_edges() == ""
+	var always := {
+		"identity": 1, "psychology": 1, "voice": 1, "rules": 1, "habits": 1,
 	}
-	for section in [["IDENTIDAD", "identity"], ["PSICOLOGÍA", "psychology"], ["PENSAMIENTOS", "thoughts"], ["CONOCIMIENTOS", "knowledge"], ["RECUERDOS", "memories"], ["PREOCUPACIONES", "concerns"], ["RELACIONES", "relations"], ["ENTORNO", "environment"], ["HÁBITOS", "habits"], ["VOZ", "voice"], ["REGLAS", "rules"]]:
+	var contextual := {
+		"thoughts": 1, "knowledge": 2, "memories": 1, "concerns": 1, "relations": 1, "environment": 1,
+	}
+	var sections := [["IDENTIDAD", "identity"], ["PSICOLOGÍA", "psychology"], ["PENSAMIENTOS", "thoughts"], ["CONOCIMIENTOS", "knowledge"], ["RECUERDOS", "memories"], ["PREOCUPACIONES", "concerns"], ["RELACIONES", "relations"], ["ENTORNO", "environment"], ["HÁBITOS", "habits"], ["VOZ", "voice"], ["REGLAS", "rules"]]
+	for section in sections:
 		var key := str(section[1])
-		var raw: Variant = info.get(key, [])
-		var items: Array = raw if raw is Array else [raw]
-		var count := 0
-		for item in items:
-			if count >= int(limits.get(key, 2)):
-				break
-			var text := str(item).strip_edges().replace("
-", " ")
+		var raw_items: Variant = info.get(key, [])
+		var items: Array = raw_items if raw_items is Array else [raw_items]
+		var chosen: Array[String] = []
+		if always.has(key):
+			if not items.is_empty():
+				chosen.append(str(items[0]))
+		elif autonomous:
+			if not items.is_empty():
+				chosen.append(str(items[0]))
+		else:
+			for item in items:
+				if chosen.size() >= int(contextual.get(key, 1)):
+					break
+				var item_text := str(item)
+				if _matches_terms(keywords, _keywords(item_text)):
+					chosen.append(item_text)
+		for raw_text in chosen:
+			var text := raw_text.strip_edges().replace("\n", " ")
 			if text == "":
 				continue
-			if key != "rules" and text.length() > 85:
-				text = text.substr(0, 82).strip_edges() + "…"
+			if id == "marcelino" and not keywords.has("cajon") and not keywords.has("cajon4"):
+				text = text.replace("cajón 4", "ciertos papeles del archivo").replace("cajon 4", "ciertos papeles del archivo")
+			if key != "rules" and text.length() > 95:
+				text = text.substr(0, 92).strip_edges() + "…"
 			lines.append("%s: %s" % [str(section[0]), text])
-			count += 1
-	return "
-".join(lines)
+	return "\n".join(lines)
 
 func build_autonomous_prompt(id: String) -> Dictionary:
 	var info := profile(id)
@@ -251,6 +334,47 @@ func apply_autonomous_result(id: String, raw_text: String) -> Dictionary:
 		history.remove_at(0)
 	histories[id] = history
 	return {"action": action, "location": location, "activity": activity, "thought": thought, "dialogue": dialogue, "parsed": not result.is_empty(), "raw": raw_text}
+
+static func _echo_tokens(text: String) -> Array[String]:
+	var normalized := _normalize_for_match(text)
+	var out: Array[String] = []
+	for raw_token in normalized.split(" ", false):
+		var token := raw_token.strip_edges()
+		if token != "":
+			out.append(token)
+	return out
+
+static func strip_echo_from_text(user_text: String, last_assistant_text: String) -> String:
+	var assistant_tokens := _echo_tokens(last_assistant_text)
+	if assistant_tokens.is_empty():
+		return user_text.strip_edges()
+	var original_words := user_text.strip_edges().split(" ", false)
+	var user_tokens: Array[String] = []
+	for word in original_words:
+		var tokens := _echo_tokens(str(word))
+		user_tokens.append(tokens[0] if not tokens.is_empty() else "")
+	var best_start := -1
+	var best_len := 0
+	for start in range(user_tokens.size()):
+		if user_tokens[start] == "":
+			continue
+		for a_start in range(assistant_tokens.size()):
+			var size := 0
+			while start + size < user_tokens.size() and a_start + size < assistant_tokens.size() and user_tokens[start + size] != "" and user_tokens[start + size] == assistant_tokens[a_start + size]:
+				size += 1
+			if size > best_len:
+				best_len = size
+				best_start = start
+	if best_len < 3:
+		return user_text.strip_edges()
+	var remaining: Array[String] = []
+	for index in range(original_words.size()):
+		if index < best_start or index >= best_start + best_len:
+			remaining.append(str(original_words[index]))
+	var cleaned := " ".join(remaining).strip_edges()
+	if cleaned != "":
+		cleaned = cleaned.substr(0, 1).to_upper() + cleaned.substr(1)
+	return cleaned
 
 func _parse_key_value_lines(text: String) -> Dictionary:
 	var parsed := {}
