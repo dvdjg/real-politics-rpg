@@ -73,6 +73,7 @@ var _busy_started_ms: int = 0
 var _busy_dots_timer: float = 0.0
 var _busy_dots: int = 0
 var _pending_tts_text: String = ""
+var _mute_playback: bool = false
 var _autoplay_errors: Array[String] = []
 var _session_log_path: String = ""
 var _transcript_entries: Array[Dictionary] = []
@@ -84,6 +85,7 @@ var _last_turn_llm_called: bool = false
 var _last_turn_llm_used: bool = false
 
 func _ready() -> void:
+	_mute_playback = OS.get_environment("RP_VOICE_MUTE") == "1" or OS.get_environment("RP_LAB_AUTOPLAY") == "1"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_model_path = _resolve_file(["RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
 		OS.get_user_data_dir().path_join("models/Qwen3-1.7B-Q4_K_M.gguf"),
@@ -699,6 +701,7 @@ func _run_whisper_on_wav(wav_path: String) -> Dictionary:
 		"-nt",
 		"-t", str(threads),
 		"-l", "es",
+		"-sns",
 		"--prompt", WHISPER_PROMPT,
 		"-otxt",
 		"-of", text_base,
@@ -726,7 +729,9 @@ func _start_tts_job(text: String) -> void:
 		_busy_kind = "tts"
 		_tts_counter += 1
 		var work_dir := ProjectSettings.globalize_path("user://voice_spike")
-		var cache_dir := work_dir.path_join("tts_cache")
+		var cache_dir := OS.get_environment("RP_TTS_CACHE_DIR")
+		if cache_dir == "":
+			cache_dir = work_dir.path_join("tts_cache")
 		DirAccess.make_dir_recursive_absolute(cache_dir)
 		var cache_key := (text + "|" + _piper_voice).sha256_text()
 		var wav_path := cache_dir.path_join(cache_key + ".wav")
@@ -735,7 +740,8 @@ func _start_tts_job(text: String) -> void:
 			if cached_stream != null and cached_stream.data.size() > 0:
 				_tts_engine_last = "Piper-cache"
 				_audio_player.stream = cached_stream
-				_audio_player.play()
+				if not _mute_playback:
+					_audio_player.play()
 				_write_session("tts_cache_hit", {"key": cache_key, "chars": text.length()})
 				_finish_busy()
 				return
@@ -765,6 +771,9 @@ func _tts_worker(text: String, text_path: String, wav_path: String) -> Dictionar
 	return {"exit_code": exit_code, "wav": wav_path if exit_code == 0 else ""}
 
 func _speak_sapi(text: String) -> void:
+	if _mute_playback:
+		_tts_engine_last = "SAPI-muted"
+		return
 	if DisplayServer.tts_get_voices().is_empty():
 		_tts_engine_last = "no disponible"
 		return
@@ -796,8 +805,7 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 		_replace_provisional_with_final(trace)
 		_render_debug(trace)
 		_update_status()
-		if not DisplayServer.tts_get_voices().is_empty():
-			DisplayServer.tts_stop()
+		_stop_all_speech()
 		_start_tts_job(str(trace.get("dialogue", "")))
 		return
 	if kind == "tts":
@@ -810,13 +818,20 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 			if stream != null:
 				_tts_engine_last = "Piper"
 				_audio_player.stream = stream
-				_audio_player.play()
+				if not _mute_playback:
+					_audio_player.play()
 				_finish_busy()
 				return
 		_speak_sapi(_pending_tts_text)
 		_finish_busy()
 		return
 	_finish_busy()
+
+func _stop_all_speech() -> void:
+	if not DisplayServer.tts_get_voices().is_empty():
+		DisplayServer.tts_stop()
+	if _audio_player != null:
+		_audio_player.stop()
 
 func _on_text_submitted(text: String) -> void:
 	_submit_text(text)
@@ -884,6 +899,7 @@ func _on_talk_down() -> void:
 	_begin_recording()
 
 func _begin_recording() -> void:
+	_stop_all_speech()
 	if _recorder == null or _capture == null or _mic_player == null or not _mic_player.playing:
 		_restart_microphone_stream()
 		AudioServer.set_input_device_active(true)

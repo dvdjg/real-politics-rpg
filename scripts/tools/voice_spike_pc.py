@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import zipfile
@@ -34,6 +35,7 @@ WHISPER_DIR = VOICE_DIR / "whisper.cpp-1.9.6"
 WHISPER_BUILD = VOICE_DIR / "whisper-build"
 WHISPER_BIN = WHISPER_BUILD / "bin/whisper-cli.exe"
 WHISPER_MODEL = VOICE_DIR / "ggml-base-q5_1.bin"
+WHISPER_MODEL_SMALL = VOICE_DIR / "ggml-small-q5_1.bin"
 PIPER_DIR = VOICE_DIR / "piper_wheel"
 PIPER_BIN = PIPER_DIR / "bin/piper.exe"
 PIPER_VOICE = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx"
@@ -128,7 +130,7 @@ def install_voice() -> int:
     return 0
 
 
-def voice_environment(*, force_model: bool = True) -> dict[str, str]:
+def voice_environment(*, force_model: bool = True, prefer_quality_stt: bool = False) -> dict[str, str]:
     env = os.environ.copy()
     if force_model and not env.get("RP_VOICE_MODEL"):
         if MODEL.is_file():
@@ -136,7 +138,7 @@ def voice_environment(*, force_model: bool = True) -> dict[str, str]:
         elif FALLBACK_MODEL.is_file():
             env["RP_VOICE_MODEL"] = str(FALLBACK_MODEL)
     env["RP_WHISPER_BIN"] = str(WHISPER_BIN)
-    env["RP_WHISPER_MODEL"] = str(WHISPER_MODEL)
+    env["RP_WHISPER_MODEL"] = str(WHISPER_MODEL_SMALL if prefer_quality_stt and WHISPER_MODEL_SMALL.is_file() else WHISPER_MODEL)
     env["RP_PIPER_BIN"] = str(PIPER_BIN)
     env["RP_PIPER_VOICE"] = str(PIPER_VOICE)
     env["RP_PIPER_PYTHONPATH"] = str(PIPER_DIR)
@@ -170,7 +172,8 @@ def audio_loop_test() -> dict:
         return {"ok": False, "error": "piper_failed", "stderr": (piper.stderr or "")[-500:]}
     stt_start = time.monotonic()
     stt_base = VOICE_DIR / "selftest_stt"
-    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-t", "8", "-l", "es", "--prompt", WHISPER_PROMPT, "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    stt_model = WHISPER_MODEL_SMALL if WHISPER_MODEL_SMALL.is_file() else WHISPER_MODEL
+    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(stt_model), "-f", str(wav_path), "-nt", "-t", "8", "-l", "es", "-sns", "--prompt", WHISPER_PROMPT, "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     stt_ms = round((time.monotonic() - stt_start) * 1000)
     transcript_path = stt_base.with_suffix(".txt")
     transcript = transcript_path.read_text(encoding="utf-8", errors="replace").strip() if transcript_path.is_file() else ""
@@ -180,7 +183,7 @@ def audio_loop_test() -> dict:
     expected = {"por", "favor", "vengo", "auditar", "fuente"}
     overlap = len(words & expected)
     ok = whisper.returncode == 0 and len(transcript) > 5 and overlap >= 2
-    return {"ok": ok, "phrase": phrase, "transcript": transcript, "tts_ms": tts_ms, "stt_ms": stt_ms, "tts_wav_bytes": wav_path.stat().st_size, "overlap": overlap}
+    return {"ok": ok, "phrase": phrase, "transcript": transcript, "tts_ms": tts_ms, "stt_ms": stt_ms, "stt_model": stt_model.name, "tts_wav_bytes": wav_path.stat().st_size, "overlap": overlap}
 
 
 def run_autotest(godot: Path, llm: bool) -> dict:
@@ -196,12 +199,31 @@ def run_autotest(godot: Path, llm: bool) -> dict:
     return {"ok": ok, "mode": "llm" if llm else "rules", "returncode": result.returncode, "markers": lines[-8:]}
 
 
+def _fresh_cache_dir(prefix: str) -> Path:
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=str(VOICE_DIR)))
+
+
+def _wav_stats(cache_dir: Path) -> tuple[list[int], list[str]]:
+    sizes: list[int] = []
+    bad: list[str] = []
+    for wav in sorted(cache_dir.glob("*.wav")):
+        size = wav.stat().st_size
+        sizes.append(size)
+        if size <= 44:
+            bad.append(f"{wav.name}:{size}")
+    return sizes, bad
+
+
 def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     env = voice_environment()
     env["RP_VOICE_AUTOPLAY"] = "1"
+    env["RP_VOICE_MUTE"] = "1"
     env["RP_VOICE_SCREENSHOT"] = str(ROOT / "builds/reviews/voice_spike_selftest.png")
     env["RP_VOICE_REPORT_DIR"] = str(ROOT / "builds/reviews")
     env["RP_VOICE_TEST_AUDIO_SWITCH"] = "1"
+    cache_dir = _fresh_cache_dir("tts_selftest_old_")
+    env["RP_TTS_CACHE_DIR"] = str(cache_dir)
     selected_exe = active_exe()
     if use_exe and selected_exe.is_file():
         command = [str(selected_exe), "--", "--voice-spike-legacy"]
@@ -209,11 +231,52 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     else:
         command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
         runner = "godot"
-    result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    try:
+        result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        sizes, bad = _wav_stats(cache_dir)
+    finally:
+        shutil.rmtree(cache_dir, ignore_errors=True)
     output = (result.stdout or "") + (result.stderr or "")
     lines = [line for line in output.splitlines() if line.startswith("VOICE_SPIKE_")]
-    ok = result.returncode == 0 and "VOICE_SPIKE_UI_OK" in output and "VOICE_SPIKE_AUDIO_UI_OK" in output
-    return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:]}
+    tts_ok = len(sizes) >= 1 and not bad
+    if not tts_ok:
+        lines.append(f"TTS_FRESH_FAIL wavs={len(sizes)} bad={','.join(bad[:4])}")
+    ok = result.returncode == 0 and "VOICE_SPIKE_UI_OK" in output and "VOICE_SPIKE_AUDIO_UI_OK" in output and tts_ok
+    return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:], "tts_files": len(sizes), "tts_min_bytes": min(sizes) if sizes else 0}
+
+
+def run_lab_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
+    env = voice_environment(force_model=False, prefer_quality_stt=True)
+    for key in ("RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"):
+        env.pop(key, None)
+    env["RP_LAB_AUTOPLAY"] = "1"
+    env["RP_VOICE_MUTE"] = "1"
+    env["RP_LAB_SCREENSHOT"] = str(ROOT / "builds/reviews/voice_lab_selftest.png")
+    env["RP_LAB_REPORT_DIR"] = str(ROOT / "builds/reviews")
+    cache_dir = _fresh_cache_dir("tts_selftest_lab_")
+    env["RP_TTS_CACHE_DIR"] = str(cache_dir)
+    selected_exe = active_exe()
+    if use_exe and selected_exe.is_file():
+        command = [str(selected_exe), "--", "--voice-spike"]
+        runner = "exe"
+    else:
+        command = [str(godot), "--path", str(PROJECT), "--", "--voice-spike"]
+        runner = "godot"
+    try:
+        result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        sizes, bad = _wav_stats(cache_dir)
+    finally:
+        shutil.rmtree(cache_dir, ignore_errors=True)
+    output = (result.stdout or "") + (result.stderr or "")
+    lines = [line for line in output.splitlines() if line.startswith("VOICE_LAB_")]
+    tts_ok = len(sizes) >= 3 and not bad
+    model_ok = "model=qwen2.5-1.5b-instruct-q4_k_m.gguf" in output
+    if not tts_ok:
+        lines.append(f"TTS_FRESH_FAIL wavs={len(sizes)} bad={','.join(bad[:4])}")
+    if not model_ok:
+        lines.append("LAB_MODEL_DEFAULT_FAIL expected=qwen2.5-1.5b-instruct-q4_k_m.gguf")
+    ok = result.returncode == 0 and "VOICE_LAB_UI_OK" in output and "tts_verified=3" in output and tts_ok and model_ok
+    return {"ok": ok, "runner": runner, "returncode": result.returncode, "markers": lines[-8:], "tts_files": len(sizes), "tts_min_bytes": min(sizes) if sizes else 0}
 
 
 def run_hardware_mode(godot: Path, mode_env: str, marker_ok: str, marker_fail: str, timeout: float) -> dict:
@@ -250,7 +313,7 @@ def main() -> int:
     if args.install_voice:
         return install_voice()
     if args.play:
-        env = voice_environment(force_model=False)
+        env = voice_environment(force_model=False, prefer_quality_stt=True)
         selected_exe = active_exe()
         if selected_exe.is_file():
             subprocess.Popen([str(selected_exe), "--", "--voice-spike"], env=env, cwd=str(selected_exe.parent))
@@ -278,7 +341,9 @@ def main() -> int:
     print(f"VOICE_SELFTEST audio_loop={report['audio_loop']['ok']} tts_ms={report['audio_loop'].get('tts_ms')} stt_ms={report['audio_loop'].get('stt_ms')} transcript={report['audio_loop'].get('transcript', '')[:120]}")
     if not args.skip_ui:
         report["ui"] = run_ui_autoplay(args.godot, args.use_exe, args.ui_timeout)
-        print(f"VOICE_SELFTEST ui={report['ui']['ok']} runner={report['ui']['runner']} markers={report['ui']['markers']}")
+        print(f"VOICE_SELFTEST ui={report['ui']['ok']} runner={report['ui']['runner']} tts_files={report['ui'].get('tts_files', 0)} markers={report['ui']['markers']}")
+        report["lab_ui"] = run_lab_autoplay(args.godot, args.use_exe, args.ui_timeout)
+        print(f"VOICE_SELFTEST lab_ui={report['lab_ui']['ok']} runner={report['lab_ui']['runner']} tts_files={report['lab_ui'].get('tts_files', 0)} markers={report['lab_ui']['markers']}")
     if not args.skip_hardware:
         report["switch_capture"] = run_hardware_mode(args.godot, "RP_VOICE_SWITCH_CAPTURE_TEST", "VOICE_SPIKE_SWITCH_CAPTURE_OK", "VOICE_SPIKE_SWITCH_CAPTURE_FAIL", 90.0)
         print(f"VOICE_SELFTEST switch_capture={report['switch_capture']['ok']} runner={report['switch_capture']['runner']} markers={report['switch_capture']['markers']}")
@@ -289,6 +354,8 @@ def main() -> int:
         checks.append(report["llm"]["ok"])
     if "ui" in report:
         checks.append(report["ui"]["ok"])
+    if "lab_ui" in report:
+        checks.append(report["lab_ui"]["ok"])
     for key in ("switch_capture", "ptt_flow"):
         if key in report:
             checks.append(report[key]["ok"])

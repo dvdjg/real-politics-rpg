@@ -71,11 +71,14 @@ var _suppress_audio_save: bool = false
 var _last_llm_ms: int = 0
 var _last_reused_tokens: int = 0
 var _pending_tts_text: String = ""
+var _mute_playback: bool = false
+var _tts_verified_count: int = 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_engine = VoiceLabEngine.new()
 	_active_id = _engine.active_id
+	_mute_playback = OS.get_environment("RP_LAB_AUTOPLAY") == "1" or OS.get_environment("RP_VOICE_MUTE") == "1"
 	_model_path = _resolve_file(["RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
 		OS.get_user_data_dir().path_join("models/qwen2.5-1.5b-instruct-q4_k_m.gguf"),
 		ProjectSettings.globalize_path("res://../../../../builds/models/qwen2.5-1.5b-instruct-q4_k_m.gguf").simplify_path(),
@@ -145,10 +148,12 @@ func _resolve_audio_tools() -> void:
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/whisper-build/bin/whisper-cli.exe").simplify_path(),
 	])
 	_whisper_model = _resolve_file(["RP_WHISPER_MODEL"], [
+		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
+		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
 		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/voice/ggml-base-q5_1.bin").simplify_path(),
-		ProjectSettings.globalize_path("res://../../../../builds/voice/ggml-small-q5_1.bin").simplify_path(),
 	])
 	_piper_bin = _resolve_file(["RP_PIPER_BIN"], [
 		ProjectSettings.globalize_path("res://../../../../builds/voice/piper_wheel/bin/piper.exe").simplify_path(),
@@ -544,6 +549,7 @@ func _select_context(id: String, log_switch: bool = true) -> void:
 func _on_context_pressed(id: String) -> void:
 	if _busy or _recording:
 		return
+	_stop_all_speech()
 	_select_context(id, true)
 
 func _update_talk_button() -> void:
@@ -605,6 +611,7 @@ func _submit_text(raw_text: String) -> void:
 	_start_chat_turn(text)
 
 func _start_chat_turn(text: String) -> void:
+	_stop_all_speech()
 	var info := _engine.profile(_active_id)
 	_pending_id = _active_id
 	_pending_text = text
@@ -617,8 +624,14 @@ func _start_chat_turn(text: String) -> void:
 	_set_busy(true, "chat")
 	_launch_job("chat", Callable(self, "_chat_worker").bind(str(prompts.get("system", "")), str(prompts.get("user_prompt", ""))))
 
+func _stop_all_speech() -> void:
+	if not DisplayServer.tts_get_voices().is_empty():
+		DisplayServer.tts_stop()
+	if _audio_player != null:
+		_audio_player.stop()
+
 func _speak_provisional(text: String) -> void:
-	if not _prov_voice_toggle.button_pressed or not _tts_toggle.button_pressed or text.strip_edges() == "":
+	if _mute_playback or not _prov_voice_toggle.button_pressed or not _tts_toggle.button_pressed or text.strip_edges() == "":
 		return
 	if DisplayServer.tts_get_voices().is_empty():
 		return
@@ -671,8 +684,7 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 			_write_session("turn", {"id": _pending_id, "user": _pending_text, "reply": reply, "ms": _last_llm_ms, "reused": _last_reused_tokens, "stats": stats})
 			_refresh_dossier()
 			_update_status_line()
-			if not DisplayServer.tts_get_voices().is_empty():
-				DisplayServer.tts_stop()
+			_stop_all_speech()
 			_start_tts_job(reply)
 		else:
 			var error_text := str(result.get("error", "error_desconocido"))
@@ -708,8 +720,11 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 			if stream != null:
 				_tts_engine_last = "Piper"
 				_audio_player.stream = stream
-				_audio_player.play()
-				_write_session("tts", {"engine": "Piper", "wav": wav_path})
+				if not _mute_playback:
+					_audio_player.play()
+				_tts_verified_count += 1
+				var wav_bytes := FileAccess.get_file_as_bytes(wav_path).size()
+				_write_session("tts", {"engine": "Piper", "wav": wav_path, "bytes": wav_bytes})
 				_set_busy(false)
 				_refresh_dossier()
 				return
@@ -746,7 +761,9 @@ func _start_tts_job(text: String) -> void:
 		_busy_kind = "tts"
 		_tts_counter += 1
 		var work_dir := ProjectSettings.globalize_path("user://voice_spike")
-		var cache_dir := work_dir.path_join("tts_cache")
+		var cache_dir := OS.get_environment("RP_TTS_CACHE_DIR")
+		if cache_dir == "":
+			cache_dir = work_dir.path_join("tts_cache")
 		DirAccess.make_dir_recursive_absolute(cache_dir)
 		var cache_key := (text + "|" + _piper_voice).sha256_text()
 		var wav_path := cache_dir.path_join(cache_key + ".wav")
@@ -755,7 +772,9 @@ func _start_tts_job(text: String) -> void:
 			if cached_stream != null and cached_stream.data.size() > 0:
 				_tts_engine_last = "Piper-cache"
 				_audio_player.stream = cached_stream
-				_audio_player.play()
+				if not _mute_playback:
+					_audio_player.play()
+				_tts_verified_count += 1
 				_write_session("tts_cache_hit", {"key": cache_key})
 				_set_busy(false)
 				_refresh_dossier()
@@ -787,6 +806,9 @@ func _tts_worker(text: String, text_path: String, wav_path: String) -> Dictionar
 	return {"exit_code": exit_code, "wav": wav_path if exit_code == 0 else ""}
 
 func _speak_sapi(text: String) -> void:
+	if _mute_playback:
+		_tts_engine_last = "SAPI-muted"
+		return
 	if DisplayServer.tts_get_voices().is_empty():
 		_tts_engine_last = "no disponible"
 		return
@@ -796,6 +818,7 @@ func _speak_sapi(text: String) -> void:
 func _on_talk_down() -> void:
 	if _busy or _recording or _recorder == null or _whisper_bin == "" or _whisper_model == "":
 		return
+	_stop_all_speech()
 	_recording = true
 	_recording_started_ms = Time.get_ticks_msec()
 	_level_value = 0.0
@@ -845,7 +868,7 @@ func _stt_worker(wav_path: String) -> Dictionary:
 	var threads := clampi(maxi(4, OS.get_processor_count()), 4, 8)
 	var output: Array = []
 	var exit_code := OS.execute(_whisper_bin, [
-		"-m", _whisper_model, "-f", wav_path, "-nt", "-t", str(threads), "-l", "es",
+		"-m", _whisper_model, "-f", wav_path, "-nt", "-t", str(threads), "-l", "es", "-sns",
 		"--prompt", WHISPER_PROMPT, "-otxt", "-of", text_base,
 	], output, true)
 	var transcript := ""
@@ -1091,11 +1114,13 @@ func _run_autoplay() -> void:
 	_select_context("marcelino", true)
 	_on_autonomous_pressed()
 	await _wait_until_idle(40000)
+	if _tts_verified_count < 3:
+		_autoplay_errors.append("tts_no_verificado_%d" % _tts_verified_count)
 	if _autoplay_errors.is_empty():
 		_append_system("VOICE_LAB_AUTOPLAY_COMPLETO")
 		await _capture_if_needed()
 		var state := _engine.state("marcelino")
-		print("VOICE_LAB_UI_OK contexts=5 turns=4 llm=true autonomous=true location=%s activity=%s" % [str(state.get("location", "")), str(state.get("activity", ""))])
+		print("VOICE_LAB_UI_OK contexts=5 turns=4 llm=true autonomous=true tts_verified=%d model=%s location=%s activity=%s" % [_tts_verified_count, _model_path.get_file() if _model_path != "" else "none", str(state.get("location", "")), str(state.get("activity", ""))])
 		get_tree().quit(0)
 	else:
 		push_error("VOICE_LAB_UI_FAIL " + ", ".join(_autoplay_errors))
