@@ -16,6 +16,10 @@ El foco actual de desarrollo es la **versión PC** (Windows/Linux low-spec y Ste
 - El usuario confirmó que Steam Deck debe ejecutar la **versión Windows** del juego mediante **Proton** (Vulkan + CPU/AVX2), no un build Linux nativo obligatorio. El `.exe` release Windows ya existe (`builds/windows/real-politics.exe`, PCK incrustado + GDExtension con llama.cpp estático) y es el artefacto a probar en Steam Deck como juego no-Steam.
 - El build Linux nativo de llama.cpp/GDExtension y el preset Linux quedan **opcionales y no bloqueantes**; las menciones a Linux en este roadmap se conservan como alternativa, pero la validación de Steam Deck se hace con Proton sobre el binario Windows.
 
+## Decisión 2026-12-25: sin audio; el LLM se reserva para el ADC offline
+
+El spike de voz concluye que no se usará STT ni TTS en el juego: la síntesis local no entona de forma fiable (Piper/Kokoro), el STT comete errores en palabras clave y las latencias/fallos de dispositivos no compensan. Los NPC usarán **diálogos clásicos preconstruidos**; el **Amo del Calabozo** usará el LLM local como director/guía offline, procesando un registro estructurado de eventos del protagonista y proponiendo eventos, quests y ramas/opciones de diálogo que el host valida. Al no ser conversación en tiempo real, el modelo puede ejecutarse de forma asíncrona y con presupuesto acotado en PC/Steam Deck/Android. Ver [[docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz]] y [[docs/decisions/estrategia_modelos_locales_voz|Estrategia de modelos locales]].
+
 ## Decisión propuesta: un solo runtime portable basado en llama.cpp + GGUF
 
 La vía recomendada para tener el mismo fuente y los mismos modelos en PC, Steam Deck y Android es usar **llama.cpp con modelos GGUF** detrás de una interfaz propia `LLMBackend` (ya existente en el esqueleto Godot), con un wrapper nativo común y selección de backend por plataforma en tiempo de ejecución.

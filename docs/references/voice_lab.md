@@ -1,5 +1,7 @@
 # Laboratorio de voces — fichas completas, quests, Amo y autonomía (2026-12-25)
 
+> **Spike cerrado (2026-12-25):** este laboratorio se conserva como evidencia y herramienta de experimentación; el juego no usará STT/TTS ni conversación libre con NPC. Decisión y nuevo enfoque en `games/retro_rpg/docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc.md`.
+
 Ampliación del spike de voz PC para que cada NPC reciba una ficha psicológica completa, se pueda cambiar de contexto de quest, hablar con el Amo del Calabozo y con el modelo directo, y dejar que el LLM actúe como cerebro del personaje con turnos autónomos. Trama y fichas **no canónicas**; el lore oficial no se modifica.
 
 ## Contextos disponibles (botones en la parte superior)

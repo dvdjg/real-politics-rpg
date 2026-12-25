@@ -10,6 +10,8 @@ status: "to_evaluate"
 
 Idea planteada por el usuario el 2026-12-24 para experimentar **cuando el juego esté en un estado más avanzado**: que el Amo del Calabozo ejerza realmente como tal y pueda idear nuevas quests, aventuras y tramas usando los personajes de la historia, sin limitarse a las aventuras previamente sugeridas. Queda registrada como idea a evaluar; **no forma parte del MVP, no está implementada y no autoriza cambios de alcance todavía**.
 
+> **Actualización 2026-12-25:** tras cerrar el spike de voz, esta idea pasa a ser la **línea principal de diseño del ADC** (director/guía offline con propuestas validadas de eventos, quests y opciones de diálogo). Sigue sin estar implementada en el MVP; el marco de decisión está en [[../decisions/conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz: diálogos clásicos y Amo del Calabozo como director offline]].
+
 ## Qué se imagina
 
 El Amo del Calabozo deja de ser solo un supervisor que detecta estancamiento y ajusta parámetros, y pasa a ser un **showrunner generativo** dentro de un marco de canon y reglas. Podría:

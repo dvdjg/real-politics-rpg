@@ -16,7 +16,7 @@ El objetivo técnico ya no es la Amiga de 16 bits: [[roadmap_crpg_amiga|Roadmap 
 
 - 10-20 NPCs con perfil estructurado (pasado, personalidad, necesidades, metas, frustraciones, relaciones, plan diario y memoria episódica) cargados desde el lore del repositorio.
 - Un distrito o mapa de prueba con lugares y affordances básicas.
-- Conversación 1 a 1 y en grupos pequeños (3-4 personajes), con respuestas coherentes con personalidad y memoria, y opción de modo sin LLM por reglas.
+- Conversación 1 a 1 y en grupos pequeños (3-4 personajes) mediante **diálogos clásicos preconstruidos** con condiciones, memoria y estado; el ADC puede proponer ramas/opciones nuevas offline y validadas, con modo sin LLM por reglas.
 - Relaciones y emociones que evolucionan por acciones y conversaciones; necesidades que decaen con el tiempo y planes que se rompen.
 - Amo del Calabozo supervisando resúmenes por pulso, detectando estancamiento e inyectando eventos o ajustes limitados.
 - Exportación y arranque en Web y Android (más PC de escritorio en cuanto se añada su preset), con presupuesto de rendimiento medido en hardware objetivo antes de ampliar contenido.
@@ -30,6 +30,10 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 - Entorno y comandos: `dev/godot.md` ([[dev/godot|dev/godot.md]]).
 - IA: híbrido estructurado + LLM + director; en el MVP el backend LLM es un stub con fallback por reglas y se integra después.
 - Exportación: preset Web sin hilos para máxima compatibilidad y preset Android debug arm64-v8a.
+
+## Decisión de voz y diálogo (2026-12-25)
+
+El spike de voz concluye que hoy no es práctico usar STT/TTS ni IA conversacional local en el juego: latencias altas, baja precisión de comprensión y síntesis, prosodia pobre y respuestas frágiles en modelos de 1–2B. El juego será **texto primero**, con **diálogos clásicos preconstruidos**; el **Amo del Calabozo** será un director/guía offline que recibe un registro estructurado de lo que hace el protagonista y propone eventos, quests y opciones de diálogo validadas por el host. Ver [[../decisions/conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz: diálogos clásicos y Amo del Calabozo como director offline]].
 
 ## Fases
 
@@ -88,5 +92,5 @@ Fuera del MVP: mundo completo, cientos de NPCs simultáneos con LLM, voces, arte
 
 - El coste de inferencia local en 8 GB y en navegador puede obligar a un modo híbrido con backend remoto para el director o para web.
 - La calidad narrativa del Amo del Calabozo depende del modelo elegido; el modo sin LLM debe seguir siendo jugable.
-- **Idea futura registrada (no MVP, 2026-12-24)**: que el Amo del Calabozo ejerza como creador de quests/aventuras nuevas con personajes del lore; ver [[../ideas_to_evaluate/amo_del_calabozo_quests_generativas|Idea futura: el Amo del Calabozo como creador de quests]]. No se implementa hasta que el juego esté más avanzado y con validación de canon, autoría y seguridad.
+- **Línea principal del ADC tras el cierre de voz (2026-12-25)**: que el Amo del Calabozo ejerza como director/guía offline y creador de eventos, quests y opciones de diálogo con personajes del lore; ver [[../decisions/conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz]] y [[../ideas_to_evaluate/amo_del_calabozo_quests_generativas|Idea: el Amo del Calabozo como creador de quests]]. Sigue sin implementarse hasta que existan el grafo de diálogo clásico, el ledger del protagonista y la validación de canon/autoría/seguridad.
 - Mantener coherencia entre el lore Markdown y los recursos del juego exige un conversor y validaciones para no duplicar fuentes de verdad.

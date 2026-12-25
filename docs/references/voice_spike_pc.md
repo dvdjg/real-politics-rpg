@@ -1,5 +1,7 @@
 # Spike de voz PC — «El expediente de la fuente vacía»
 
+> **Spike cerrado (2026-12-25):** este banco de pruebas se conserva como evidencia; el juego no usará STT/TTS ni conversación libre con NPC. Decisión y nuevo enfoque en `games/retro_rpg/docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc.md`.
+
 Referencia local del spike de Fase 6 en PC (2026-12-24) para depurar LLM + guardrails + STT/TTS con una trama de prueba no canónica, ejecutable desde Windows y con inspector de decisiones.
 
 ## Trama de prueba (no canónica)

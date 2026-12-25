@@ -6,6 +6,8 @@ status: "decision"
 
 # Guardrails de conversación libre con el jugador y papel del Amo del Calabozo
 
+> **Actualización 2026-12-25:** el spike de voz se cierra y la conversación libre por LLM no será el mecanismo principal del MVP. El juego usará diálogos clásicos preconstruidos; el ADC propondrá ramas/opciones offline y validadas. Este documento se conserva como referencia de guardrails si se reactiva la conversación libre o para validar opciones generadas. Ver [[conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz]].
+
 ## Principio
 
 La conversación libre es una capa de interacción, no una ventana para que el jugador negocie la realidad del juego. El diseño no consiste en que el NPC «aguante» al jugador, sino en un **contrato de conversación**: el NPC defiende su trama, reacciona según su personalidad y el mundo dispone de recursos para reconducir la escena. El Amo del Calabozo supervisa y, en momentos acotados, arbitra; no conversa por los NPC ni se convierte en un chatbot árbitro. Esta decisión se apoya en [[arquitectura_ia_simulacion|Arquitectura de IA para la simulación de dinámicas humanas]] y en [[voz_dialogos_online_editor|Voz, diálogos, minijuegos comunitarios, editor y online]].

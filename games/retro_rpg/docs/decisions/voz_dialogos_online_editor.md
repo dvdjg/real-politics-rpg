@@ -6,6 +6,8 @@ status: "decision"
 
 # Voz, diálogos, minijuegos comunitarios, editor y online
 
+> **Actualización 2026-12-25:** el spike de voz se cierra. El juego no usará STT ni TTS; los NPC usarán diálogos clásicos preconstruidos y el Amo del Calabozo será un director/guía offline con propuestas validadas. Ver [[conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz: diálogos clásicos y Amo del Calabozo como director offline]]. Las secciones de voz que siguen se conservan como historial de la exploración inicial.
+
 ## Voz y diálogos (decisión 2026-12-24)
 
 Objetivo: muchos diálogos con texto siempre disponible y voz opcional local en español e inglés, funcionando en PC low-spec/Steam Deck y preparada para Android. La voz es una capa de presentación/entrada, nunca la única forma de jugar.

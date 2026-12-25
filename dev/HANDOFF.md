@@ -14,6 +14,10 @@ Leer en este orden: `AGENTS.md`, `README.md`, este `dev/HANDOFF.md`, `dev/cpp.md
 
 Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo compilación/export Android preparados; núcleo nativo en **C++20** vía GDExtension; `llama.cpp` compilado en Windows y enlazado al wrapper C++/GDExtension detrás de `LLMBackend`; MCP de Godot, Godot AI y Blender configurados y verificados por handshake; dos skills locales creadas. Dirección visual confirmada (2026-12-24): **isométrico/pseudo-3D** con edificios, exteriores e interiores, fácil de manejar en táctil Android, iluminación tradicional **sin cel-shading** y figuras graciosas ligeramente infantilizadas; decisiones abiertas en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`. Utility LAN `\\LEGION\Legion-IA` (ComfyUI/Ollama) documentada y verificada en `dev/legion_ia.md`. Pendiente principal: Fase 5 Android (llama.cpp arm64 + dispositivo Ayn Thor), cerrar el pipeline de simulación/mundo y reiniciar las apps para activar addons/MCP en la interfaz.
 
+## Decisión de voz y diálogo (2026-12-25)
+
+El spike de voz se cierra: **el juego no usará STT ni TTS** y los NPC hablarán mediante **diálogos clásicos preconstruidos** en texto. El LLM local se mantiene para el **Amo del Calabozo (ADC)** como director/guía offline: recibe un registro estructurado de acciones, interacciones y descubrimientos del protagonista y propone eventos, quests y ramas/opciones de diálogo que el host valida antes de aplicarlas. Conclusión, motivaciones (latencias, precisión, prosodia y fragilidad de modelos 1–2B) y mejoras propuestas en `games/retro_rpg/docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc.md`. Las herramientas `voice_lab`/`voice_spike` quedan como evidencia y experimentación, fuera del camino del juego.
+
 ## Qué funciona y evidencia
 
 ### Godot y exportación
@@ -181,7 +185,7 @@ Foco actual: **versión PC** (Windows/Linux low-spec y Steam Deck) manteniendo c
 ## Decisiones de diseño actualizadas (2026-12-24)
 
 - Visual y cámara: isométrico moderno/pseudo-3D con ligera perspectiva (Camera3D perspectiva FOV ~30–35°, pitch ~50–55°, rotación y zoom, geometría libre), selección táctil con objetivos amplios, cutaway de tejados/muros solo de la habitación activa con pista de corte, personajes/props 3D low-poly expresivos, iluminación realista tradicional sin cel-shading, protagonista elegible y pueblo MVP con poderes básicos. Detalle en `games/retro_rpg/docs/decisions/direccion_visual_perspectiva.md`.
-- Voz: STT `whisper.cpp` (`ggml-base-q5_1`/`small-q5_1`, ES/EN, push-to-talk+VAD); TTS Piper principal (GPL-3.0 compatible con repo GPL-3.0) y Kokoro-82M (Apache-2.0, opción de calidad); `sherpa-onnx` alternativa unificada. Detalle en `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md`.
+- Voz (spike cerrado 2026-12-25): no se usará STT/TTS en el juego; se conservan `whisper.cpp`, Piper y las pruebas de Kokoro-82M solo como evidencia/experimentación. El diálogo del juego será clásico preconstruido y el LLM local se reserva para el ADC offline. Ver `games/retro_rpg/docs/decisions/conclusion_spike_voz_dialogos_clasicos_adc.md`; historial en `games/retro_rpg/docs/decisions/voz_dialogos_online_editor.md`.
 - Online/minijuegos/editor: offline-first, núcleo determinista, contenido comunitario por datos validados, editor PC, servidor autoritativo futuro (ENet nativo/WebSocket web). Roadmap en `roadmaps/roadmap_online_minijuegos_editor.md`. Sin implementar aún.
 - Referencias de Gemini evaluadas en `games/retro_rpg/docs/decisions/arquitectura_ia_simulacion.md` (se adoptan ideas de `llm-rpg-world-simulator` como inspector de razones, rumores y snapshots; no se añaden dependencias externas).
 

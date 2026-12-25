@@ -6,6 +6,8 @@ status: "draft"
 
 # Estrategia de modelos locales de voz y diálogo: tamaño, fine-tuning y límites
 
+> **Actualización 2026-12-25:** tras cerrar el spike de voz, el juego no usará STT/TTS ni conversación libre con NPC; esta reflexión se conserva como criterio para el LLM del **Amo del Calabozo (ADC)** como director/guía offline y para futuras ampliaciones. La decisión de enfoque está en [[conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz: diálogos clásicos y Amo del Calabozo como director offline]].
+
 Reflexión abierta (2026-12-25) a partir de las pruebas del laboratorio de voces ([[voz_dialogos_online_editor|Voz, diálogos, minijuegos comunitarios, editor y online]], `docs/references/voice_lab.md` y [[roadmap_motor_ia_local_android_steamdeck|Roadmap del motor de IA local]]). No es una decisión cerrada de modelo definitivo, sino el criterio para elegir tamaño, entrenamiento y qué se delega al LLM.
 
 ## Evidencia que motiva la reflexión

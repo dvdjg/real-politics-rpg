@@ -20,6 +20,10 @@ La capa estructurada debe cubrir aproximadamente el 80-90 % del tiempo de simula
 
 El MVP no integraba todavía un modelo real en la primera fase: `LLMBackend` era una interfaz con implementación vacía y el ciclo de decisión cae a una decisión por reglas. Estado actual (2026-12-24): existe `NativeLlamaBackend` (C++/GDExtension con llama.cpp estático en Windows, API `load_model`/`generate`) y el adaptador GDScript `NativeLLMBackend` que extiende `LLMBackend`; se ha verificado la carga de clases sin modelo GGUF, pero falta probar generación real, rendimiento y los backends de Steam Deck/Linux y Android (OpenCL/Hexagon). Detalle operativo en `dev/cpp.md` y `dev/HANDOFF.md`.
 
+## Actualización 2026-12-25: diálogo clásico + ADC offline
+
+La conversación libre con LLM no será el mecanismo principal de diálogo del juego: el spike de voz mostró latencias altas, baja precisión de STT/TTS y respuestas poco fiables en modelos locales pequeños. El juego usará **diálogos clásicos preconstruidos** (nodos, opciones, condiciones y efectos) y reservará el LLM para el **Amo del Calabozo como director/guía offline**, que recibe un registro estructurado de eventos del protagonista y propone eventos, quests y ramas/opciones de diálogo validadas por el host. Ver [[conclusion_spike_voz_dialogos_clasicos_adc|Conclusión del spike de voz: diálogos clásicos y Amo del Calabozo como director offline]]. Este cambio no elimina el modelo estructurado, los contratos JSON ni el fallback por reglas.
+
 ## 1. Capa de datos estructurados: `CharacterProfile`
 
 La estructura exacta está implementada como `Resource` en `scripts/core/character_profile.gd`. Los recursos auxiliares viven en `scripts/core/`: `personality_profile.gd`, `character_needs.gd`, `memory_item.gd`, `character_relation.gd` y `plan_block.gd`.
