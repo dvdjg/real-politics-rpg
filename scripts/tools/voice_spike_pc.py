@@ -41,6 +41,7 @@ PIPER_VOICE_JSON = VOICE_DIR / "piper_voices/es_ES-davefx-medium.onnx.json"
 MODEL = ROOT / "builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 DEFAULT_GODOT = Path(r"E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe")
 DEFAULT_EXE = EXE
+WHISPER_PROMPT = "Auditoría del expediente de la fuente en el ayuntamiento. Marcelino, Nieves y Roque. Hola, buenos días."
 
 
 def active_exe() -> Path:
@@ -165,7 +166,7 @@ def audio_loop_test() -> dict:
         return {"ok": False, "error": "piper_failed", "stderr": (piper.stderr or "")[-500:]}
     stt_start = time.monotonic()
     stt_base = VOICE_DIR / "selftest_stt"
-    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-l", "es", "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    whisper = subprocess.run([str(WHISPER_BIN), "-m", str(WHISPER_MODEL), "-f", str(wav_path), "-nt", "-l", "es", "--prompt", WHISPER_PROMPT, "-otxt", "-of", str(stt_base)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     stt_ms = round((time.monotonic() - stt_start) * 1000)
     transcript_path = stt_base.with_suffix(".txt")
     transcript = transcript_path.read_text(encoding="utf-8", errors="replace").strip() if transcript_path.is_file() else ""

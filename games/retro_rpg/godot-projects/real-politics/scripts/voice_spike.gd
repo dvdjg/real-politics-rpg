@@ -8,6 +8,7 @@ const TITLE := "Spike de voz PC · El expediente de la fuente vacía"
 const PREMISE := "Eres un auditor recién llegado a la Plaza del Reloj. Se aprobó una subvención de 48.000 € para una fuente que no existe. Habla con Marcelino, Nieves y Roque; escribe y pulsa Enviar/Intro, o mantén pulsado Hablar y suelta para dictar. La escena es una prueba no canónica."
 const AUDIO_CONFIG_PATH := "user://voice_spike/audio_devices.cfg"
 const DEFAULT_DEVICE_TEXT := "Predeterminado del sistema"
+const WHISPER_PROMPT := "Auditoría del expediente de la fuente en el ayuntamiento. Marcelino, Nieves y Roque. Hola, buenos días."
 const BUSY_TEXT := {
 	"stt": "Transcribiendo audio…",
 	"llm": "Marcelino está pensando…",
@@ -76,6 +77,7 @@ var _autoplay_errors: Array[String] = []
 var _session_log_path: String = ""
 var _max_observed_level: float = 0.0
 var _suppress_audio_persistence: bool = false
+var _fallback_attempted: bool = false
 var _last_turn_llm_called: bool = false
 var _last_turn_llm_used: bool = false
 
@@ -118,6 +120,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_update_audio_meter(delta)
+	_maybe_fallback_microphone()
 	_update_job_feedback(delta)
 	if _job_thread != null:
 		if not _job_thread.is_alive():
@@ -472,7 +475,13 @@ func _update_job_feedback(delta: float) -> void:
 		var base := str(BUSY_TEXT.get(_busy_kind, "Procesando…"))
 		_job_label.text = base + ".".repeat(_busy_dots)
 	elif _recording:
-		_job_label.text = "Grabando… suelta para transcribir (o Esc para cancelar la grabación)."
+		var elapsed := Time.get_ticks_msec() - _recording_started_ms
+		if elapsed > 700 and _max_observed_level < 0.001:
+			_job_label.text = "Grabando sin señal del micrófono… comprueba que hablas y que el Nivel se mueve; si no, elige Predeterminado del sistema."
+		elif _fallback_attempted:
+			_job_label.text = "Grabando con Predeterminado del sistema (el micrófono elegido no daba señal)… suelta para transcribir."
+		else:
+			_job_label.text = "Grabando… suelta para transcribir (o Esc para cancelar la grabación)."
 	else:
 		_job_label.text = "Listo. Escribe + Intro/Enviar o mantén pulsado Hablar (PTT)."
 
@@ -605,7 +614,7 @@ func _start_stt_job(wav_path: String) -> void:
 func _stt_worker(wav_path: String) -> Dictionary:
 	var start_ms := Time.get_ticks_msec()
 	var output: Array = []
-	var exit_code := OS.execute(_whisper_bin, ["-m", _whisper_model, "-f", wav_path, "-nt", "-l", "es"], output, true)
+	var exit_code := OS.execute(_whisper_bin, ["-m", _whisper_model, "-f", wav_path, "-nt", "-l", "es", "--prompt", WHISPER_PROMPT], output, true)
 	return {
 		"exit_code": exit_code,
 		"ms": Time.get_ticks_msec() - start_ms,
@@ -761,6 +770,7 @@ func _begin_recording() -> void:
 	_recording_started_ms = Time.get_ticks_msec()
 	_level_value = 0.0
 	_max_observed_level = 0.0
+	_fallback_attempted = false
 	_capture.clear_buffer()
 	_recorder.set_recording_active(true)
 	_update_talk_button()
@@ -773,6 +783,7 @@ func _stop_recording() -> void:
 	if not _recording:
 		return
 	_recording = false
+	_fallback_attempted = false
 	_update_talk_button()
 	if _recorder != null:
 		_recorder.set_recording_active(false)
@@ -814,7 +825,7 @@ func _populate_audio_devices() -> void:
 	var saved := _load_audio_preferences()
 	_fill_device_option(_mic_option, mic_devices, str(saved.get("microphone", "")))
 	_fill_device_option(_speaker_option, speaker_devices, str(saved.get("speakers", "")))
-	_apply_selected_devices()
+	_apply_selected_devices(false)
 
 func _device_names(raw_devices: Variant) -> Array[String]:
 	var names: Array[String] = []
@@ -858,11 +869,12 @@ func _selected_device_value(option: OptionButton) -> String:
 		return str(metadata)
 	return option.get_item_text(option.selected)
 
-func _apply_selected_devices() -> void:
+func _apply_selected_devices(activate_input: bool = true) -> void:
 	var mic_value := _selected_device_value(_mic_option)
 	if mic_value != "":
 		AudioServer.set_input_device(mic_value)
-		AudioServer.set_input_device_active(true)
+		if activate_input:
+			AudioServer.set_input_device_active(true)
 	var speaker_value := _selected_device_value(_speaker_option)
 	if speaker_value != "":
 		AudioServer.set_output_device(speaker_value)
@@ -872,11 +884,10 @@ func _on_mic_device_selected(_index: int) -> void:
 		_recording = false
 		_update_talk_button()
 	_teardown_capture_pipeline()
-	_apply_selected_devices()
-	AudioServer.set_input_device_active(false)
-	AudioServer.set_input_device_active(true)
+	_apply_selected_devices(false)
 	_create_capture_bus()
 	_restart_microphone_stream()
+	AudioServer.set_input_device_active(true)
 	_save_audio_preferences()
 	_log_audio_selection()
 
@@ -1189,3 +1200,36 @@ func _normalize_stt_text(raw_text: String) -> String:
 		return ""
 	# Conservar el texto original salvo que solo quedara un marcador no verbal.
 	return text.replace("[Música]", "").replace("[Música]", "").strip_edges() if not text.to_lower().begins_with("[") else cleaned
+
+
+func _maybe_fallback_microphone() -> void:
+	if not _recording or _fallback_attempted or _busy:
+		return
+	if Time.get_ticks_msec() - _recording_started_ms < 900:
+		return
+	if _max_observed_level >= 0.001:
+		return
+	var current_value := _selected_device_value(_mic_option)
+	if current_value == "Default" or current_value == "":
+		return
+	_fallback_attempted = true
+	var default_index := 0
+	for index in range(_mic_option.item_count):
+		if str(_mic_option.get_item_metadata(index)) == "Default":
+			default_index = index
+			break
+	var original_started := _recording_started_ms
+	_recording = false
+	_teardown_capture_pipeline()
+	_mic_option.select(default_index)
+	_apply_selected_devices(false)
+	_create_capture_bus()
+	_restart_microphone_stream()
+	AudioServer.set_input_device_active(true)
+	_save_audio_preferences()
+	_begin_recording()
+	_recording_started_ms = original_started
+	_fallback_attempted = true
+	_max_observed_level = 0.0
+	_append_system("El micrófono elegido no daba señal; cambiado a Predeterminado del sistema durante la grabación.")
+	_write_session("microphone_fallback", {"from": current_value, "to": "Default"})
