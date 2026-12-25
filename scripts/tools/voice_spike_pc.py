@@ -203,7 +203,7 @@ def run_ui_autoplay(godot: Path, use_exe: bool, timeout: float) -> dict:
     env["RP_VOICE_TEST_AUDIO_SWITCH"] = "1"
     selected_exe = active_exe()
     if use_exe and selected_exe.is_file():
-        command = [str(selected_exe), "--", "--voice-spike"]
+        command = [str(selected_exe), "--", "--voice-spike-legacy"]
         runner = "exe"
     else:
         command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
@@ -220,7 +220,7 @@ def run_hardware_mode(godot: Path, mode_env: str, marker_ok: str, marker_fail: s
     env[mode_env] = "1"
     selected_exe = active_exe()
     if selected_exe.is_file():
-        command = [str(selected_exe), "--", "--voice-spike"]
+        command = [str(selected_exe), "--", "--voice-spike-legacy"]
         runner = selected_exe.name
     else:
         command = [str(godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"]
@@ -255,7 +255,7 @@ def main() -> int:
             subprocess.Popen([str(selected_exe), "--", "--voice-spike"], env=env, cwd=str(selected_exe.parent))
             print(f"VOICE_SPIKE_PLAY exe={selected_exe}")
         else:
-            subprocess.Popen([str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_spike.tscn"], env=env, cwd=str(ROOT))
+            subprocess.Popen([str(args.godot), "--path", str(PROJECT), "--scene", "res://scenes/scn_voice_lab.tscn"], env=env, cwd=str(ROOT))
             print("VOICE_SPIKE_PLAY godot_proyecto")
         return 0
     if not args.selftest:

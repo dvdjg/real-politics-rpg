@@ -198,7 +198,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	max_tokens = std::min<int32_t>(max_tokens, n_ctx - 1);
 
 	const int32_t prompt_len = static_cast<int32_t>(prompt.size());
-	int32_t n_prompt = llama_tokenize(vocab_, prompt.c_str(), prompt_len, nullptr, 0, true, false);
+	int32_t n_prompt = llama_tokenize(vocab_, prompt.c_str(), prompt_len, nullptr, 0, true, true);
 	if (n_prompt < 0) {
 		n_prompt = -n_prompt;
 	}
@@ -208,7 +208,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 	}
 
 	std::vector<llama_token> tokens(static_cast<size_t>(n_prompt));
-	const int32_t n_tokens = llama_tokenize(vocab_, prompt.c_str(), prompt_len, tokens.data(), n_prompt, true, false);
+	const int32_t n_tokens = llama_tokenize(vocab_, prompt.c_str(), prompt_len, tokens.data(), n_prompt, true, true);
 	if (n_tokens <= 0) {
 		last_error_ = "prompt exceeds context size";
 		return String();
@@ -302,7 +302,7 @@ String NativeLlamaBackend::generate(const String &p_prompt, int32_t p_max_tokens
 			break;
 		}
 		const llama_token token = llama_sampler_sample(sampler.get(), context_, -1);
-		if (llama_vocab_is_eog(vocab_, token)) {
+		if (llama_vocab_is_eog(vocab_, token) || token == llama_vocab_eot(vocab_) || token == llama_vocab_eos(vocab_)) {
 			break;
 		}
 		++generated_tokens;

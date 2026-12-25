@@ -1,0 +1,43 @@
+extends SceneTree
+## Para qué sirve: smoke sin modelo del laboratorio de voces; valida fichas, contextos, prompts e historial/autonomía.
+## Quién la usa: run_tests/CI y QA antes de abrir la UI; no llama al LLM.
+## Necesita: VoiceLabEngine/VoiceLabProfiles; no requiere audio ni modelo.
+## Límites: no evalúa la calidad de las respuestas del LLM ni la UI.
+
+func _initialize() -> void:
+	var engine := VoiceLabEngine.new()
+	var errors: Array[String] = []
+	if engine.context_ids().size() != 5:
+		errors.append("contextos=%d" % engine.context_ids().size())
+	for id in ["marcelino", "nieves", "roque", "amo", "modelo"]:
+		var info: Dictionary = engine.profile(id)
+		for field in ["name", "scene_title", "scene_description", "quest_objective", "identity", "psychology", "thoughts", "knowledge", "memories", "concerns", "relations", "environment", "habits", "voice", "rules"]:
+			if not info.has(field) or str(info.get(field, "")).strip_edges() == "":
+				errors.append("%s sin %s" % [id, field])
+		var dossier := engine.dossier(id)
+		for section in ["ESTADO ACTUAL", "IDENTIDAD", "PSICOLOGÍA", "CONOCIMIENTOS", "RECUERDOS", "RELACIONES", "HÁBITOS", "VOZ Y ESTILO"]:
+			if dossier.find(section) < 0:
+				errors.append("%s dossier sin %s" % [id, section])
+		engine.select_context(id)
+		var prompt := engine.build_chat_prompt(id, "Hola, ¿qué tal?")
+		if str(prompt.get("system", "")).find(str(info.get("name", ""))) < 0 or str(prompt.get("user_prompt", "")).find("Hola, ¿qué tal?") < 0:
+			errors.append("%s prompt incompleto" % id)
+		for section in ["FICHA Y CONTEXTO COMPLETO", "ESTADO ACTUAL", "HISTORIAL RECIENTE"]:
+			if str(prompt.get("system", "")).find(section) < 0:
+				errors.append("%s prompt sin %s" % [id, section])
+	engine.select_context("marcelino")
+	engine.record_exchange("marcelino", "¿Me deja pasar?", "Está bien, pase.")
+	if engine.history_lines("marcelino").find("¿Me deja pasar?") < 0:
+		errors.append("historial no registra el intercambio")
+	var auto_prompt := engine.build_autonomous_prompt("marcelino")
+	if str(auto_prompt.get("user_prompt", "")).find("Estado actual") < 0 or str(auto_prompt.get("system", "")).find("JSON") < 0:
+		errors.append("prompt autónomo incompleto")
+	var applied := engine.apply_autonomous_result("marcelino", "{\"action\":\"move\",\"location\":\"Tasca de la plaza\",\"activity\":\"tomar un café\",\"thought\":\"Voy a hablar con Roque.\",\"dialogue\":\"\"}")
+	if str(applied.get("location", "")) != "Tasca de la plaza" or str(engine.state("marcelino").get("location", "")) != "Tasca de la plaza":
+		errors.append("turno autónomo no actualizó ubicación")
+	if errors.is_empty():
+		print("VOICE_LAB_AUTOTEST_OK profiles=5 contexts=5 dossier_sections=ok prompt=ok autonomous_move=ok")
+		quit(0)
+		return
+	push_error("VOICE_LAB_AUTOTEST_FAIL: " + "; ".join(errors.slice(0, 6)))
+	quit(1)

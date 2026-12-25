@@ -46,6 +46,12 @@ if ($LASTEXITCODE -ne 0 -or $directorOutput -notmatch "DIRECTOR_AGENT_SMOKE_OK")
     throw "falló el smoke del Amo del Calabozo"
 }
 
+$voiceLabOutput = & $godot --headless --path $project --script res://tests/voice_lab_autotest.gd 2>&1 | Out-String
+Write-Output $voiceLabOutput
+if ($LASTEXITCODE -ne 0 -or $voiceLabOutput -notmatch "VOICE_LAB_AUTOTEST_OK") {
+    throw "falló el smoke del laboratorio de voz"
+}
+
 $voiceRulesOutput = & $godot --headless --path $project --script res://tests/voice_spike_autotest.gd 2>&1 | Out-String
 Write-Output ($voiceRulesOutput -split "`n" | Select-String -Pattern "VOICE_SPIKE_").Line
 if ($LASTEXITCODE -ne 0 -or $voiceRulesOutput -notmatch "VOICE_SPIKE_RULES_OK") {

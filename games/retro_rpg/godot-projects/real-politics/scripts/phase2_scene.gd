@@ -94,6 +94,9 @@ var _pc_last_dialogue: String = ""
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--voice-spike"):
+		call_deferred("_open_voice_lab")
+		return
+	if OS.get_cmdline_user_args().has("--voice-spike-legacy"):
 		call_deferred("_open_voice_spike")
 		return
 	_load_started_ms = Time.get_ticks_msec()
@@ -1489,3 +1492,7 @@ func _restore_pc_profile(data: Dictionary) -> void:
 
 func _open_voice_spike() -> void:
 	get_tree().change_scene_to_file("res://scenes/scn_voice_spike.tscn")
+
+
+func _open_voice_lab() -> void:
+	get_tree().change_scene_to_file("res://scenes/scn_voice_lab.tscn")

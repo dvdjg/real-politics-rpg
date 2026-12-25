@@ -55,6 +55,19 @@ func request_decision(prompt: Dictionary) -> Dictionary:
 		return {"ok": false, "error": str(validated.get("error", "invalid_decision")), "raw": raw}
 	return {"ok": true, "decision": validated.get("decision", {})}
 
+func chat_free(system_prompt: String, user_prompt: String, p_max_tokens: int = 192, p_temperature: float = 0.3, p_seed: int = 1234) -> Dictionary:
+	if not is_available():
+		return {"ok": false, "error": "native_model_not_loaded"}
+	var chat_prompt := _format_raw_chat_prompt(system_prompt, user_prompt)
+	var start_ms := Time.get_ticks_msec()
+	var raw := str(_native.call("generate", chat_prompt, p_max_tokens, p_temperature, p_seed, ""))
+	var elapsed := Time.get_ticks_msec() - start_ms
+	var text := raw.replace("<|im_end|>", "").replace("<|endoftext|>", "").replace("<|im_start|>", "")
+	text = text.replace("", "").replace("", "").replace("thinking", "").strip_edges()
+	if text == "":
+		return {"ok": false, "error": "empty_response", "raw": raw, "ms": elapsed, "stats": get_last_stats()}
+	return {"ok": true, "text": text, "raw": raw, "ms": elapsed, "stats": get_last_stats()}
+
 func request_director_actions(prompt: Dictionary) -> Dictionary:
 	if not is_available():
 		return {"ok": false, "error": "native_model_not_loaded"}
@@ -211,15 +224,19 @@ func _build_director_grammar(prompt: Dictionary) -> String:
 
 func _format_raw_chat_prompt(system_prompt: String, user_prompt: String) -> String:
 	var effective_user := user_prompt
-	if _model_path.to_lower().contains("qwen3") and not effective_user.ends_with("/no_think"):
-		effective_user += "
+	var effective_system := system_prompt
+	if _model_path.to_lower().contains("qwen3"):
+		if not effective_system.ends_with("/no_think"):
+			effective_system += " /no_think"
+		if not effective_user.ends_with("/no_think"):
+			effective_user += "
 /no_think"
 	return "<|im_start|>system
 %s<|im_end|>
 <|im_start|>user
 %s<|im_end|>
 <|im_start|>assistant
-" % [system_prompt, effective_user]
+" % [effective_system, effective_user]
 
 func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 	var allowed_actions := PackedStringArray()
