@@ -1,11 +1,11 @@
 extends Control
-## Para qué sirve: spike de diálogo clásico con opciones fáciles (ratón, 1-6, flechas/Enter), respuestas estilo LucasArts y ADC asíncrono en hilo de baja prioridad.
-## Quién la usa: el usuario con `real-politics.exe -- --dialogue-spike` y QA mediante `scripts/tools/dialogue_spike_pc.py`; el grafo y las variantes viven en `DialogueSpikeEngine`.
-## Necesita: `DialogueSpikeEngine`, `NativeLLMBackend` opcional con un GGUF local; sin modelo el ADC cae a observación determinista y variantes autorales.
-## Límites: escena de prueba no canónica; sin audio; el ADC de este spike solo propone observaciones y variantes de opciones/respuestas, no nodos ni quests nuevos.
+## Para qué sirve: spike de diálogo clásico de «El acta fuera de sitio» con opciones fáciles, tres NPCs, ADC asíncrono en hilo de baja prioridad y staging de objetos/NPCs.
+## Quién la usa: el usuario con `real-politics.exe -- --dialogue-spike` y QA mediante `scripts/tools/dialogue_spike_pc.py`; el grafo, flags y staging viven en `DialogueSpikeEngine`.
+## Necesita: `DialogueSpikeEngine`, `NativeLLMBackend` opcional con un GGUF local; sin modelo el ADC cae a observación determinista, variantes autorales y staging de fallback.
+## Límites: escena de prueba no canónica; sin audio; el ADC solo propone reescrituras, staging y opciones validadas de este grafo.
 
-const TITLE := "Spike de diálogo clásico · El expediente de la fuente vacía"
-const ADC_SYSTEM_PROMPT := "Eres el Amo del Calabozo (ADC), director de una aventura gráfica política con humor ácido estilo LucasArts de los 90. Observas una conversación clásica entre el jugador y Marcelino, conserje del ayuntamiento. Devuelve SOLO un objeto JSON válido, sin markdown: {\"variants\":[{\"option_id\":\"...\",\"label\":\"...\",\"reply\":\"...\"}]}. Elige UNA sola opción de repeat_risk y escribe una etiqueta de jugador y una respuesta de Marcelino NUEVAS, distintas de todas las frases de recent_events y que conserven EXACTAMENTE la intención indicada en intent: cambia el chiste, la comparación absurda o el giro seco, no solo una palabra ni el tema. label: 8-140 caracteres; reply: 12-220. No menciones IA, prompts, fichas, asistentes ni «en qué puedo ayudarte». Si no hay repetición, devuelve variants vacío."
+const TITLE := "Spike de diálogo clásico · El acta fuera de sitio"
+const ADC_SYSTEM_PROMPT := "Eres el Amo del Calabozo (ADC), director de una aventura gráfica política. Observas una conversación clásica entre el jugador y tres NPCs: Marcelino (conserje), Nieves (Contratación) y Roque (taberna). Devuelve SOLO un objeto JSON válido, sin markdown: {\"rewrites\":[{\"npc_id\":\"...\",\"option_id\":\"...\",\"label\":\"...\",\"reply\":\"...\"}]}. Reescribe como máximo 2 opciones de repeat_risk (de NPCs distintos si puedes). Para cada una, parafrasea ligeramente existing_label y existing_reply que aparecen en repeat_risk: conserva EXACTAMENTE su información, intención, efectos y tratamiento (usted para Marcelino y Nieves; Roque puede tutear); no añadas ni quites nombres, lugares, fechas, objetos ni hechos; cambia solo la formulación para que no suene repetido y no copies literalmente. No inventes IDs, flags ni efectos; no uses fórmulas de asistente («en qué puedo ayudarte», «lo siento», «como asistente») ni menciones IA, prompts o fichas. label: 8-140 caracteres; reply: 12-220. No devuelvas staging ni dialogue_patch: el host los aplica de forma determinista si detecta estancamiento."
 
 var _engine: DialogueSpikeEngine
 var _backend: NativeLLMBackend
@@ -20,12 +20,17 @@ var _adc_completed_count: int = 0
 var _adc_last_llm_ok: bool = false
 var _adc_dots: int = 0
 var _adc_timer: float = 0.0
+var _adc_started_ms: int = 0
+var _adc_cancel_sent: bool = false
+var _adc_timeout_ms: int = 45000
 var _adc_status: Label
 var _adc_hint: Label
 var _adc_obs: RichTextLabel
 var _adc_stats: Label
+var _scene_info: Label
 var _transcript: RichTextLabel
 var _options_box: VBoxContainer
+var _options_scroll: ScrollContainer
 var _option_buttons: Array[Button] = []
 var _option_ids: Array[String] = []
 var _selected_index: int = 0
@@ -39,6 +44,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_engine = DialogueSpikeEngine.new()
 	_autoplay = OS.get_environment("RP_DIALOGUE_AUTOPLAY") == "1"
+	_adc_timeout_ms = 45000
 	_screenshot_path = OS.get_environment("RP_DIALOGUE_SCREENSHOT")
 	_model_path = _resolve_file(["RP_DIALOGUE_MODEL", "RP_VOICE_MODEL", "RP_LLM_MODEL", "PHASE5_MODEL"], [
 		OS.get_user_data_dir().path_join("models/Qwen3-1.7B-Q4_K_M.gguf"),
@@ -53,7 +59,7 @@ func _ready() -> void:
 	])
 	if OS.get_environment("RP_DIALOGUE_NO_ADC") != "1" and _model_path != "":
 		_backend = NativeLLMBackend.new()
-		_adc_llm = _backend.configure(_model_path, 3072, 220, 0.45, 8)
+		_adc_llm = _backend.configure(_model_path, 3072, 420, 0.45, 8)
 		if not _adc_llm:
 			_backend = null
 	_build_ui()
@@ -79,6 +85,11 @@ func _process(delta: float) -> void:
 			_adc_pending_payload = {}
 			_start_adc_thread(next_payload)
 		_refresh_adc_panel()
+	if _adc_thread != null and not _adc_cancel_sent and Time.get_ticks_msec() - _adc_started_ms >= _adc_timeout_ms:
+		_adc_cancel_sent = true
+		if _backend != null:
+			_backend.cancel_generation()
+		_write_log("adc_timeout", {"timeout_ms": _adc_timeout_ms})
 	if _adc_busy:
 		_adc_timer += delta
 		if _adc_timer >= 0.35:
@@ -150,7 +161,7 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 21)
 	column.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "Diálogo clásico en texto · sin voz · elige con el ratón, las teclas 1–6 o ↑↓ + Enter · R reinicia"
+	subtitle.text = "Diálogo clásico en texto · sin voz · elige con el ratón, las teclas 1–9 o ↑↓ + Enter · R reinicia"
 	subtitle.add_theme_font_size_override("font_size", 12)
 	subtitle.add_theme_color_override("font_color", Color(0.72, 0.79, 0.87))
 	column.add_child(subtitle)
@@ -183,46 +194,63 @@ func _build_ui() -> void:
 	options_title.text = "¿Qué haces?"
 	options_title.add_theme_font_size_override("font_size", 15)
 	options_column.add_child(options_title)
+	_options_scroll = ScrollContainer.new()
+	_options_scroll.custom_minimum_size = Vector2(0.0, 190.0)
+	_options_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_options_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	options_column.add_child(_options_scroll)
 	_options_box = VBoxContainer.new()
+	_options_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_options_box.add_theme_constant_override("separation", 4)
-	options_column.add_child(_options_box)
+	_options_scroll.add_child(_options_box)
 	var hint := Label.new()
-	hint.text = "Teclas 1–6 para elegir · ↑/↓ para mover la selección · Enter para confirmar"
+	hint.text = "Teclas 1–9 para elegir · ↑/↓ para mover la selección · Enter para confirmar"
 	hint.add_theme_font_size_override("font_size", 11)
 	hint.add_theme_color_override("font_color", Color(0.62, 0.69, 0.77))
 	options_column.add_child(hint)
-	var adc_panel := PanelContainer.new()
-	adc_panel.custom_minimum_size = Vector2(420.0, 0.0)
-	adc_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.09, 0.12, 0.96)))
-	body.add_child(adc_panel)
-	var adc_column := VBoxContainer.new()
-	adc_column.add_theme_constant_override("separation", 6)
-	adc_panel.add_child(adc_column)
+	var right := PanelContainer.new()
+	right.custom_minimum_size = Vector2(430.0, 0.0)
+	right.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.09, 0.12, 0.96)))
+	body.add_child(right)
+	var right_column := VBoxContainer.new()
+	right_column.add_theme_constant_override("separation", 6)
+	right.add_child(right_column)
+	var scene_title := Label.new()
+	scene_title.text = "Escena"
+	scene_title.add_theme_font_size_override("font_size", 15)
+	right_column.add_child(scene_title)
+	_scene_info = Label.new()
+	_scene_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_scene_info.add_theme_font_size_override("font_size", 12)
+	_scene_info.add_theme_color_override("font_color", Color(0.82, 0.86, 0.92))
+	right_column.add_child(_scene_info)
+	var separator := HSeparator.new()
+	right_column.add_child(separator)
 	var adc_title := Label.new()
 	adc_title.text = "Amo del Calabozo (ADC)"
 	adc_title.add_theme_font_size_override("font_size", 17)
-	adc_column.add_child(adc_title)
+	right_column.add_child(adc_title)
 	_adc_status = Label.new()
 	_adc_status.add_theme_font_size_override("font_size", 13)
 	_adc_status.add_theme_color_override("font_color", Color(0.55, 0.86, 0.68))
-	adc_column.add_child(_adc_status)
+	right_column.add_child(_adc_status)
 	_adc_hint = Label.new()
-	_adc_hint.text = "El ADC observa y propone en su propio hilo de baja prioridad. Nunca bloquea la conversación: sus variantes se aplican en la siguiente repetición."
+	_adc_hint.text = "El ADC observa y propone en su propio hilo de baja prioridad. Nunca bloquea la conversación; sus variantes y el staging se aplican en la siguiente interacción."
 	_adc_hint.add_theme_font_size_override("font_size", 12)
 	_adc_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_adc_hint.add_theme_color_override("font_color", Color(0.72, 0.79, 0.87))
-	adc_column.add_child(_adc_hint)
+	right_column.add_child(_adc_hint)
 	_adc_obs = RichTextLabel.new()
 	_adc_obs.bbcode_enabled = true
 	_adc_obs.selection_enabled = true
 	_adc_obs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_adc_obs.add_theme_font_size_override("normal_font_size", 13)
-	adc_column.add_child(_adc_obs)
+	right_column.add_child(_adc_obs)
 	_adc_stats = Label.new()
 	_adc_stats.add_theme_font_size_override("font_size", 12)
 	_adc_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_adc_stats.add_theme_color_override("font_color", Color(0.7, 0.77, 0.85))
-	adc_column.add_child(_adc_stats)
+	right_column.add_child(_adc_stats)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 8)
 	column.add_child(footer)
@@ -232,7 +260,7 @@ func _build_ui() -> void:
 	restart_button.pressed.connect(_on_restart_pressed)
 	footer.add_child(restart_button)
 	var footer_note := Label.new()
-	footer_note.text = "Escena de prueba no canónica · sin STT/TTS"
+	footer_note.text = "Escena de prueba no canónica · sin STT/TTS · ADC offline"
 	footer_note.add_theme_font_size_override("font_size", 11)
 	footer_note.add_theme_color_override("font_color", Color(0.55, 0.62, 0.7))
 	footer.add_child(footer_note)
@@ -242,7 +270,7 @@ func _restart_scene(write_log: bool = true) -> void:
 	_adc_pending_payload = {}
 	_engine.restart()
 	_transcript_entries.clear()
-	_append_entry("npc", "Marcelino", _engine.intro_line())
+	_append_entry("system", "", "Estás en la puerta del ayuntamiento. Marcelino está en la puerta; Nieves, en Contratación; Roque, en la tasca de la plaza.")
 	_render_transcript()
 	_selected_index = 0
 	_rebuild_options()
@@ -253,8 +281,8 @@ func _restart_scene(write_log: bool = true) -> void:
 func _on_restart_pressed() -> void:
 	_restart_scene(true)
 
-func _append_entry(kind: String, speaker: String, text: String) -> void:
-	_transcript_entries.append({"kind": kind, "speaker": speaker, "text": text})
+func _append_entry(kind: String, speaker: String, text: String, target: String = "") -> void:
+	_transcript_entries.append({"kind": kind, "speaker": speaker, "text": text, "target": target})
 	_render_transcript()
 
 func _render_transcript() -> void:
@@ -262,13 +290,16 @@ func _render_transcript() -> void:
 	for entry in _transcript_entries:
 		var kind := str(entry.get("kind", ""))
 		var speaker := _escape_bbcode(str(entry.get("speaker", "")))
+		var target := _escape_bbcode(str(entry.get("target", "")))
 		var text := _escape_bbcode(str(entry.get("text", "")))
 		if kind == "player":
-			parts.append("[color=#f0d264]Tú:[/color] %s\n" % text)
+			parts.append("[color=#f0d264]Tú → %s:[/color] %s" % [target, text])
 		elif kind == "npc":
-			parts.append("[color=#7fd6a4]%s:[/color] %s\n" % [speaker, text])
+			parts.append("[color=#7fd6a4]%s:[/color] %s" % [speaker, text])
+		elif kind == "adc":
+			parts.append("[color=#c9a7ff]%s[/color]" % text)
 		else:
-			parts.append("[color=#8fa7c4]%s[/color]\n" % text)
+			parts.append("[color=#8fa7c4]%s[/color]" % text)
 	_transcript.text = "\n".join(parts)
 
 func _escape_bbcode(text: String) -> String:
@@ -281,6 +312,7 @@ func _rebuild_options() -> void:
 	_option_buttons.clear()
 	_option_ids.clear()
 	_selected_index = 0
+	_option_ids.clear()
 	if _engine.ended:
 		var ended_label := Label.new()
 		ended_label.text = "Escena terminada. Pulsa Reiniciar (R) para volver a empezar."
@@ -293,13 +325,16 @@ func _rebuild_options() -> void:
 		var choice: Dictionary = choices[index]
 		var id := str(choice.get("id", ""))
 		var button := Button.new()
-		button.text = "%d. %s" % [index + 1, str(choice.get("label", ""))]
+		var label_text := str(choice.get("label", ""))
+		if str(choice.get("kind", "")) == "dialogue":
+			label_text = "%s · %s" % [str(choice.get("target", "")), label_text]
+		button.text = "%d. %s" % [index + 1, label_text]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size = Vector2(0.0, 38.0)
+		button.custom_minimum_size = Vector2(0.0, 36.0)
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_font_size_override("font_size", 14)
 		button.pressed.connect(_on_option_pressed.bind(id))
 		button.mouse_entered.connect(_on_option_hovered.bind(index))
 		_options_box.add_child(button)
@@ -315,6 +350,8 @@ func _on_option_hovered(index: int) -> void:
 func _update_option_highlight() -> void:
 	for index in range(_option_buttons.size()):
 		_option_buttons[index].modulate = Color(1.0, 0.91, 0.5) if index == _selected_index else Color.WHITE
+	if _selected_index >= 0 and _selected_index < _option_buttons.size() and _options_scroll != null:
+		_options_scroll.ensure_control_visible(_option_buttons[_selected_index])
 
 func _move_selection(delta: int) -> void:
 	if _option_buttons.is_empty():
@@ -334,14 +371,21 @@ func _choose_index(index: int) -> void:
 		return
 	_on_option_pressed(_option_ids[index])
 
-func _on_option_pressed(option_id: String) -> void:
+func _on_option_pressed(option_key: String) -> void:
 	if _engine.ended:
 		return
-	var result := _engine.choose_option(option_id)
+	var result := _engine.choose_option(option_key)
 	if result.is_empty():
 		return
-	_append_entry("player", "Tú", str(result.get("player_text", "")))
-	_append_entry("npc", str(result.get("speaker", "Marcelino")), str(result.get("npc_text", "")))
+	if str(result.get("kind", "")) == "travel":
+		_append_entry("system", "", str(result.get("player_text", "")))
+		_write_log("travel", result)
+		_selected_index = 0
+		_rebuild_options()
+		_refresh_adc_panel()
+		return
+	_append_entry("player", "Tú", str(result.get("player_text", "")), str(result.get("speaker", "")))
+	_append_entry("npc", str(result.get("speaker", "")), str(result.get("npc_text", "")))
 	if bool(result.get("ended", false)):
 		_append_entry("system", "", "— Fin de la escena. Pulsa Reiniciar (R) para volver a empezar. —")
 	_write_log("turn", result)
@@ -349,7 +393,7 @@ func _on_option_pressed(option_id: String) -> void:
 	_rebuild_options()
 	_refresh_adc_panel()
 	if not _engine.ended:
-		var should_schedule := bool(result.get("repeat", false)) or _engine.turn_count == 2 or (_engine.turn_count % 4 == 0)
+		var should_schedule := bool(result.get("repeat", false)) or _engine.stagnation_turns >= 4 or (_engine.turn_count % 4 == 0)
 		if should_schedule:
 			_schedule_adc("repeticion" if bool(result.get("repeat", false)) else "observacion")
 
@@ -367,30 +411,31 @@ func _schedule_adc(reason: String) -> void:
 
 func _start_adc_thread(payload: Dictionary) -> void:
 	_adc_busy = true
+	_adc_started_ms = Time.get_ticks_msec()
+	_adc_cancel_sent = false
 	_adc_thread = Thread.new()
 	var start_error := _adc_thread.start(Callable(self, "_adc_worker").bind(payload), Thread.PRIORITY_LOW)
 	if start_error != OK:
 		_adc_thread = null
 		_adc_busy = false
 		var fallback := _fallback_proposal(payload)
-		_handle_adc_result({"ok": false, "proposal": fallback, "ms": 0, "error": "thread_start", "generation": int(payload.get("generation", -1))})
+		_handle_adc_result({"ok": false, "proposal": fallback, "ms": 0, "error": "thread_start", "generation": int(payload.get("generation", -1)), "payload": payload})
 		return
 	_refresh_adc_panel()
 
 func _adc_worker(payload: Dictionary) -> Dictionary:
 	var generation := int(payload.get("generation", -1))
 	if _backend == null or not _adc_llm:
-		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": 0, "error": "no_llm", "generation": generation}
-	var result: Dictionary = _backend.chat_free(ADC_SYSTEM_PROMPT, JSON.stringify(payload), 360, 0.5, 4242, [])
+		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": 0, "error": "no_llm", "generation": generation, "payload": payload}
+	var result: Dictionary = _backend.chat_free(ADC_SYSTEM_PROMPT, JSON.stringify(payload), 320, 0.45, 4242, [])
 	var elapsed := int(result.get("ms", 0))
 	if not bool(result.get("ok", false)):
-		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": elapsed, "error": str(result.get("error", "llm_error")), "generation": generation}
+		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": elapsed, "error": str(result.get("error", "llm_error")), "generation": generation, "payload": payload}
 	var text := str(result.get("text", ""))
 	var proposal := _parse_json_object(text)
 	if proposal.is_empty():
-		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": elapsed, "error": "invalid_json", "raw": text, "generation": generation}
-	proposal["observation"] = _observation_from_payload(payload)
-	return {"ok": true, "proposal": proposal, "ms": elapsed, "raw": text, "generation": generation}
+		return {"ok": false, "proposal": _fallback_proposal(payload), "ms": elapsed, "error": "invalid_json", "raw": text, "generation": generation, "payload": payload}
+	return {"ok": true, "proposal": proposal, "ms": elapsed, "raw": text, "generation": generation, "payload": payload}
 
 func _parse_json_object(raw: String) -> Dictionary:
 	var text := raw.strip_edges()
@@ -403,29 +448,69 @@ func _parse_json_object(raw: String) -> Dictionary:
 		return parsed
 	return {}
 
-func _observation_from_payload(payload: Dictionary) -> String:
-	var events: Array = payload.get("recent_events", []) if payload.get("recent_events", []) is Array else []
-	if events.is_empty():
-		return "El ADC observa la escena: Marcelino custodia la puerta y dosifica la información con sequedad."
-	var last: Dictionary = events[events.size() - 1] if events[events.size() - 1] is Dictionary else {}
-	var text := str(last.get("option_text", "")).strip_edges()
-	if text.length() > 90:
-		text = text.substr(0, 87).strip_edges() + "…"
-	var visits := int(last.get("visit_count", 1))
-	if visits > 1:
-		return "El jugador insiste en «%s» (visita %d); Marcelino responde con otra variante para no repetirse." % [text, visits]
-	return "El jugador elige «%s»; Marcelino responde en personaje y el ADC lo registra para la escena." % text
-
 func _fallback_proposal(payload: Dictionary) -> Dictionary:
-	return {"observation": _observation_from_payload(payload), "variants": []}
+	if bool(payload.get("allow_staging", false)) and int(payload.get("stagnation_turns", 0)) >= 4:
+		return {
+			"observation": _observation_from_payload(payload),
+			"diagnosis": "El jugador repite preguntas sin conseguir un dato nuevo; conviene forzar un careo con la factura delante de Marcelino.",
+			"staging": {
+				"place_objects": [{"object_id": "factura_grava", "location_id": "mostrador_marcelino"}],
+				"place_npcs": [{"npc_id": "nieves", "location_id": "puerta"}],
+				"reason": "Forzar un careo entre Nieves y Marcelino delante del jugador.",
+			},
+			"dialogue_patch": {
+				"npc_id": "nieves",
+				"option_id": "careo_factura",
+				"label": "¿Esta es la factura de grava que firmó usted, Nieves?",
+				"reply": "Sí, y no es la factura de ninguna fuente. Marcelino, ¿por qué está este papel en tu mostrador?",
+				"intent": "confrontar a Nieves con la factura de grava delante de Marcelino",
+				"requires_location": "puerta",
+				"requires_flags": ["factura_visible", "nieves_presente"],
+				"hide_if_flags": ["careo_abierto"],
+				"effects": {"flags": {"careo_abierto": true}},
+			},
+		}
+	return {"observation": _observation_from_payload(payload), "rewrites": []}
+
+func _observation_from_payload(payload: Dictionary) -> String:
+	var last: Dictionary = payload.get("last_event", {}) if payload.get("last_event", {}) is Dictionary else {}
+	var npc_id := str(last.get("npc_id", ""))
+	var npc_name := str({"marcelino": "Marcelino", "nieves": "Nieves", "roque": "Roque"}.get(npc_id, "El NPC"))
+	var intent := str(last.get("intent", "")).strip_edges()
+	var visits := int(last.get("visit_count", 1))
+	var stagnation := int(payload.get("stagnation_turns", 0))
+	if bool(payload.get("allow_staging", false)) and stagnation >= 4:
+		return "El jugador repite preguntas sin avances (%d turnos); el ADC prepara un careo con la factura para desbloquear la escena." % stagnation
+	if str(last.get("repeat", false)):
+		return "El jugador insiste en %s (visita %d); el NPC responde con otra variante para no repetirse." % [intent if intent != "" else "su pregunta", visits]
+	if str(last.get("kind", "")) == "travel":
+		return "El jugador se traslada a %s; el ADC registra el cambio de lugar." % str(payload.get("location_name", "otra zona"))
+	if intent != "":
+		return "El jugador elige %s; el NPC responde en personaje y el ADC lo registra." % intent
+	return "El ADC observa la escena y espera la siguiente acción del jugador."
 
 func _handle_adc_result(result: Dictionary) -> void:
 	var generation := int(result.get("generation", -1))
 	if generation != _adc_generation:
 		return
+	var payload: Dictionary = result.get("payload", {}) if result.get("payload", {}) is Dictionary else {}
 	var proposal: Dictionary = result.get("proposal", {}) if result.get("proposal", {}) is Dictionary else {}
-	if str(proposal.get("observation", "")).strip_edges() == "":
-		proposal["observation"] = str(_fallback_proposal(_engine.build_adc_payload()).get("observation", ""))
+	if not bool(result.get("ok", false)) and str(result.get("error", "")) != "no_llm":
+		proposal = _fallback_proposal(payload)
+	var was_staging := _engine.staging_used
+	if _engine.stagnation_turns >= 4 and not _engine.staging_used:
+		var staging_fallback := _engine.build_staging_test_proposal()
+		if not staging_fallback.is_empty():
+			for key in ["diagnosis", "staging", "dialogue_patch"]:
+				if staging_fallback.has(key):
+					proposal[key] = staging_fallback[key]
+			_write_log("adc_staging_fallback", {"reason": "estancamiento_detectado"})
+	var staging_before := _engine.staging_used
+	var staging_snapshot: Dictionary = proposal.get("staging", {}) if proposal.get("staging", {}) is Dictionary else {}
+	if _engine.staging_summary(staging_snapshot) != "":
+		proposal["observation"] = _engine.staging_summary(staging_snapshot)
+	elif str(proposal.get("observation", "")).strip_edges() == "":
+		proposal["observation"] = _observation_from_payload(payload)
 	var applied := _engine.apply_adc_proposal(proposal)
 	_adc_last_llm_ok = bool(result.get("ok", false))
 	_adc_completed_count += 1
@@ -437,8 +522,15 @@ func _handle_adc_result(result: Dictionary) -> void:
 		"applied": int(applied.get("applied", 0)),
 		"rejected": applied.get("rejected", []),
 		"observation": str(applied.get("observation", "")),
-		"variants": proposal.get("variants", []),
+		"rewrites": proposal.get("rewrites", proposal.get("variants", [])),
+		"staging": proposal.get("staging", {}),
+		"dialogue_patch": proposal.get("dialogue_patch", {}),
 	})
+	if not was_staging and _engine.staging_used:
+		var summary := _engine.staging_summary(staging_snapshot)
+		if summary != "":
+			_append_entry("adc", "", summary)
+		_rebuild_options()
 	_refresh_adc_panel()
 
 func _stop_adc_thread() -> void:
@@ -450,6 +542,7 @@ func _stop_adc_thread() -> void:
 		_adc_thread.wait_to_finish()
 		_adc_thread = null
 	_adc_busy = false
+	_adc_cancel_sent = false
 
 func _refresh_adc_status() -> void:
 	if _adc_status == null:
@@ -458,13 +551,29 @@ func _refresh_adc_status() -> void:
 		_adc_status.text = "● ADC analizando en segundo plano (hilo baja prioridad)" + ".".repeat(_adc_dots)
 		_adc_status.add_theme_color_override("font_color", Color(0.95, 0.78, 0.42))
 	elif not _adc_llm:
-		_adc_status.text = "● ADC local sin LLM · variantes autorales activas"
+		_adc_status.text = "● ADC local sin LLM · variantes y staging de fallback"
 		_adc_status.add_theme_color_override("font_color", Color(0.78, 0.72, 0.9))
 	else:
 		_adc_status.text = "● ADC listo · esperando la próxima señal"
 		_adc_status.add_theme_color_override("font_color", Color(0.55, 0.86, 0.68))
 
+func _refresh_scene_info() -> void:
+	if _scene_info == null:
+		return
+	var names: Array[String] = []
+	for npc_id in _engine.npcs_here():
+		names.append(str({"marcelino": "Marcelino", "nieves": "Nieves", "roque": "Roque"}.get(npc_id, npc_id)))
+	var objects: Array[String] = []
+	for item in _engine.objects_here():
+		objects.append("%s (%s)" % [str(item.get("name", "")), str(item.get("slot_name", ""))])
+	_scene_info.text = "Lugar: %s\nNPCs: %s\nObjetos: %s" % [
+		_engine.location_name(),
+		", ".join(names) if not names.is_empty() else "nadie",
+		", ".join(objects) if not objects.is_empty() else "ninguno",
+	]
+
 func _refresh_adc_panel() -> void:
+	_refresh_scene_info()
 	_refresh_adc_status()
 	if _adc_obs == null:
 		return
@@ -478,12 +587,14 @@ func _refresh_adc_panel() -> void:
 			lines.append("[color=#d9b8ff]•[/color] " + _escape_bbcode(observations[index]))
 		_adc_obs.text = "\n".join(lines)
 	var repeats := 0
-	for id in _engine.visit_counts:
-		repeats += maxi(0, int(_engine.visit_counts[id]) - 1)
-	_adc_stats.text = "Turnos: %d · Repeticiones: %d · Variantes ADC: %d\nModelo: %s" % [
+	for key in _engine.visit_counts:
+		repeats += maxi(0, int(_engine.visit_counts[key]) - 1)
+	_adc_stats.text = "Turnos: %d · Repeticiones: %d · Sin avance: %d\nVariantes ADC: %d · Staging ADC: %s\nModelo: %s" % [
 		_engine.turn_count,
 		repeats,
+		_engine.stagnation_turns,
 		_engine.adc_variant_count(),
+		"sí" if _engine.staging_used else "no",
 		_model_path.get_file() if _model_path != "" else "sin modelo",
 	]
 
@@ -524,46 +635,73 @@ func _autoplay_press(key: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+func _autoplay_choose(option_key: String) -> bool:
+	var index := _option_ids.find(option_key)
+	if index < 0 or index > 8:
+		_autoplay_errors.append("opcion_no_disponible:" + option_key)
+		return false
+	await _autoplay_press(KEY_1 + index)
+	return true
+
 func _run_autoplay() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await _autoplay_press(KEY_1)
-	await _autoplay_press(KEY_2)
-	await _autoplay_press(KEY_2)
-	if int(_engine.visit_counts.get("fuente", 0)) != 2:
-		_autoplay_errors.append("repeticion_no_registrada")
-	var deadline := Time.get_ticks_msec() + 40000
-	while _adc_completed_count < 1 and Time.get_ticks_msec() < deadline:
+	await _autoplay_choose("travel:contratacion")
+	for _index in range(5):
+		if not await _autoplay_choose("nieves:n_preguntar_acta"):
+			break
+	if _engine.stagnation_turns < 4:
+		_autoplay_errors.append("sin_estancamiento")
+	var deadline := Time.get_ticks_msec() + 65000
+	while not _engine.staging_used and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	if _adc_completed_count < 1:
-		_autoplay_errors.append("adc_timeout")
-	await _autoplay_press(KEY_2)
-	_stop_adc_thread()
-	_refresh_adc_panel()
-	await get_tree().create_timer(0.3).timeout
-	if int(_engine.visit_counts.get("fuente", 0)) != 3:
-		_autoplay_errors.append("tercera_visita_no_registrada")
-	var labels: Array[String] = []
-	var replies: Array[String] = []
-	for event in _engine.ledger:
-		if str(event.get("option_id", "")) == "fuente":
-			labels.append(str(event.get("option_text", "")))
-			replies.append(str(event.get("reply_text", "")))
-	if _unique_count(labels) < 2 or _unique_count(replies) < 2:
-		_autoplay_errors.append("variantes_no_distintas")
-	if _engine.adc_observations.is_empty():
-		_autoplay_errors.append("adc_sin_observacion")
+	if not _engine.staging_used:
+		_autoplay_errors.append("staging_no_aplicado")
+	if str(_engine.object_locations.get("factura_grava", "")) != "mostrador_marcelino":
+		_autoplay_errors.append("factura_no_movida")
+	if str(_engine.npc_locations.get("nieves", "")) != "puerta":
+		_autoplay_errors.append("nieves_no_movida")
+	await _autoplay_choose("travel:puerta")
+	var careo_key := ""
+	for key in _option_ids:
+		if key.ends_with(":careo_factura"):
+			careo_key = key
+			break
+	if careo_key == "":
+		_autoplay_errors.append("careo_factura_ausente")
+	else:
+		await _autoplay_choose(careo_key)
+	if not bool(_engine.flags.get("careo_abierto", false)):
+		_autoplay_errors.append("careo_no_abierto")
+	var entregar_key := ""
+	for key in _option_ids:
+		if key.ends_with(":n_entregar_acta"):
+			entregar_key = key
+			break
+	if entregar_key == "":
+		_autoplay_errors.append("entregar_acta_ausente")
+	else:
+		await _autoplay_choose(entregar_key)
+	if not bool(_engine.flags.get("acta_recuperada", false)):
+		_autoplay_errors.append("acta_no_recuperada")
+	var final_available := false
+	for key in _option_ids:
+		if key.ends_with(":m_final_denunciar"):
+			final_available = true
+	if not final_available:
+		_autoplay_errors.append("final_no_desbloqueado")
 	var used_adc := false
 	for event in _engine.ledger:
-		if str(event.get("option_id", "")) == "fuente" and (bool(event.get("used_adc_label", false)) or bool(event.get("used_adc_reply", false))):
+		if bool(event.get("used_adc_label", false)) or bool(event.get("used_adc_reply", false)):
 			used_adc = true
+	_stop_adc_thread()
+	_refresh_adc_panel()
+	await get_tree().create_timer(0.25).timeout
 	await _capture_if_needed()
 	if _autoplay_errors.is_empty():
-		print("DIALOGUE_SPIKE_UI_OK options=6 turns=%d repeats=%d distinct_labels=%d distinct_replies=%d adc_llm=%s adc_observations=%d adc_variants=%d used_adc=%s model=%s" % [
+		print("DIALOGUE_SPIKE_UI_OK options=%d turns=%d staging=true careo=true acta_recuperada=true final_unlocked=true adc_llm=%s adc_observations=%d adc_variants=%d used_adc=%s model=%s" % [
+			_engine.available_options().size(),
 			_engine.turn_count,
-			maxi(0, int(_engine.visit_counts.get("fuente", 0)) - 1),
-			_unique_count(labels),
-			_unique_count(replies),
 			str(_adc_last_llm_ok),
 			_engine.adc_observations.size(),
 			_engine.adc_variant_count(),
@@ -574,12 +712,6 @@ func _run_autoplay() -> void:
 	else:
 		push_error("DIALOGUE_SPIKE_UI_FAIL " + ", ".join(_autoplay_errors))
 		get_tree().quit(1)
-
-func _unique_count(values: Array[String]) -> int:
-	var seen: Dictionary = {}
-	for value in values:
-		seen[value] = true
-	return seen.size()
 
 func _capture_if_needed() -> void:
 	if _screenshot_path == "":

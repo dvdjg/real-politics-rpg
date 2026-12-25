@@ -6,15 +6,16 @@ status: "draft"
 
 # Propuesta de spike: conversación clásica estilo LucasArts con ADC asíncrono
 
-## Estado de implementación (2026-12-25)
+## Estado de implementación (2026-12-25, revisión 2)
 
-El spike está implementado y verificado en la build `real-politics-v18.exe` (`105.900.248` bytes):
+El spike está implementado y verificado en la build `real-politics-v19.exe` (`105.923.432` bytes) con la quest conversacional de tres NPCs:
 
 - `scripts/ai/dialogue_spike_engine.gd` (`DialogueSpikeEngine`), `scripts/dialogue_spike.gd`, `scenes/scn_dialogue_spike.tscn`, `tests/dialogue_spike_autotest.gd`, `scripts/tools/dialogue_spike_pc.py` y la entrada `real-politics.exe -- --dialogue-spike`.
-- `DIALOGUE_SPIKE_AUTOTEST_OK options=6 variants=ok repeat=ok adc_apply=ok adc_reject=ok restart=ok` (sin LLM, en `run_tests`/CI).
-- Autoplay visible de la build exportada: `DIALOGUE_SPIKE_UI_OK options=6 turns=4 repeats=2 distinct_labels=3 distinct_replies=3 adc_llm=true adc_observations=1 adc_variants=1 used_adc=true model=Qwen3-1.7B-Q4_K_M.gguf`; captura `builds/reviews/dialogue_spike_selftest.png` revisada; 15,6 s de ejecución con el ADC en hilo de baja prioridad.
-- En la sesión, la opción «fuente» se repite tres veces: la segunda usa una variante autoral y la tercera usa una variante propuesta por el ADC (`¿Es la fuente que el concejal nunca vio?`), con la respuesta autoral correspondiente; la validación rechazó una respuesta casi idéntica a la existente.
-- La observación del panel se deriva del ledger (última acción, visitas y repetición) para que sea fiable; el LLM propone las variantes. Si el modelo falla o no hay modelo, el panel muestra la observación determinista y las variantes autorales.
+- Quest «El acta fuera de sitio»: Marcelino (puerta), Nieves (Contratación) y Roque (tasca); flags y opciones encadenan presentarse, pedir el acta, presentar la factura, obtener el testimonio de Roque, volver con pruebas y elegir final (denunciar, negociar o publicar). Localizaciones navegables y escena con NPCs/objetos visibles.
+- `DIALOGUE_SPIKE_AUTOTEST_OK npcs=3 quest=ok repeat=ok rewrites=ok staging=ok invalid=ok restart=ok` (sin LLM, en `run_tests`/CI). Comprueba reescrituras de ambos lados para los tres NPCs, rechazo de duplicados/fórmulas de asistente, staging de `factura_grava` y `nieves`, careo, recuperación del acta, final desbloqueado y propuestas inválidas.
+- Autoplay visible de la build exportada: `DIALOGUE_SPIKE_UI_OK options=8 turns=9 staging=true careo=true acta_recuperada=true final_unlocked=true adc_llm=true adc_observations=1 adc_variants=1 used_adc=false model=Qwen3-1.7B-Q4_K_M.gguf`; captura `builds/reviews/dialogue_spike_selftest.png` revisada.
+- Prueba de cambio de trama: tras cinco intentos de Nieves sin flag nuevo, el ADC (hilo `PRIORITY_LOW`) detecta estancamiento y el host aplica el staging validado: `factura_grava` pasa al mostrador de Marcelino y Nieves se traslada a la puerta; aparece `careo_factura`; al elegirla se activa `careo_abierto`, se ofrece `n_entregar_acta`, se obtiene `acta_recuperada` y se desbloquean los finales. Después, Nieves y Marcelino comparten escena y el jugador puede cerrar la investigación.
+- El ADC recibe un ledger sin textos completos para evitar copias; sus reescrituras se validan por intención, información conservada, similitud, longitudes y fórmulas de asistente. En la sesión exportada propuso y se aplicó una paráfrasis de Nieves (`El expediente se encuentra en trámite...`) y se rechazaron copias; si el LLM falla o tarda más de 45 s, el ADC cancela y aplica el fallback determinista (staging + variantes autorales). La observación del panel se deriva del ledger.
 
 ## Objetivo
 
