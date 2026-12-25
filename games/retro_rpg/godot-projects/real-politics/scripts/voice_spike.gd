@@ -103,7 +103,9 @@ func _ready() -> void:
 	_screenshot_path = OS.get_environment("RP_VOICE_SCREENSHOT")
 	_open_session_log()
 	_text_input.grab_focus()
-	if OS.get_environment("RP_VOICE_RECORD_TEST") == "1":
+	if OS.get_environment("RP_VOICE_STT_FILE_TEST") != "":
+		call_deferred("_run_stt_file_probe")
+	elif OS.get_environment("RP_VOICE_RECORD_TEST") == "1":
 		call_deferred("_run_record_selftest")
 	elif OS.get_environment("RP_VOICE_SWITCH_CAPTURE_TEST") == "1":
 		call_deferred("_run_switch_capture_test")
@@ -612,13 +614,36 @@ func _start_stt_job(wav_path: String) -> void:
 	_launch_job("stt", Callable(self, "_stt_worker").bind(wav_path))
 
 func _stt_worker(wav_path: String) -> Dictionary:
+	return _run_whisper_on_wav(wav_path)
+
+func _run_whisper_on_wav(wav_path: String) -> Dictionary:
 	var start_ms := Time.get_ticks_msec()
+	var text_base := wav_path.get_basename()
+	var txt_path := text_base + ".txt"
+	if FileAccess.file_exists(txt_path):
+		DirAccess.remove_absolute(txt_path)
 	var output: Array = []
-	var exit_code := OS.execute(_whisper_bin, ["-m", _whisper_model, "-f", wav_path, "-nt", "-l", "es", "--prompt", WHISPER_PROMPT], output, true)
+	var exit_code := OS.execute(_whisper_bin, [
+		"-m", _whisper_model,
+		"-f", wav_path,
+		"-nt",
+		"-l", "es",
+		"--prompt", WHISPER_PROMPT,
+		"-otxt",
+		"-of", text_base,
+	], output, true)
+	var transcript := ""
+	if FileAccess.file_exists(txt_path):
+		transcript = FileAccess.get_file_as_string(txt_path).strip_edges()
+	if transcript == "":
+		transcript = _clean_whisper_output(output)
+	if transcript == "" and OS.get_environment("RP_VOICE_DEBUG") == "1":
+		_write_session("whisper_empty_output", {"exit_code": exit_code, "wav": wav_path, "output": "
+".join(output).substr(0, 1200)})
 	return {
 		"exit_code": exit_code,
 		"ms": Time.get_ticks_msec() - start_ms,
-		"text": _clean_whisper_output(output),
+		"text": transcript,
 	}
 
 func _start_tts_job(text: String) -> void:
@@ -810,13 +835,18 @@ func _stop_recording() -> void:
 
 func _clean_whisper_output(output: Array) -> String:
 	var collected: Array[String] = []
-	for line_value in output:
-		var line := str(line_value).strip_edges()
-		if line == "":
-			continue
-		if line.begins_with("whisper") or line.begins_with("ggml_") or line.begins_with("system_info") or line.begins_with("main:") or line.begins_with("read_audio") or line.begins_with("error:") or line.begins_with("warning:"):
-			continue
-		collected.append(line)
+	for raw_line in output:
+		for piece in str(raw_line).replace("
+", "
+").replace("", "
+").split("
+"):
+			var line := piece.strip_edges()
+			if line == "":
+				continue
+			if line.begins_with("whisper") or line.begins_with("ggml_") or line.begins_with("system_info") or line.begins_with("main:") or line.begins_with("read_audio") or line.begins_with("error:") or line.begins_with("warning:"):
+				continue
+			collected.append(line)
 	return " ".join(collected).strip_edges()
 
 func _populate_audio_devices() -> void:
@@ -1233,3 +1263,10 @@ func _maybe_fallback_microphone() -> void:
 	_max_observed_level = 0.0
 	_append_system("El micrófono elegido no daba señal; cambiado a Predeterminado del sistema durante la grabación.")
 	_write_session("microphone_fallback", {"from": current_value, "to": "Default"})
+
+
+func _run_stt_file_probe() -> void:
+	var path := OS.get_environment("RP_VOICE_STT_FILE_TEST")
+	var result := _run_whisper_on_wav(path)
+	print("VOICE_SPIKE_STT_FILE_RESULT exit=%d ms=%d text=%s" % [int(result.get("exit_code", -1)), int(result.get("ms", 0)), str(result.get("text", ""))])
+	get_tree().quit(0 if str(result.get("text", "")) != "" else 1)

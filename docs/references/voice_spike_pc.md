@@ -24,7 +24,7 @@ python scripts/tools/voice_spike_pc.py --play
 & "E:\Programa\bin\Godot\Godot_v4.8-stable_win64_console.exe" --path games\retro_rpg\godot-projects\real-politics --scene res://scenes/scn_voice_spike.tscn
 ```
 
-El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La última build corregida es `builds/windows/real-politics-v4.exe` (`105.773.464` bytes, 01:10); si tienes una ventana vieja abierta (p. ej. `real-politics.exe` o `real-politics-fixed.exe`), ciérrala antes de relanzar. `voice_spike_pc.py --play/--selftest --use-exe` elige automáticamente el `real-politics*.exe` más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
+El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La última build corregida es `builds/windows/real-politics-v5.exe` (`105.774.632` bytes, 01:31); si tienes una ventana vieja abierta (p. ej. `real-politics.exe` o `real-politics-fixed.exe`), ciérrala antes de relanzar. `voice_spike_pc.py --play/--selftest --use-exe` elige automáticamente el `real-politics*.exe` más reciente. El script resuelve las rutas de `builds/voice/`, `builds/models/` y del proyecto; si faltan Whisper o Piper, la UI sigue en modo texto y TTS SAPI.
 
 ## Dependencias y licencias (no versionadas)
 
@@ -67,6 +67,14 @@ El `.exe` exportado abre la escena con `real-politics.exe -- --voice-spike`. La 
 - Los WAV del usuario mostraban que la captura y Whisper sí producían texto (`Hola.`, `Hola, hola, hola.`), pero el turno pasaba por el LLM (~2,5 s) y este respondía de forma seca («¿Qué necesita?»); además `[Música]` de Whisper se enviaba como si fuera habla. Ahora los saludos (`hola`, `buenos días`, `gracias`…) tienen respuesta determinista inmediata por NPC (`skip_llm=true`, `llm_skip_reason=rule_response`), sin esperar al modelo; «Hola.» responde «Buenos días. ¿Qué desea? Si viene por el ayuntamiento, dígame con educación qué necesita.». Los marcadores no verbales (`[Música]`, `[BLANK_AUDIO]`, `[silencio]`, `[inaudible]`) se normalizan a vacío y se avisa; `_contains_any` ya no empareja «si» dentro de «música».
 - Cada sesión escribe un log JSONL por turno (STT crudo/normalizado, tiempos, LLM, fallback, TTS, guard) en `user://voice_spike/sessions/session_*.jsonl`; la UI imprime `VOICE_SPIKE_SESSION` al arrancar. Para depurar un fallo real ya no hace falta adivinar: el archivo dice exactamente qué oyó Whisper y qué respondió el núcleo.
 - Pruebas adicionales: `VOICE_SELFTEST` con `runner=real-politics-v2.exe` → reglas 4102, LLM 3/3, `audio_loop=True` (TTS→STT «Por favor, vengo a auditar la fuente del ayuntamiento»), UI autoplay (mic/speakers switch true), `switch_capture=True` (`default_before=392 switched_peak=125 default_after=41`), `ptt_flow=True`.
+
+## STT vacío en la UI (corregido 2026-12-25)
+
+- Los WAV reales del usuario eran válidos (`input_1..4.wav`, 1,2–1,4 s) y Whisper los transcribía directamente como «Hola, ¿qué tal?», pero la app guardaba `stt_result raw=""` y mostraba «STT no entendió». Causa: en Windows `OS.execute(..., output, true)` devolvió **una sola cadena** con todos los logs y la transcripción; `_clean_whisper_output` veía una línea que empezaba por `whisper_init...` y la descartaba entera.
+- Corrección: `whisper-cli` se ejecuta con `-otxt -of <base>` y el texto se lee del `.txt` generado; si falta, el parser divide la salida combinada por `
+`/`
+` y filtra línea a línea. Verificado con el WAV real del usuario: `VOICE_SPIKE_STT_FILE_RESULT exit=0 ms=4419 text=Hola, ¿qué tal?`. Las pruebas de bucle usaban archivo `.txt` y por eso no detectaron este fallo de la UI; se añade el modo `RP_VOICE_STT_FILE_TEST`.
+- Con el texto ya llegando a `VoiceSpikeCore`, «Hola, ¿qué tal?» cae en saludo determinista (`skip_llm`) y responde al instante.
 
 ## WASAPI y ruido de consola (2026-12-25)
 
