@@ -75,6 +75,8 @@ var _busy_dots: int = 0
 var _pending_tts_text: String = ""
 var _autoplay_errors: Array[String] = []
 var _session_log_path: String = ""
+var _transcript_entries: Array[Dictionary] = []
+var _provisional_entry: int = -1
 var _max_observed_level: float = 0.0
 var _suppress_audio_persistence: bool = false
 var _fallback_attempted: bool = false
@@ -90,11 +92,11 @@ func _ready() -> void:
 		OS.get_executable_path().get_base_dir().path_join("../../../../../../builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf").simplify_path(),
 	])
 	_backend = NativeLLMBackend.new()
-	_llm_loaded = _model_path != "" and _backend.configure(_model_path, 2048, 96, 0.0, 4)
+	_llm_loaded = _model_path != "" and _backend.configure(_model_path, 2048, 64, 0.0, 8)
 	if not _llm_loaded:
 		_backend = null
 	_core = VoiceSpikeCore.new(_backend if _llm_loaded else LLMBackend.new())
-	_core.set_llm_enabled(false)
+	_core.set_llm_enabled(_llm_loaded)
 	_resolve_audio_tools()
 	_build_ui()
 	_setup_audio()
@@ -354,8 +356,8 @@ func _build_ui() -> void:
 	_tts_toggle.button_pressed = true
 	options_row.add_child(_tts_toggle)
 	_llm_toggle = CheckButton.new()
-	_llm_toggle.text = "LLM local para color"
-	_llm_toggle.button_pressed = false
+	_llm_toggle.text = "LLM local (final)"
+	_llm_toggle.button_pressed = true
 	_llm_toggle.disabled = not _llm_loaded
 	_llm_toggle.toggled.connect(_on_llm_toggled)
 	options_row.add_child(_llm_toggle)
@@ -488,25 +490,68 @@ func _update_job_feedback(delta: float) -> void:
 	else:
 		_job_label.text = "Listo. Escribe + Intro/Enviar o mantén pulsado Hablar (PTT)."
 
+func _render_transcript() -> void:
+	if _transcript == null:
+		return
+	var parts: Array[String] = []
+	for entry in _transcript_entries:
+		match str(entry.get("kind", "")):
+			"system":
+				parts.append("[color=#8fa7c4]%s[/color]\n\n" % str(entry.get("text", "")))
+			"stt":
+				parts.append("[color=#9fb0c4]STT (%d ms): %s[/color]\n" % [int(entry.get("ms", 0)), str(entry.get("text", ""))])
+			"player":
+				parts.append("[color=#f0d264]Tú:[/color] %s\n" % str(entry.get("text", "")))
+			"provisional":
+				parts.append("[color=#d9b8ff]%s (rápido):[/color] [color=#c9a7ff]%s[/color]\n" % [str(entry.get("npc_name", "NPC")), str(entry.get("dialogue", ""))])
+			"turn":
+				var guard := str(entry.get("guard", "normal"))
+				var color := "#e8eef5" if guard == "normal" else "#c9a7ff"
+				parts.append("[color=#7fd6a4]%s:[/color] [color=%s]%s[/color]\n" % [str(entry.get("npc_name", "NPC")), color, str(entry.get("dialogue", ""))])
+				if bool(entry.get("ended", false)):
+					parts.append("[color=#ffb86b]— Escena cerrada (%s). Pulsa Reiniciar para volver a probar —[/color]\n" % str(entry.get("ending", "")))
+	_transcript.text = "".join(parts)
+
 func _append_system(text: String) -> void:
-	_transcript.append_text("[color=#8fa7c4]%s[/color]\n\n" % text)
+	_transcript_entries.append({"kind": "system", "text": text})
+	_render_transcript()
 
 func _append_stt(text: String, ms: int) -> void:
-	_transcript.append_text("[color=#9fb0c4]STT (%d ms): %s[/color]\n" % [ms, text])
+	_transcript_entries.append({"kind": "stt", "text": text, "ms": ms})
+	_render_transcript()
 
-func _append_turn(trace: Dictionary) -> void:
-	var player_text := str(trace.get("player_text", ""))
-	if player_text != "":
-		_transcript.append_text("[color=#f0d264]Tú:[/color] %s\n" % player_text)
-	var npc_name := str(VoiceSpikeCore.NPC_NAMES.get(str(trace.get("npc", "")), "NPC"))
-	var dialogue := str(trace.get("dialogue", ""))
-	if dialogue != "":
-		var guard := str(trace.get("guard", "normal"))
-		var color := "#e8eef5" if guard == "normal" else "#c9a7ff"
-		_transcript.append_text("[color=#7fd6a4]%s:[/color] [color=%s]%s[/color]\n" % [npc_name, color, dialogue])
-	if bool(trace.get("ended", false)):
-		_transcript.append_text("[color=#ffb86b]— Escena cerrada (%s). Pulsa Reiniciar para volver a probar —[/color]\n" % str(trace.get("ending", "")))
-	_transcript.append_text("\n")
+func _append_player(text: String) -> void:
+	_transcript_entries.append({"kind": "player", "text": text})
+	_render_transcript()
+
+func _npc_name_for(trace: Dictionary) -> String:
+	return str(VoiceSpikeCore.NPC_NAMES.get(str(trace.get("npc", "")), "NPC"))
+
+func _append_provisional_turn(trace: Dictionary) -> void:
+	_transcript_entries.append({
+		"kind": "provisional",
+		"npc_name": _npc_name_for(trace),
+		"dialogue": str(trace.get("dialogue", "")),
+	})
+	_provisional_entry = _transcript_entries.size() - 1
+	_render_transcript()
+
+func _replace_provisional_with_final(trace: Dictionary) -> void:
+	var final_entry := {
+		"kind": "turn",
+		"npc_name": _npc_name_for(trace),
+		"dialogue": str(trace.get("dialogue", "")),
+		"guard": str(trace.get("guard", "normal")),
+		"ended": bool(trace.get("ended", false)),
+		"ending": str(trace.get("ending", "")),
+	}
+	if _provisional_entry >= 0 and _provisional_entry < _transcript_entries.size():
+		_transcript_entries[_provisional_entry] = final_entry
+	else:
+		_transcript_entries.append({"kind": "player", "text": str(trace.get("player_text", ""))})
+		_transcript_entries.append(final_entry)
+	_provisional_entry = -1
+	_render_transcript()
 
 func _update_status() -> void:
 	var state := _core.get_debug_state()
@@ -601,11 +646,25 @@ func _submit_text(raw_text: String) -> void:
 		_text_input.grab_focus()
 		return
 	_text_input.text = ""
-	_begin_llm_turn(text)
+	_start_hybrid_turn(text)
 
-func _begin_llm_turn(text: String) -> void:
+func _start_hybrid_turn(text: String) -> void:
+	var provisional := _core.preview_response(text)
+	_append_player(text)
+	_append_provisional_turn(provisional)
+	_speak_provisional(str(provisional.get("dialogue", "")))
+	_write_session("provisional", provisional)
 	_set_busy(true, "llm")
 	_launch_job("llm", Callable(self, "_llm_worker").bind(text))
+
+func _speak_provisional(text: String) -> void:
+	var dialogue := text.strip_edges()
+	if dialogue == "" or not _tts_toggle.button_pressed:
+		return
+	if DisplayServer.tts_get_voices().is_empty():
+		return
+	DisplayServer.tts_speak(dialogue, _tts_voice_id, 50, 1.0, 1.15, 0, true)
+	_write_session("provisional_tts", {"engine": "SAPI", "text": dialogue})
 
 func _llm_worker(text: String) -> Dictionary:
 	return _core.process_input(text)
@@ -699,16 +758,18 @@ func _handle_job_result(kind: String, result_value: Variant) -> void:
 		_append_stt(text, _stt_ms_last)
 		_update_status()
 		if _busy:
-			_launch_job("llm", Callable(self, "_llm_worker").bind(text))
+			_start_hybrid_turn(text)
 		return
 	if kind == "llm":
 		var trace: Dictionary = result_value if result_value is Dictionary else {}
 		_last_turn_llm_called = bool(trace.get("llm_called", false))
 		_last_turn_llm_used = bool(trace.get("llm_used", false))
 		_write_session("turn", trace)
-		_append_turn(trace)
+		_replace_provisional_with_final(trace)
 		_render_debug(trace)
 		_update_status()
+		if not DisplayServer.tts_get_voices().is_empty():
+			DisplayServer.tts_stop()
 		_start_tts_job(str(trace.get("dialogue", "")))
 		return
 	if kind == "tts":
@@ -747,6 +808,8 @@ func _on_restart_pressed() -> void:
 	if _busy:
 		return
 	_core.reset()
+	_transcript_entries.clear()
+	_provisional_entry = -1
 	_transcript.clear()
 	_append_system(PREMISE)
 	_render_debug({})
@@ -975,8 +1038,6 @@ func _wait_until_idle(timeout_ms: int) -> void:
 		await get_tree().process_frame
 
 func _run_ui_autoplay() -> void:
-	if _llm_loaded:
-		_llm_toggle.button_pressed = true
 	if _mic_option == null or _speaker_option == null or _mic_option.item_count < 1 or _speaker_option.item_count < 1:
 		push_error("VOICE_SPIKE_UI_FAIL device_menus_missing")
 		get_tree().quit(1)

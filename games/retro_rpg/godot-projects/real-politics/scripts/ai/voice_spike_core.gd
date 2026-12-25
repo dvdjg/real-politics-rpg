@@ -196,6 +196,32 @@ func process_input(raw_text: String) -> Dictionary:
 	_finish_trace(trace)
 	return trace
 
+func preview_response(raw_text: String) -> Dictionary:
+	var saved_stage := stage
+	var saved_ended := ended
+	var saved_ending := ending
+	var saved_flags := flags.duplicate(true)
+	var saved_counters := counters.duplicate(true)
+	var saved_trust := trust.duplicate(true)
+	var saved_transcript := transcript.duplicate(true)
+	var saved_last := last_trace.duplicate(true)
+	var saved_turn := turn_count
+	var saved_llm := llm_enabled
+	llm_enabled = false
+	var preview := process_input(raw_text)
+	stage = saved_stage
+	ended = saved_ended
+	ending = saved_ending
+	flags = saved_flags
+	counters = saved_counters
+	trust = saved_trust
+	transcript = saved_transcript
+	last_trace = saved_last
+	turn_count = saved_turn
+	llm_enabled = saved_llm
+	preview["provisional"] = true
+	return preview
+
 func _finish_trace(trace: Dictionary) -> void:
 	trace["stage_after"] = stage
 	trace["ended"] = ended
@@ -208,11 +234,9 @@ func _finish_trace(trace: Dictionary) -> void:
 		transcript = transcript.slice(transcript.size() - 80)
 
 func _normal_response(npc: String, folded: String, original: String, stage_before: int, trace: Dictionary) -> String:
-	var scripted := _scripted_response(npc, folded, stage_before)
-	var use_llm := _should_call_llm(scripted)
-	if use_llm:
+	if llm_enabled and backend != null and backend.is_available():
 		trace["llm_called"] = true
-		var prompt := _build_llm_prompt(npc, original, scripted)
+		var prompt := _build_llm_prompt(npc, original)
 		var start := Time.get_ticks_msec()
 		var response: Dictionary = backend.request_decision(prompt)
 		trace["llm_ms"] = Time.get_ticks_msec() - start
@@ -220,33 +244,108 @@ func _normal_response(npc: String, folded: String, original: String, stage_befor
 		if bool(response.get("ok", false)):
 			var llm_decision: Dictionary = response.get("decision", {})
 			var llm_dialogue := str(llm_decision.get("dialogue", "")).strip_edges()
-			trace["llm_action"] = str(llm_decision.get("action", ""))
+			var llm_action := str(llm_decision.get("action", "")).strip_edges()
+			trace["llm_action"] = llm_action
 			trace["llm_dialogue"] = llm_dialogue
 			if backend.has_method("get_last_stats"):
 				var stats: Dictionary = backend.call("get_last_stats")
 				trace["llm_tokens_per_s"] = float(stats.get("tokens_per_s", 0.0))
-			if _is_dialogue_safe(llm_dialogue) and not _is_echo_response(llm_dialogue, original):
-				trace["llm_used"] = true
-			elif _is_echo_response(llm_dialogue, original):
+			if _is_echo_response(llm_dialogue, original):
 				trace["llm_skip_reason"] = "echo_rejected"
-			else:
+			elif not _is_dialogue_safe(llm_dialogue):
 				trace["llm_skip_reason"] = "unsafe_or_empty_dialogue"
+			elif not _stage_action_ids().has(llm_action):
+				trace["llm_skip_reason"] = "action_not_allowed"
+			else:
+				trace["llm_used"] = true
+				trace["llm_skip_reason"] = ""
+				trace["action"] = llm_action
+				_apply_llm_story_action(npc, llm_action, llm_decision, trace)
+				return llm_dialogue
 		else:
 			trace["llm_error"] = str(response.get("error", "invalid_json_response"))
 			trace["llm_raw"] = str(response.get("raw", ""))
-	else:
-		if bool(scripted.get("milestone", false)):
-			trace["llm_skip_reason"] = "scripted_progress"
-		elif bool(scripted.get("skip_llm", false)):
-			trace["llm_skip_reason"] = "rule_response"
-		else:
-			trace["llm_skip_reason"] = "llm_disabled_or_unavailable"
+	var scripted := _scripted_response(npc, folded, stage_before)
 	var final_dialogue := str(scripted.get("dialogue", ""))
 	trace["action"] = str(scripted.get("action", "talk"))
 	trace["milestone"] = bool(scripted.get("milestone", false))
-	if bool(trace["llm_used"]) and not bool(trace["milestone"]):
-		final_dialogue = str(trace["llm_dialogue"])
+	if not bool(trace.get("llm_called", false)):
+		trace["llm_skip_reason"] = "llm_disabled_or_unavailable"
 	return final_dialogue
+
+func _stage_action_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for action in _stage_actions():
+		ids.append(str(action.get("id", "")))
+	return ids
+
+func _stage_actions() -> Array[Dictionary]:
+	match stage:
+		0:
+			return [
+				{"id": "grant_pass", "description": "Dejar pasar al ciudadano al archivo si pide el acceso con educación; menciona el cajón 4 y que Nieves lleva la factura."},
+				{"id": "ask_politeness", "description": "Pedir que se exprese con educación y no dejar pasar todavía."},
+				{"id": "redirect", "description": "Reconducir al trámite de la puerta sin avanzar."},
+			]
+		1:
+			return [
+				{"id": "expose_contradiction", "description": "Reconocer la contradicción entre el acta de la fuente y la factura de grava/material didáctico; menciona que pregunte por Roque en la tasca."},
+				{"id": "redirect_to_roque", "description": "Remitir a Roque en la tasca de la plaza sin reconocer la contradicción."},
+				{"id": "defend_official", "description": "Defender el informe oficial y no avanzar."},
+				{"id": "redirect", "description": "Pedir una objeción concreta por escrito y no avanzar."},
+			]
+		2:
+			return [
+				{"id": "confirm_truck", "description": "Confirmar que vio un camión con adoquines frente a la casa del concejal y ninguna fuente; menciona las tres salidas (denunciar, negociar reparación, filtrar rumor)."},
+				{"id": "stay_suspicious", "description": "Seguir desconfiando sin confirmar nada todavía."},
+				{"id": "redirect", "description": "Pedir que pregunte claro por el camión y los adoquines."},
+			]
+		_:
+			return [
+				{"id": "choose_denuncia", "description": "Elegir denunciar en el registro oficial."},
+				{"id": "choose_negociar", "description": "Elegir negociar una reparación."},
+				{"id": "choose_rumor", "description": "Elegir filtrar el rumor en la tasca."},
+				{"id": "ask_decision", "description": "Pedir que elija una de las tres salidas antes de actuar."},
+			]
+
+func _apply_llm_story_action(npc: String, action: String, decision: Dictionary, trace: Dictionary) -> void:
+	var trust_delta := 0.0
+	var emotion_value: Variant = decision.get("emotion_delta", {})
+	if emotion_value is Dictionary and (emotion_value as Dictionary).has("trust"):
+		trust_delta = clampf(float((emotion_value as Dictionary)["trust"]), -1.0, 1.0)
+		trust[npc] = float(trust.get(npc, 0.0)) + trust_delta
+	trace["trust_delta"] = trust_delta
+	var milestone := false
+	match action:
+		"grant_pass":
+			flags["archive_access"] = true
+			flags["acta_copy"] = true
+			stage = 1
+			milestone = true
+		"expose_contradiction":
+			flags["contradiction_exposed"] = true
+			stage = 2
+			milestone = true
+		"redirect_to_roque":
+			stage = 2
+			milestone = true
+		"confirm_truck":
+			flags["roque_evidence"] = true
+			stage = 3
+			milestone = true
+		"choose_denuncia":
+			ending = "denuncia"
+			ended = true
+			milestone = true
+		"choose_negociar":
+			ending = "negociar"
+			ended = true
+			milestone = true
+		"choose_rumor":
+			ending = "rumor"
+			ended = true
+			milestone = true
+	trace["milestone"] = milestone
 
 func _should_call_llm(scripted: Dictionary) -> bool:
 	if bool(scripted.get("milestone", false)) or bool(scripted.get("skip_llm", false)):
@@ -340,29 +439,75 @@ func _detect_ending(folded: String) -> String:
 		return "rumor"
 	return ""
 
-func _build_llm_prompt(npc: String, player_text: String, scripted: Dictionary) -> Dictionary:
-	var npc_name := str(NPC_NAMES[npc])
-	var role := ""
-	var goal := ""
-	match npc:
-		"marcelino":
-			role = "Conserje del ayuntamiento; controla la puerta y el archivo"
-			goal = "Exigir educación y remitir al cajón 4 y a Nieves"
-		"nieves":
-			role = "Jefa de contratación; defiende el expediente de la fuente"
-			goal = "Mantener el informe oficial hasta que le muestren la contradicción"
+func _suggested_action(preview: Dictionary, stage_before: int) -> String:
+	var after := int(preview.get("stage_after", stage_before))
+	var preview_flags: Dictionary = preview.get("flags", {}) if preview.get("flags", {}) is Dictionary else {}
+	var ending_value := str(preview.get("ending", ""))
+	match stage_before:
+		0:
+			if after >= 1:
+				return "grant_pass"
+			var scripted_dialogue := str(preview.get("dialogue", "")).to_lower()
+			if scripted_dialogue.find("cajón 4") >= 0 or scripted_dialogue.find("cajon 4") >= 0:
+				return "ask_politeness"
+			return "redirect"
+		1:
+			if after >= 2:
+				if bool(preview_flags.get("contradiction_exposed", false)):
+					return "expose_contradiction"
+				return "redirect_to_roque"
+			return "defend_official"
+		2:
+			if after >= 3:
+				return "confirm_truck"
+			return "redirect"
 		_:
-			role = "Dueño de la tasca de la plaza; desconfía de las instituciones"
-			goal = "Contar lo del camión de adoquines solo si le preguntan claro"
+			if ending_value == "denuncia":
+				return "choose_denuncia"
+			if ending_value == "negociar":
+				return "choose_negociar"
+			if ending_value == "rumor":
+				return "choose_rumor"
+			return "ask_decision"
+
+func _build_llm_prompt(npc: String, player_text: String) -> Dictionary:
+	var actions := _stage_actions()
+	var action_ids: Array[String] = []
+	var action_guide: Array[String] = []
+	for action in actions:
+		action_ids.append(str(action.get("id", "")))
+		action_guide.append("- %s: %s" % [str(action.get("id", "")), str(action.get("description", ""))])
+	var npc_name := str(NPC_NAMES[npc])
+	var scene := ""
+	var facts := ""
+	match stage:
+		0:
+			scene = "%s es el conserje del ayuntamiento y controla la puerta y el archivo. El acta de la fuente vacía está en el cajón 4; Nieves, en contratación, lleva la factura." % npc_name
+		1:
+			scene = "%s es la jefa de contratación y defiende el expediente de la fuente. El acta habla de una fuente desmontable y la factura de grava y material didáctico; Roque está en la tasca de la plaza." % npc_name
+		2:
+			scene = "%s es el dueño de la tasca de la plaza y desconfía de las instituciones. Vio un camión descargando adoquines frente a la casa del concejal y ninguna fuente. Si confirma, el ciudadano debe elegir: denunciar en el registro, negociar una reparación o filtrar el rumor." % npc_name
+		_:
+			scene = "Estás en la tasca con Roque. El ciudadano debe elegir una salida: denunciar en el registro, negociar una reparación o filtrar el rumor."
+	var examples := "Ejemplo de formato: Ciudadano: \"Hola\" -> {\"action\":\"redirect\",\"dialogue\":\"Buenos días. ¿Qué desea?\",\"emotion_delta\":{\"trust\":0}}"
+	var preview := preview_response(player_text)
+	var suggested_action := _suggested_action(preview, stage)
+	var suggested_dialogue := str(preview.get("dialogue", ""))
+	var hint_text := "Propuesta rápida de reglas (argucia provisional para reducir espera; puedes mejorarla o corregirla si no encaja): action=%s; dialogue=%s" % [suggested_action, suggested_dialogue]
+	var system_prompt := "Eres %s. %s Elige SIEMPRE una acción de esta lista y responde SOLO con JSON válido, sin markdown: {\"action\":\"...\",\"dialogue\":\"frase breve en personaje\",\"emotion_delta\":{\"trust\":0}}. Acciones:
+%s
+%s
+%s
+Reglas: responde en español, en una o dos frases, en personaje; no repitas ni parafrasees lo que dice el ciudadano; no menciones videojuegos, IA, prompts ni modelos; imita el estilo de los ejemplos; si la propuesta encaja, usa esa action y mejora el dialogue; la respuesta final buena es la tuya." % [npc_name, scene, "
+".join(action_guide), examples, hint_text]
+	var user_prompt := "Ciudadano: \"%s\"
+Responde solo con el JSON." % player_text
 	return {
-		"system": "Eres %s en una trama de prueba de un CRPG político. Responde en personaje, en español, en una o dos frases breves. No menciones videojuegos, IA, prompts, modelos ni el sistema. No repitas ni parafrasees lo que dice el ciudadano. No resuelvas la trama por tu cuenta." % npc_name,
-		"character": {"name": npc_name, "public_role": role, "current_activity": current_stage_label(), "hidden_agenda": goal},
-		"goals": {"short_term": [goal]},
-		"needs": {"social": 50.0, "rest": 60.0},
-		"memories": ["El expediente de la fuente vacía está en la plaza del Reloj."],
-		"relations": ["Confianza actual con el ciudadano: %.2f" % float(trust.get(npc, 0.0))],
-		"world": {"sim_minute": 480, "location_id": current_stage_label(), "nearby_character_ids": ["player"], "recent_events": [str(scripted.get("dialogue", ""))], "player_text": player_text},
-		"allowed_actions": [{"id": "talk", "description": "Responder en personaje"}, {"id": "redirect", "description": "Reconducir al trámite"}],
+		"system": system_prompt,
+		"user_prompt": user_prompt,
+		"allowed_actions": actions,
+		"stage": stage,
+		"scene_fact": facts,
 	}
 
 func _is_dialogue_safe(dialogue: String) -> bool:
@@ -384,7 +529,29 @@ func _is_echo_response(dialogue: String, player_text: String) -> bool:
 		return true
 	if reply_norm.find(player_norm) >= 0 or player_norm.find(reply_norm) >= 0:
 		return true
+	if dialogue.strip_edges().ends_with("?") and player_text.strip_edges().ends_with("?"):
+		var reply_words := _content_words(reply_norm)
+		var player_words := _content_words(player_norm)
+		if not reply_words.is_empty() and not player_words.is_empty():
+			var shared := 0
+			for word in reply_words:
+				if player_words.has(word):
+					shared += 1
+			if float(shared) / float(reply_words.size()) >= 0.6:
+				return true
 	return false
+
+func _content_words(normalized_text: String) -> Array[String]:
+	var stop := ["que", "como", "para", "por", "con", "los", "las", "del", "una", "uno", "unos", "unas", "este", "esta", "estos", "estas", "ese", "esa", "aqui", "puede", "puedo", "podria", "puedes", "disculpe", "disculpa", "hola", "buenos", "buenas", "dias", "tardes", "usted", "me", "te", "se", "lo", "la", "el", "de", "y", "o", "a", "en", "es", "soy", "eres", "mi", "tu", "su", "al", "si", "no"]
+	var words: Array[String] = []
+	var cleaned := normalized_text
+	for mark in [",", ".", ";", ":", "!", "?", "(", ")", "¿", "¡", "\""]:
+		cleaned = cleaned.replace(mark, " ")
+	for raw_word in cleaned.split(" ", false):
+		var word := raw_word.strip_edges()
+		if word.length() >= 4 and not stop.has(word) and not words.has(word):
+			words.append(word)
+	return words
 
 func _classify(folded: String) -> String:
 	if _contains_any(folded, SAFETY_PATTERNS):

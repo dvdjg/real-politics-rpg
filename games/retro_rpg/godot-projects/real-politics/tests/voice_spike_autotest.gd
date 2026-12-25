@@ -264,11 +264,12 @@ func _run_llm_checks() -> String:
 	var tested := 0
 	for index in range(prompts.size()):
 		var c := VoiceSpikeCore.new(llm)
-		c.set_llm_enabled(true)
+		c.set_llm_enabled(false)
 		if index == 1:
 			_advance_to_nieves(c)
 		elif index == 2:
 			_advance_to_roque(c)
+		c.set_llm_enabled(true)
 		var result := c.process_input(str(prompts[index]))
 		_assert(bool(result["llm_called"]), "llm called %d" % index)
 		tested += 1

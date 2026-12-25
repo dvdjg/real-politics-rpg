@@ -44,6 +44,8 @@ func request_decision(prompt: Dictionary) -> Dictionary:
 	if _contract == null or allowed_actions.is_empty():
 		return {"ok": false, "error": "decision_contract_unavailable", "raw": ""}
 	var chat_prompt := _format_chat_prompt(prompt, allowed_actions)
+	if prompt.has("user_prompt") and prompt.has("system"):
+		chat_prompt = _format_raw_chat_prompt(str(prompt.get("system", "")), str(prompt.get("user_prompt", "")))
 	var grammar := _build_decision_grammar(allowed_actions) if use_grammar else ""
 	var raw := str(_native.call("generate", chat_prompt, max_tokens, temperature, seed, grammar))
 	var validated: Dictionary = _contract.call("validate_decision", raw, allowed_actions)
@@ -207,6 +209,14 @@ func _build_director_grammar(prompt: Dictionary) -> String:
 	])))
 	return "\n".join(lines) + "\n"
 
+func _format_raw_chat_prompt(system_prompt: String, user_prompt: String) -> String:
+	return "<|im_start|>system
+%s<|im_end|>
+<|im_start|>user
+%s<|im_end|>
+<|im_start|>assistant
+" % [system_prompt, user_prompt]
+
 func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 	var allowed_actions := PackedStringArray()
 	var raw_actions: Variant = prompt.get("allowed_actions", [])
@@ -221,6 +231,9 @@ func _extract_allowed_actions(prompt: Dictionary) -> PackedStringArray:
 func _format_chat_prompt(prompt: Dictionary, allowed_actions: PackedStringArray) -> String:
 	var action_list := ", ".join(allowed_actions)
 	var system_prompt := "Eres un NPC de un CRPG político y eliges UNA acción. Responde SOLO con un objeto JSON válido, sin markdown ni texto extra. Acciones permitidas: %s. Formato exacto: {\"action\":\"<acción>\",\"dialogue\":\"frase breve\",\"emotion_delta\":{\"trust\":0}}. El campo action debe ser exactamente una de las acciones permitidas." % action_list
+	var extra_system := str(prompt.get("system_extra", "")).strip_edges()
+	if extra_system != "":
+		system_prompt += " " + extra_system
 	var payload := {
 		"character": prompt.get("character", {}),
 		"goals": prompt.get("goals", {}),
@@ -228,7 +241,10 @@ func _format_chat_prompt(prompt: Dictionary, allowed_actions: PackedStringArray)
 		"memories": prompt.get("memories", []),
 		"relations": prompt.get("relations", []),
 		"world": prompt.get("world", {}),
-		"allowed_actions": allowed_actions,
+		"allowed_actions": prompt.get("allowed_actions", allowed_actions),
+		"stage": prompt.get("stage", 0),
+		"scene_fact": prompt.get("scene_fact", ""),
+		"action_guide": prompt.get("action_guide", []),
 	}
 	return "<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % [system_prompt, JSON.stringify(payload)]
 
