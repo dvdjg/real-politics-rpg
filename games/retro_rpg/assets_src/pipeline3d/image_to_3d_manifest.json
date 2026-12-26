@@ -335,5 +335,45 @@
     ],
     "screenshot_saved": true,
     "vlm": "Revisión local de asset_compare.png: todos los objetos visibles; PBR de madera/cerámica correctos; vidrio del farol translúcido simple; defectos menores en uniones y en la escala visual de la taza (es pequeña de verdad: 0.12 m)."
+  },
+  "pbr_vlm_review": {
+    "date": "2026-12-26",
+    "scene": "games/retro_rpg/godot-projects/real-politics/scenes/scn_asset_review.tscn",
+    "script": "games/retro_rpg/godot-projects/real-politics/scripts/dev/asset_review.gd",
+    "method": "Render PBR individual 1024x1024 en Godot 4.8 Forward Mobile (D3D12, iluminación de estudio, cámara 3/4 automática) y comparación VLM local con la imagen de referencia de cada objeto (storyboard_compare).",
+    "reports": "builds/reviews/pbr_individual/ e informes builds/reviews/vlm_pbr_*.txt (ignorados por Git)",
+    "results": [
+      {
+        "id": "crate_trellis2_full",
+        "shape": "alta fidelidad; caja abierta, tablas, postes y clavos pintados",
+        "real_defects": "aristas redondeadas por decimación, clavos son textura, ligeras irregularidades en uniones",
+        "vlm_notes": "El VLM afirmó falta de textura en esquinas y agujeros; no se corroboran en la captura PBR (textura de madera visible en todo el modelo)."
+      },
+      {
+        "id": "crate_trellis2_fast",
+        "shape": "alta fidelidad, similar a full",
+        "real_defects": "ligeramente más suavizada que full; mismos límites de clavos pintados",
+        "vlm_notes": "El VLM afirmó falta de textura interior y agujeros; no se corroboran visualmente."
+      },
+      {
+        "id": "mug_trellis2_fast",
+        "shape": "muy fiel: cuerpo, asa y banda azul",
+        "real_defects": "unión asa-cuerpo algo suavizada, ruido leve en banda; aceptable",
+        "vlm_notes": "VLM: muy fiel en forma y proporciones; señala detalle del asa y ruido PBR leve."
+      },
+      {
+        "id": "lantern_trellis2_fast",
+        "shape": "buena silueta: base, tapa, rejilla, asas",
+        "real_defects": "DEFECTO REAL: vidrio opaco/rosado sin bombilla ni luz interior cálida; transparencia/emisión perdidas; base algo robusta",
+        "vlm_notes": "El VLM afirmó que había luz interior como en la referencia; es un falso positivo (la captura no muestra bombilla ni luz)."
+      },
+      {
+        "id": "stool_trellis2_fast",
+        "shape": "muy buena: asiento, cuatro patas y travesaños",
+        "real_defects": "patas ligeramente más finas y junta del asiento menos marcada; aceptable",
+        "vlm_notes": "El VLM afirmó travesaños mal alineados; no se corrobora claramente en la captura."
+      }
+    ],
+    "conclusion": "Los modelos PBR simples (caja, taza, taburete) son visualmente buenos para props mid-poly. El farol necesita material translúcido/emisivo real o modelar la bombilla por separado. El VLM pareado detecta diferencias pero también produce falsos positivos; exige contraste visual/código."
   }
 }
