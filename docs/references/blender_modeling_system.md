@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (props sencillos), prueba real de image-to-3D local (TRELLIS.2) con 4 props y comparativa PBR/Godot, y arranque de fase 2 (puesto de mercado procedural)**; fases 2 (resto), 3–6 pendientes.
+Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos), image-to-3D local (TRELLIS.2) con 4 props y QA PBR/Godot, y fase 2 con 3 objetos complejos (puesto de mercado, mesa de tasca y estantería)**; resto de fase 2, 3–6 pendientes.
 
 ## Decisiones provisionales
 
@@ -36,9 +36,16 @@ Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (props sencillos), 
 
 ## Fase 2 implementada (arranque): objeto complejo procedural
 
-- Añadida la fase `complex` a `scripts/tools/blender_modeling_system.py`; genera un **puesto de mercado europeo** desde el storyboard `sb_props_market_stall_v01.png`: mostrador con listones frontales, postes, cartel frontal con clavos, laterales, travesaños y toldo a dos aguas con 12 paneles alternos rojo/crema. Todo es geometría fusionada en una malla estática (`GEO_Prop_MarketStall_Mesh`) bajo un root en el origen.
-- Asset: `assets/models/msh_prop_market_stall_lod00.glb` — **7.992 triángulos**, **5 materiales** (`MAT_Prop_Wood_Warm`, `MAT_Prop_Wood_Dark`, `MAT_Prop_Metal`, `MAT_Prop_Canvas_Red`, `MAT_Prop_Canvas_Cream`), 279 KB, bounds 2,36 × 1,61 × 2,49 m, base z=0. `gltf-transform validate` limpio; importado en Godot sin errores. Manifiesto en `modeling_manifest.json` (`phases.complex`).
-- QA: `builds/reviews/modeling_complex_preview.png` + VLM comparado con el storyboard. Se reconoce la estructura (toldo a rayas, mostrador, postes, cartel); se ajustó el color del material crema para que el toldo se lea más claro en la generación. El VLM exageró diferencias de proporción/color propias del render Workbench; no se persiguen cambios de escala/posición que contradicen el storyboard (el cartel está centrado al frente en ambos).
+- Añadida la fase `complex` a `scripts/tools/blender_modeling_system.py`; genera tres ensamblajes estáticos desde dos storyboards:
+  - **Puesto de mercado** (`sb_props_market_stall_v01.png`): mostrador con listones frontales, postes, cartel frontal con clavos, laterales, travesaños y toldo a dos aguas con 12 paneles alternos rojo/crema.
+  - **Mesa de tasca** (`sb_props_tasca_muebles_v01.png`): tablero redondo de madera y pedestal de fundición con base, anillos y capitel.
+  - **Estantería** (`sb_props_tasca_muebles_v01.png`): cuerpo de madera con laterales, fondo, tres baldas, techo con corona, zócalo y remates frontales.
+- Assets (geometría fusionada en una malla estática por prop, root en el origen, base z=0):
+  - `assets/models/msh_prop_market_stall_lod00.glb` — **3.996 triángulos / 7.992 vértices**, 5 materiales, 279 KB, 2,36 × 1,61 × 2,49 m.
+  - `assets/models/msh_prop_cafe_table_lod00.glb` — **1.732 triángulos**, 3 materiales, 111 KB, 0,84 × 0,84 × 0,79 m.
+  - `assets/models/msh_prop_shelf_lod00.glb` — **1.944 triángulos**, 3 materiales, 136 KB, 0,98 × 0,40 × 1,90 m.
+  - Los tres pasan `gltf-transform validate` limpio; importación Godot sin errores; manifiesto `phases.complex` en `modeling_manifest.json`.
+- QA: `builds/reviews/modeling_complex_preview.png` + previews PBR individuales de Godot (`asset_review.gd`/`scn_asset_review.tscn`). Tras revisar los PBR se oscurecieron/ajustaron los materiales procedurales (madera cálida más rica, metal oscuro, rojo/crema del toldo) para acercarlos a los storyboards; también se corrigió el conteo real del puesto (3.996 tris, no 7.992: 7.992 son vértices). El VLM sobre Workbench exageró diferencias de proporción/color; en PBR Godot los tres se leen correctamente.
 - **Ajuste QA de importación:** `scripts/tools/normalize_godot_glb_imports.py` normaliza `gltf/embedded_image_handling=2` en los `.glb.import` y elimina sidecars `*_Image_*.png`; se aplicó tras detectar que Godot extraía PNG con nombres fuera de convención al importar GLBs textured. Uso: `python scripts/tools/normalize_godot_glb_imports.py` después de `Godot --import`.
 
 ## Cómo se ejecutan las fases actuales
@@ -64,7 +71,7 @@ python scripts/tools/normalize_godot_glb_imports.py
 
 ## Próximos pasos
 
-1. **Fase 2 (continuación):** más ensamblajes procedurales (mesa de tasca, estantería, puesto con partes móviles/pivotes cuando corresponda), variantes de puesto y smoke de conteos/bounds; decidir si el puesto actual se renderiza también en PBR Godot/individual.
+1. **Fase 2 (cierre):** añadir si hace falta una variante de puesto o una pieza con pivote (puerta/estante móvil) y un smoke sin red de conteos/bounds/SHA-256 para los 8 GLB procedurales; después pasar a fase 3 (edificios modulares).
 2. **Fase 3:** edificios modulares con atlas compartido por tipología, draw calls medidos y LODs.
 3. **Fase 4:** esculturas/relieves/monumentos.
 4. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.

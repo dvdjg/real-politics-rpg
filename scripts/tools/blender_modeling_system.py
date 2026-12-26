@@ -43,6 +43,7 @@ DEFAULT_MANIFEST = PIPELINE3D / "modeling_manifest.json"
 DEFAULT_PREVIEW = ROOT / "builds" / "reviews" / "modeling_simple_preview.png"
 STORYBOARD_FILE = "sb_props_simple_mercado_v01.png"
 COMPLEX_STORYBOARD_FILE = "sb_props_market_stall_v01.png"
+FURNITURE_STORYBOARD_FILE = "sb_props_tasca_muebles_v01.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
 
@@ -261,13 +262,13 @@ PROPS = {
 
 def build_materials() -> dict[str, bpy.types.Material]:
     return {
-        "wood": material("MAT_Prop_Wood_Warm", (0.62, 0.27, 0.085, 1.0), 0.78),
-        "wood_dark": material("MAT_Prop_Wood_Dark", (0.30, 0.12, 0.04, 1.0), 0.82),
-        "metal": material("MAT_Prop_Metal", (0.44, 0.46, 0.48, 1.0), 0.34, 0.85),
-        "metal_dark": material("MAT_Prop_Metal_Dark", (0.14, 0.15, 0.16, 1.0), 0.30, 0.85),
-        "glass_green": material("MAT_Prop_Glass_Green", (0.13, 0.42, 0.10, 1.0), 0.18),
-        "lantern_glow": material("MAT_Prop_Lantern_Glow", (1.0, 0.68, 0.25, 1.0), 0.22),
-        "cork": material("MAT_Prop_Cork", (0.50, 0.32, 0.15, 1.0), 0.86),
+        "wood": material("MAT_Prop_Wood_Warm", (0.32, 0.105, 0.03, 1.0), 0.78),
+        "wood_dark": material("MAT_Prop_Wood_Dark", (0.14, 0.04, 0.012, 1.0), 0.82),
+        "metal": material("MAT_Prop_Metal", (0.10, 0.11, 0.12, 1.0), 0.36, 0.85),
+        "metal_dark": material("MAT_Prop_Metal_Dark", (0.035, 0.04, 0.045, 1.0), 0.32, 0.85),
+        "glass_green": material("MAT_Prop_Glass_Green", (0.055, 0.24, 0.055, 1.0), 0.18),
+        "lantern_glow": material("MAT_Prop_Lantern_Glow", (0.90, 0.52, 0.16, 1.0), 0.22),
+        "cork": material("MAT_Prop_Cork", (0.30, 0.16, 0.06, 1.0), 0.86),
     }
 
 
@@ -444,6 +445,43 @@ def build_market_stall(mats: dict[str, bpy.types.Material], collection: bpy.type
     return root, parts
 
 
+def build_cafe_table(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_CafeTable", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark, metal = mats["wood"], mats["wood_dark"], mats["metal"]
+    parts.append(add_cylinder("GEO_CafeTable_Top", 0.42, 0.055, (0.0, 0.0, 0.7625), wood, collection, root, vertices=24, bevel=0.025))
+    parts.append(add_cylinder("GEO_CafeTable_Base", 0.22, 0.045, (0.0, 0.0, 0.0225), metal, collection, root, vertices=20, bevel=0.015))
+    parts.append(add_cylinder("GEO_CafeTable_BaseStep", 0.16, 0.06, (0.0, 0.0, 0.075), dark, collection, root, vertices=20, bevel=0.012))
+    parts.append(add_cone("GEO_CafeTable_PedestalLower", 0.095, 0.060, 0.16, (0.0, 0.0, 0.18), metal, collection, root, vertices=16))
+    parts.append(add_cylinder("GEO_CafeTable_PedestalStem", 0.055, 0.26, (0.0, 0.0, 0.39), metal, collection, root, vertices=16, bevel=0.01))
+    parts.append(add_torus("GEO_CafeTable_PedestalRing1", 0.07, 0.018, (0.0, 0.0, 0.47), metal, collection, root, major_segments=20, minor_segments=6))
+    parts.append(add_cone("GEO_CafeTable_PedestalUpper", 0.055, 0.085, 0.17, (0.0, 0.0, 0.625), metal, collection, root, vertices=16))
+    parts.append(add_torus("GEO_CafeTable_PedestalRing2", 0.095, 0.015, (0.0, 0.0, 0.70), metal, collection, root, major_segments=20, minor_segments=6))
+    parts.append(add_cylinder("GEO_CafeTable_PedestalCapital", 0.11, 0.04, (0.0, 0.0, 0.72), metal, collection, root, vertices=16, bevel=0.01))
+    return root, parts
+
+
+def build_shelf(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_Shelf", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark, metal = mats["wood"], mats["wood_dark"], mats["metal"]
+    parts.append(add_box("GEO_Shelf_Plinth", (0.98, 0.38, 0.12), (0.0, 0.0, 0.06), dark, collection, root, bevel=0.018))
+    for index, x in enumerate((-0.42, 0.42)):
+        parts.append(add_box(f"GEO_Shelf_Side_{index + 1}", (0.06, 0.34, 1.68), (x, 0.0, 0.96), wood, collection, root, bevel=0.012))
+    parts.append(add_box("GEO_Shelf_Back", (0.82, 0.03, 1.66), (0.0, 0.155, 0.96), dark, collection, root, bevel=0.006))
+    parts.append(add_box("GEO_Shelf_Bottom", (0.82, 0.30, 0.045), (0.0, 0.0, 0.155), dark, collection, root, bevel=0.010))
+    for index, z in enumerate((0.60, 1.04, 1.48)):
+        parts.append(add_box(f"GEO_Shelf_Board_{index + 1}", (0.82, 0.30, 0.04), (0.0, 0.0, z), wood, collection, root, bevel=0.010))
+    parts.append(add_box("GEO_Shelf_TopBoard", (0.90, 0.36, 0.06), (0.0, 0.0, 1.83), wood, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Shelf_Crown", (0.98, 0.40, 0.05), (0.0, 0.0, 1.875), dark, collection, root, bevel=0.014))
+    for index, z in enumerate((0.155, 0.60, 1.04, 1.48)):
+        parts.append(add_box(f"GEO_Shelf_FrontTrim_{index + 1}", (0.82, 0.035, 0.045), (0.0, -0.165, z), dark, collection, root, bevel=0.006))
+    for index_x, x in enumerate((-0.42, 0.42)):
+        for index_z, z in enumerate((0.42, 1.62)):
+            parts.append(add_box(f"GEO_Shelf_Nail_{index_x + 1}{index_z + 1}", (0.028, 0.018, 0.028), (x, -0.176, z), metal, collection, root, bevel=0.004))
+    return root, parts
+
+
 def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float) -> bool:
     setup_preview(collection)
     scene = bpy.context.scene
@@ -462,12 +500,15 @@ def build_complex(output_dir: Path, manifest_path: Path, preview_path: Path, ski
     base.reset_scene()
     collection = base.new_collection("COL_Modeling_Complex")
     mats = build_materials()
-    mats["canvas_red"] = material("MAT_Prop_Canvas_Red", (0.62, 0.055, 0.045, 1.0), 0.86)
-    mats["canvas_cream"] = material("MAT_Prop_Canvas_Cream", (0.92, 0.86, 0.68, 1.0), 0.88)
+    mats["canvas_red"] = material("MAT_Prop_Canvas_Red", (0.48, 0.015, 0.012, 1.0), 0.86)
+    mats["canvas_cream"] = material("MAT_Prop_Canvas_Cream", (0.78, 0.70, 0.52, 1.0), 0.88)
     entries: list[dict] = []
-    for filename, root_name, builder, reference in (
-        ("msh_prop_market_stall_lod00.glb", "GEO_Prop_MarketStall", build_market_stall, COMPLEX_STORYBOARD_FILE),
-    ):
+    complex_assets = (
+        ("msh_prop_market_stall_lod00.glb", "GEO_Prop_MarketStall", build_market_stall, COMPLEX_STORYBOARD_FILE, (-1.25, 0.0, -0.15)),
+        ("msh_prop_cafe_table_lod00.glb", "GEO_Prop_CafeTable", build_cafe_table, FURNITURE_STORYBOARD_FILE, (0.55, 0.0, 0.55)),
+        ("msh_prop_shelf_lod00.glb", "GEO_Prop_Shelf", build_shelf, FURNITURE_STORYBOARD_FILE, (1.55, 0.0, -0.20)),
+    )
+    for filename, root_name, builder, reference, preview_position in complex_assets:
         root, source_parts = builder(mats, collection)
         root.location = (0.0, 0.0, 0.0)
         bpy.context.view_layer.update()
@@ -501,22 +542,20 @@ def build_complex(output_dir: Path, manifest_path: Path, preview_path: Path, ski
             "license": "Procedural asset generated by this repository; no third-party model",
             "generator": "scripts/tools/blender_modeling_system.py",
         })
+        root.location = preview_position
+        bpy.context.view_layer.update()
 
     preview_ok = False
     if not skip_preview and entries:
-        first = entries[0]
-        low_v, high_v = first["bounds_min"], first["bounds_max"]
-        target = Vector((0.0, 0.0, (low_v[2] + high_v[2]) * 0.5))
-        extent = max(high_v[0] - low_v[0], high_v[1] - low_v[1], (high_v[2] - low_v[2]) * 1.15, 0.5)
-        preview_ok = render_single_preview(collection, preview_path, target, extent * 1.55)
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 1.05)), 6.8)
 
     manifest = {
         "tool": "blender_modeling_system",
         "phase": COMPLEX_STAGE,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "blender_version": bpy.app.version_string,
-        "storyboard": f"games/retro_rpg/assets_src/storyboards/{COMPLEX_STORYBOARD_FILE}",
-        "style": "mid-poly caricaturizado; ensamblaje estático fusionado; pivote base z=0; 1 m = 1 unidad",
+        "storyboards": sorted({entry["reference"] for entry in entries}),
+        "style": "mid-poly caricaturizado; ensamblajes estáticos fusionados; pivote base z=0; 1 m = 1 unidad",
         "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
         "props": entries,
     }

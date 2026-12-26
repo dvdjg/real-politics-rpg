@@ -6,6 +6,9 @@ const REVIEW_ASSETS := [
 	{"id": "mug_trellis2_fast", "path": "res://assets/models/msh_prop_mug_trellis2_fast_lod00.glb"},
 	{"id": "lantern_trellis2_fast", "path": "res://assets/models/msh_prop_lantern_trellis2_fast_lod00.glb"},
 	{"id": "stool_trellis2_fast", "path": "res://assets/models/msh_prop_stool_trellis2_fast_lod00.glb"},
+	{"id": "market_stall", "path": "res://assets/models/msh_prop_market_stall_lod00.glb"},
+	{"id": "cafe_table", "path": "res://assets/models/msh_prop_cafe_table_lod00.glb"},
+	{"id": "shelf", "path": "res://assets/models/msh_prop_shelf_lod00.glb"},
 ]
 const CAMERA_DIRECTION := Vector3(0.8, 0.45, 1.0)
 const CAMERA_FOV := 30.0
