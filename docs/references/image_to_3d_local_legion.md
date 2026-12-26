@@ -149,3 +149,25 @@ Contexto respondido: **Godot 4**, estética **mid-poly caricaturizada**, escenar
 - La referencia a **mid-poly caricaturizado** es la respuesta del usuario a la pregunta de Gemini y queda registrada aquí. La decisión visual canónica actual (`direccion_visual_perspectiva.md` y `AGENTS.md`) habla de low-poly estilizado; no se modifica el canon sin decisión expresa.
 - Nuestra regla actual para máquinas rígidas es piezas separadas/pivotes y animación por código GDScript. La propuesta de `Joint3D` + `.tres` + escenas prefab se añade como línea a evaluar para mecanismos con física real; si se adopta, las restricciones viven en escenas/recursos de Godot, nunca solo en el GLB.
 - Todo está pendiente de validar en Godot 4.8/Android/Steam Deck reales: extracción y compresión de texturas, KTX2, draw calls/memoria, `glTF-Transform`, y comportamiento de joints/Jolt.
+
+## Comprobación inicial en Legion y en el PC local (2026-12-26)
+
+- ComfyUI de Legion responde en `http://legion:8000`: versión **0.42.0**, GPU NVIDIA GeForce RTX 5080 Laptop con 16 GB VRAM, cola vacía.
+- `/object_info` ya expone nodos nativos de 3D: `Trellis2Conditioning`, `Trellis2ShapeStage`, `Trellis2TextureStage`, `EmptyTrellis2LatentStructure`, `VaeDecodeShapeTrellis`, `VaeDecodeStructureTrellis2`, `Hunyuan3Dv2Conditioning`, `EmptyLatentHunyuan3Dv2`, `VAEDecodeHunyuan3D`, `VoxelToMesh`, `Save3DAdvanced`, `MeshToFile3D`, `DecimateMesh`, `RemeshMesh`, `UnwrapMesh`, `PaintMesh`, `BakeTextureFromVoxel`, `ApplyTextureToMesh`, `GetMeshInfo`, `RenderMesh`, `MeshSmoothNormals`.
+- `/models` muestra las categorías estándar y los modelos actuales de imagen/vídeo; no aparecen todavía pesos de TRELLIS.2, Hunyuan3D ni TripoSR. Hace falta descargar/instalar los pesos y el flujo de trabajo nativo en Legion.
+- En el PC de desarrollo se instaló `@gltf-transform/cli` 4.5.1 (global, npm) y se validó con `gltf-transform validate` el GLB existente `msh_prop_official_car_lod00.glb` sin errores, avisos ni hints.
+
+### Datos externos a verificar (no reproducidos aún en Legion)
+
+- Documentación de ComfyUI: TRELLIS.2 nativo con plantilla `Pixal3D & TRELLIS.2: Image to Model` y pesos int8 de Comfy-Org (`https://docs.comfy.org/tutorials/3d/trellis2`); Hunyuan3D 2.0/2.1 nativo para forma sin textura (`https://docs.comfy.org/tutorials/3d/hunyuan3D-2`).
+- Un benchmark de terceros con RTX 5080 de 16 GB en Windows reporta: TRELLIS.2 nativo ~11–15 GB de pico y ~3,5–4,5 min por imagen con ~700k caras y textura PBR (la textura de personajes anime puede salir oscura/colapsada); Hunyuan3D 2.1 solo forma ~9,7 GB y ~33–36 s, sin color; TripoSR ~5 GB y ~2 s con colores de vértice. Fuentes: `https://vram16.ullu-egg.com/en/feature/local-3d-16gb-2026-12` y `https://blog.comfy.org/p/trellis2-and-pixal3d-are-now-native`. Son cifras de terceros, no una medición propia.
+- Licencias: TRELLIS.2 se cita como MIT; Hunyuan3D 2.0/2.1 tiene licencia comunitaria con restricciones regionales (UE/Reino Unido/Corea del Sur) y umbrales de servicio que deben revisarse antes de usarlo en el juego; TripoSR se cita como MIT. No asumir licencias sin leer los archivos oficiales de cada modelo/peso.
+- Modly: app de escritorio open source (MIT) para Windows con modelos instalables por extensiones; puede ser alternativa si el flujo nativo de ComfyUI resulta frágil, pero requiere revisar licencias de cada extensión y pesos.
+
+### Orden propuesto para la prueba en Legion
+
+1. Actualizar/comprobar plantillas de ComfyUI 0.42.0 y localizar la plantilla nativa de TRELLIS.2.
+2. Descargar solo los pesos int8 necesarios de TRELLIS.2 en las carpetas que indique la plantilla; registrar URL, tamaño, SHA-256 y licencia.
+3. Probar con una imagen de un prop sencillo (fondo plano, 1024 px) y exportar GLB + preview; medir tiempo, pico de VRAM y calidad.
+4. Si falla o consume demasiado, probar Hunyuan3D 2.1 (solo forma) o TripoSR como alternativas; no instalar servicios comerciales en nube.
+5. Entregar GLB, preview, log y manifiesto para limpieza/optimización en Blender y QA local.

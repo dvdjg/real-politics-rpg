@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Generador procedural de assets 3D por fases (Blender 5.3) para Real Politics.
+
+Fase 1 (`simple`): primer lote de props mid-poly caricaturizados a partir del
+storyboard `sb_props_simple_mercado_v01.png`. Exporta un GLB por prop, actualiza
+un manifiesto con hashes y genera una captura de revisión.
+
+Uso dentro de Blender:
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase simple
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import blender_pipeline3d_assets as base  # noqa: E402
+
+PROJECT = ROOT / "games" / "retro_rpg" / "godot-projects" / "real-politics"
+ASSETS_SRC = ROOT / "games" / "retro_rpg" / "assets_src"
+STORYBOARDS = ASSETS_SRC / "storyboards"
+PIPELINE3D = ASSETS_SRC / "pipeline3d"
+DEFAULT_MODELS = PROJECT / "assets" / "models"
+DEFAULT_MANIFEST = PIPELINE3D / "modeling_manifest.json"
+DEFAULT_PREVIEW = ROOT / "builds" / "reviews" / "modeling_simple_preview.png"
+STORYBOARD_FILE = "sb_props_simple_mercado_v01.png"
+STAGE = "simple"
+
+
+def parse_args() -> argparse.Namespace:
+    argv = sys.argv
+    argv = argv[argv.index("--") + 1 :] if "--" in argv else []
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", choices=["simple"], default="simple")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
+    parser.add_argument("--skip-preview", action="store_true")
+    return parser.parse_args(argv)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def material(name: str, color: tuple[float, float, float, float], roughness: float, metallic: float = 0.0) -> bpy.types.Material:
+    mat = base.make_material(name, color, roughness=roughness, metallic=metallic)
+    mat.diffuse_color = color
+    return mat
+
+
+def apply_bevel(obj: bpy.types.Object, width: float, segments: int = 2) -> None:
+    if width <= 0.0:
+        return
+    modifier = obj.modifiers.new("Bevel", "BEVEL")
+    modifier.width = width
+    modifier.segments = segments
+    modifier.limit_method = "ANGLE"
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    obj.select_set(False)
+
+
+def finish_part(obj: bpy.types.Object, name: str, mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, bevel: float = 0.012) -> bpy.types.Object:
+    obj.name = name
+    obj.data.name = name
+    obj.data.materials.append(mat)
+    apply_bevel(obj, bevel)
+    for current in list(obj.users_collection):
+        current.objects.unlink(obj)
+    collection.objects.link(obj)
+    obj.parent = parent
+    return obj
+
+
+def add_box(name: str, size: tuple[float, float, float], location: tuple[float, float, float], mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, bevel: float = 0.012, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=location, rotation=rotation)
+    obj = bpy.context.active_object
+    obj.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return finish_part(obj, name, mat, collection, parent, bevel)
+
+
+def add_cylinder(name: str, radius: float, depth: float, location: tuple[float, float, float], mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, vertices: int = 16, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), bevel: float = 0.008) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=location, rotation=rotation)
+    obj = bpy.context.active_object
+    return finish_part(obj, name, mat, collection, parent, bevel)
+
+
+def add_cone(name: str, radius1: float, radius2: float, depth: float, location: tuple[float, float, float], mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, vertices: int = 16, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), bevel: float = 0.0) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius1, radius2=radius2, depth=depth, location=location, rotation=rotation)
+    obj = bpy.context.active_object
+    return finish_part(obj, name, mat, collection, parent, bevel)
+
+
+def add_torus(name: str, major_radius: float, minor_radius: float, location: tuple[float, float, float], mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), major_segments: int = 20, minor_segments: int = 8) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_torus_add(major_radius=major_radius, minor_radius=minor_radius, major_segments=major_segments, minor_segments=minor_segments, location=location, rotation=rotation)
+    obj = bpy.context.active_object
+    return finish_part(obj, name, mat, collection, parent, 0.0)
+
+
+def new_prop_root(name: str, collection: bpy.types.Collection) -> bpy.types.Object:
+    root = bpy.data.objects.new(name, None)
+    root.empty_display_type = "PLAIN_AXES"
+    root.empty_display_size = 0.15
+    collection.objects.link(root)
+    return root
+
+
+def mesh_bounds(objects: list[bpy.types.Object]) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    points: list[Vector] = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        points.extend(obj.matrix_world @ vertex.co for vertex in obj.data.vertices)
+    if not points:
+        return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+    lo = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
+    hi = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
+    return (round(lo.x, 4), round(lo.y, 4), round(lo.z, 4)), (round(hi.x, 4), round(hi.y, 4), round(hi.z, 4))
+
+
+def triangle_count(objects: list[bpy.types.Object]) -> int:
+    total = 0
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        obj.data.calc_loop_triangles()
+        total += len(obj.data.loop_triangles)
+    return total
+
+
+def merge_static_parts(name: str, parts: list[bpy.types.Object]) -> bpy.types.Object:
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    merged = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    merged.name = name
+    merged.data.name = name
+    merged.select_set(False)
+    return merged
+
+
+def build_crate(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_Crate", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark, metal = mats["wood"], mats["wood_dark"], mats["metal"]
+    parts.append(add_box("GEO_Crate_Base", (0.56, 0.48, 0.035), (0.0, 0.0, 0.0175), wood, collection, root))
+    for ix, x in enumerate((-0.255, 0.255)):
+        for iy, y in enumerate((-0.205, 0.205)):
+            parts.append(add_box(f"GEO_Crate_Post_{ix + 1}{iy + 1}", (0.065, 0.065, 0.43), (x, y, 0.25), dark, collection, root))
+    for iy, y in enumerate((-0.215, 0.215)):
+        for iz, z in enumerate((0.15, 0.34)):
+            parts.append(add_box(f"GEO_Crate_FrontBack_{iy + 1}_{iz + 1}", (0.47, 0.04, 0.11), (0.0, y, z), wood, collection, root))
+    for ix, x in enumerate((-0.26, 0.26)):
+        for iz, z in enumerate((0.15, 0.34)):
+            parts.append(add_box(f"GEO_Crate_Side_{ix + 1}_{iz + 1}", (0.04, 0.42, 0.11), (x, 0.0, z), wood, collection, root))
+    for iy, y in enumerate((-0.235, 0.235)):
+        parts.append(add_box(f"GEO_Crate_RailFB_{iy + 1}", (0.56, 0.055, 0.065), (0.0, y, 0.445), dark, collection, root))
+    for ix, x in enumerate((-0.28, 0.28)):
+        parts.append(add_box(f"GEO_Crate_RailSide_{ix + 1}", (0.055, 0.47, 0.065), (x, 0.0, 0.445), dark, collection, root))
+    for iy, y in enumerate((-0.242, 0.242)):
+        for ix, x in enumerate((-0.20, 0.20)):
+            parts.append(add_box(f"GEO_Crate_NailFB_{iy + 1}_{ix + 1}", (0.026, 0.018, 0.026), (x, y, 0.445), metal, collection, root, bevel=0.004))
+    return root, parts
+
+
+def build_bottle(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_BottleGreen", collection)
+    parts: list[bpy.types.Object] = []
+    glass, cork = mats["glass_green"], mats["cork"]
+    parts.append(add_cylinder("GEO_Bottle_Body", 0.082, 0.27, (0.0, 0.0, 0.135), glass, collection, root, vertices=20, bevel=0.012))
+    parts.append(add_cone("GEO_Bottle_Shoulder", 0.082, 0.036, 0.09, (0.0, 0.0, 0.315), glass, collection, root, vertices=20))
+    parts.append(add_cylinder("GEO_Bottle_Neck", 0.035, 0.10, (0.0, 0.0, 0.41), glass, collection, root, vertices=16, bevel=0.006))
+    parts.append(add_torus("GEO_Bottle_Lip", 0.035, 0.008, (0.0, 0.0, 0.46), glass, collection, root, major_segments=20, minor_segments=6))
+    parts.append(add_cylinder("GEO_Bottle_Cork", 0.026, 0.036, (0.0, 0.0, 0.476), cork, collection, root, vertices=12, bevel=0.004))
+    return root, parts
+
+
+def build_lantern(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_Lantern", collection)
+    parts: list[bpy.types.Object] = []
+    metal, dark, glow = mats["metal"], mats["metal_dark"], mats["lantern_glow"]
+    parts.append(add_cylinder("GEO_Lantern_Base", 0.125, 0.05, (0.0, 0.0, 0.025), metal, collection, root, vertices=20, bevel=0.014))
+    parts.append(add_cylinder("GEO_Lantern_Tank", 0.105, 0.095, (0.0, 0.0, 0.0975), dark, collection, root, vertices=20, bevel=0.01))
+    parts.append(add_cylinder("GEO_Lantern_Glow", 0.078, 0.17, (0.0, 0.0, 0.23), glow, collection, root, vertices=20, bevel=0.012))
+    parts.append(add_cylinder("GEO_Lantern_Cap", 0.095, 0.045, (0.0, 0.0, 0.3375), metal, collection, root, vertices=20, bevel=0.01))
+    parts.append(add_cylinder("GEO_Lantern_Chimney", 0.057, 0.045, (0.0, 0.0, 0.3825), dark, collection, root, vertices=16, bevel=0.008))
+    for iz, z in enumerate((0.155, 0.305)):
+        parts.append(add_torus(f"GEO_Lantern_Ring_{iz + 1}", 0.084, 0.011, (0.0, 0.0, z), metal, collection, root, major_segments=20, minor_segments=8))
+    for index, (x, y) in enumerate(((0.074, 0.0), (-0.074, 0.0), (0.0, 0.074), (0.0, -0.074))):
+        parts.append(add_box(f"GEO_Lantern_Bar_{index + 1}", (0.016, 0.016, 0.16), (x, y, 0.23), metal, collection, root, bevel=0.004))
+    parts.append(add_torus("GEO_Lantern_HandleTop", 0.112, 0.012, (0.0, 0.0, 0.445), metal, collection, root, rotation=(math.radians(90.0), 0.0, 0.0), major_segments=24, minor_segments=8))
+    parts.append(add_torus("GEO_Lantern_HandleSide", 0.075, 0.013, (0.135, 0.0, 0.20), metal, collection, root, rotation=(0.0, math.radians(90.0), 0.0), major_segments=20, minor_segments=8))
+    return root, parts
+
+
+def build_signpost(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_Signpost", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark, metal = mats["wood"], mats["wood_dark"], mats["metal"]
+    parts.append(add_box("GEO_Signpost_Post", (0.09, 0.09, 1.32), (0.0, 0.03, 0.66), dark, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Signpost_Board", (0.86, 0.07, 0.49), (0.0, -0.035, 0.98), wood, collection, root, bevel=0.02))
+    for ix, x in enumerate((-0.29, 0.29)):
+        parts.append(add_box(f"GEO_Signpost_Nail_{ix + 1}", (0.032, 0.02, 0.032), (x, -0.077, 1.14 if ix == 0 else 0.82), metal, collection, root, bevel=0.005))
+    return root, parts
+
+
+def build_stool(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_Stool", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark = mats["wood"], mats["wood_dark"]
+    for index, x in enumerate((-0.105, 0.105)):
+        parts.append(add_box(f"GEO_Stool_Seat_{index + 1}", (0.20, 0.37, 0.075), (x, 0.0, 0.4125), wood, collection, root, bevel=0.018))
+    for ix, x in enumerate((-0.15, 0.15)):
+        for iy, y in enumerate((-0.12, 0.12)):
+            parts.append(add_cone(f"GEO_Stool_Leg_{ix + 1}{iy + 1}", 0.030, 0.045, 0.385, (x, y, 0.1925), dark, collection, root, vertices=4, rotation=(0.0, 0.0, math.radians(45.0)), bevel=0.005))
+    for iy, y in enumerate((-0.13, 0.13)):
+        parts.append(add_box(f"GEO_Stool_StretcherFB_{iy + 1}", (0.26, 0.035, 0.05), (0.0, y, 0.17), wood, collection, root, bevel=0.009))
+    for ix, x in enumerate((-0.16, 0.16)):
+        parts.append(add_box(f"GEO_Stool_StretcherSide_{ix + 1}", (0.035, 0.22, 0.05), (x, 0.0, 0.20), wood, collection, root, bevel=0.009))
+    return root, parts
+
+
+PROPS = {
+    "crate": ("msh_prop_crate_lod00.glb", "GEO_Prop_Crate", build_crate),
+    "bottle_green": ("msh_prop_bottle_green_lod00.glb", "GEO_Prop_BottleGreen", build_bottle),
+    "lantern": ("msh_prop_lantern_lod00.glb", "GEO_Prop_Lantern", build_lantern),
+    "signpost": ("msh_prop_signpost_lod00.glb", "GEO_Prop_Signpost", build_signpost),
+    "stool": ("msh_prop_stool_lod00.glb", "GEO_Prop_Stool", build_stool),
+}
+
+
+def build_materials() -> dict[str, bpy.types.Material]:
+    return {
+        "wood": material("MAT_Prop_Wood_Warm", (0.62, 0.27, 0.085, 1.0), 0.78),
+        "wood_dark": material("MAT_Prop_Wood_Dark", (0.30, 0.12, 0.04, 1.0), 0.82),
+        "metal": material("MAT_Prop_Metal", (0.44, 0.46, 0.48, 1.0), 0.34, 0.85),
+        "metal_dark": material("MAT_Prop_Metal_Dark", (0.14, 0.15, 0.16, 1.0), 0.30, 0.85),
+        "glass_green": material("MAT_Prop_Glass_Green", (0.13, 0.42, 0.10, 1.0), 0.18),
+        "lantern_glow": material("MAT_Prop_Lantern_Glow", (1.0, 0.68, 0.25, 1.0), 0.22),
+        "cork": material("MAT_Prop_Cork", (0.50, 0.32, 0.15, 1.0), 0.86),
+    }
+
+
+def setup_preview(collection: bpy.types.Collection) -> None:
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x = 1400
+    scene.render.resolution_y = 620
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = False
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+    scene.display.shading.cavity_type = "WORLD"
+    scene.display.shading.show_specular_highlight = True
+    scene.display.shading.background_type = "VIEWPORT"
+    scene.display.shading.background_color = (0.64, 0.66, 0.69)
+    scene.display.render_aa = "8"
+    floor_mat = material("MAT_Preview_Floor", (0.52, 0.53, 0.55, 1.0), 0.9)
+    bpy.ops.mesh.primitive_plane_add(size=18.0, location=(0.0, 0.0, 0.0))
+    floor = bpy.context.active_object
+    floor.name = "PREVIEW_Floor"
+    floor.data.materials.append(floor_mat)
+    for current in list(floor.users_collection):
+        current.objects.unlink(floor)
+    collection.objects.link(floor)
+    bpy.ops.object.camera_add(location=(0.0, -7.0, 2.45))
+    camera = bpy.context.active_object
+    camera.name = "PREVIEW_Camera"
+    target = Vector((0.0, 0.0, 0.42))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 6.35
+    scene.camera = camera
+
+
+def render_preview(path: Path) -> bool:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    scene = bpy.context.scene
+    scene.render.filepath = str(path)
+    try:
+        bpy.ops.render.render(write_still=True)
+        return path.is_file()
+    except Exception as exc:  # noqa: BLE001
+        print(f"PREVIEW_RENDER_FAILED {type(exc).__name__}: {exc}")
+        return False
+
+
+def build_simple(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Simple")
+    mats = build_materials()
+    entries: list[dict] = []
+    preview_positions = [(-2.5, 0.0), (-1.25, 0.0), (0.0, 0.0), (1.25, 0.0), (2.5, 0.0)]
+    for index, (key, (filename, root_name, builder)) in enumerate(PROPS.items()):
+        root, source_parts = builder(mats, collection)
+        # Asegurar que el pivote/raíz está en el suelo y en el origen antes de exportar.
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        low, high = mesh_bounds(source_parts)
+        triangles = triangle_count(source_parts)
+        source_names = [obj.name for obj in source_parts]
+        materials = sorted({mat.name for obj in source_parts for mat in obj.data.materials if mat is not None})
+        merged = merge_static_parts(f"{root_name}_Mesh", source_parts)
+        parts = [merged]
+        objects = [root, *parts]
+        output = output_dir / filename
+        base.export_selected(objects, output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": root_name,
+            "file": filename,
+            "phase": STAGE,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": len(parts),
+            "source_parts": source_names,
+            "materials": materials,
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0",
+            "root": root_name,
+            "parts": [obj.name for obj in parts],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{STORYBOARD_FILE}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+        # Separar para la captura de revisión (se hace después de exportar).
+        root.location = (preview_positions[index][0], preview_positions[index][1], 0.0)
+        bpy.context.view_layer.update()
+
+    preview_ok = False
+    if not skip_preview:
+        setup_preview(collection)
+        preview_ok = render_preview(preview_path)
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboard": f"games/retro_rpg/assets_src/storyboards/{STORYBOARD_FILE}",
+        "style": "mid-poly caricaturizado, low/mid-poly; pivote base z=0; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    existing: dict = {}
+    if manifest_path.is_file():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            existing = {}
+    merged = dict(existing) if isinstance(existing, dict) else {}
+    merged.update(manifest)
+    merged["phases"] = dict(merged.get("phases") or {})
+    merged["phases"][STAGE] = {"manifest": manifest, "updated_at": manifest["generated_at"]}
+    manifest_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
+def main() -> int:
+    args = parse_args()
+    result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
+    print("MODELING_SYSTEM_OK " + json.dumps({
+        "phase": STAGE,
+        "props": len(result["entries"]),
+        "files": [entry["file"] for entry in result["entries"]],
+        "preview_ok": result["preview_ok"],
+        "manifest": str(args.manifest),
+        "preview": str(args.preview),
+    }, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
