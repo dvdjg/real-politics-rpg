@@ -138,6 +138,126 @@
         "Comparación VLM de los renders Workbench completos vs rápidos: sin diferencias apreciables; es una revisión limitada, falta comparar PBR en Godot.",
         "Importación Godot headless --import sin errores tras fijar gltf/embedded_image_handling=2; no se generaron PNG extraídos."
       ]
+    },
+    {
+      "name": "mug_trellis2_fast",
+      "profile": "fast",
+      "prompt_id": "308016fb-1c84-43c4-a38a-c4868ca054d5",
+      "input": "builds/downloads/image_to_3d/inputs/sb_props_ai_mug_v01.png (FLUX.2 Klein seed 261227)",
+      "input_sha256": "f8ae15e1ea5c38ed09511f9100389dd107d315b981578778fb80be5583be0f35",
+      "raw_glb": "builds/downloads/image_to_3d/mug_trellis2_fast_raw.glb",
+      "raw_sha256": "4ea17eda8d6dac41d28f5c058d9df6e19518042d2dcd9b36140f46eec097a3a4",
+      "raw_bytes": 11906040,
+      "raw_triangles": 199964,
+      "raw_vertices": 114299,
+      "raw_textures": {
+        "base_color": 2048,
+        "orm": 2048,
+        "normal": 1024
+      },
+      "generation_seconds": 380.9,
+      "vram_free_after_mib": 2257.0,
+      "optimized": {
+        "file": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_mug_trellis2_fast_lod00.glb",
+        "sha256": "2dc27a1955d9ac5d7825fb48cf01169ed370799a43a9bfdeb2d345ce3bd54f47",
+        "bytes": 2309168,
+        "triangles": 19995,
+        "vertices": 19489,
+        "materials": [
+          "MAT_Prop_Mug_Trellis2Fast"
+        ],
+        "bounds_min": [
+          -0.06,
+          -0.0441,
+          0.0
+        ],
+        "bounds_max": [
+          0.06,
+          0.0441,
+          0.1034
+        ]
+      },
+      "vlm": "Reconoce forma, asa y banda azul; critica color grisáceo/iluminación y ligera distorsión de la banda (render Workbench). En Godot PBR se ve crema/blanco con banda azul correcta."
+    },
+    {
+      "name": "lantern_trellis2_fast",
+      "profile": "fast",
+      "prompt_id": "62151802-2d57-40a2-ac5e-1547113fadff",
+      "input": "builds/downloads/image_to_3d/inputs/sb_props_ai_lantern_v01.png (FLUX.2 Klein seed 261228)",
+      "input_sha256": "b13385409aa0a06d7a230a1dbc50dd45dda84e1f37afc6207383dd1153344ea6",
+      "raw_glb": "builds/downloads/image_to_3d/lantern_trellis2_fast_raw.glb",
+      "raw_sha256": "0d0c40bd43994d1eb36b9cd5bcec07e9d87eca6429eb3b6725a192f5cfc75f84",
+      "raw_bytes": 12799316,
+      "raw_triangles": 199962,
+      "raw_vertices": 125787,
+      "raw_textures": {
+        "base_color": 2048,
+        "orm": 2048,
+        "normal": 1024
+      },
+      "generation_seconds": 94.3,
+      "vram_free_after_mib": 13355.5,
+      "optimized": {
+        "file": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_lantern_trellis2_fast_lod00.glb",
+        "sha256": "1c1e73c0db1027242de6aa5ffeb9408217fe4612f7b919e364cb40ec5d657415",
+        "bytes": 3089032,
+        "triangles": 19995,
+        "vertices": 19772,
+        "materials": [
+          "MAT_Prop_Lantern_Trellis2Fast"
+        ],
+        "bounds_min": [
+          -0.12,
+          -0.1365,
+          0.0
+        ],
+        "bounds_max": [
+          0.12,
+          0.1365,
+          0.5543
+        ]
+      },
+      "vlm": "Reconoce estructura, asa, rejilla y base; en Workbench el vidrio sale opaco y critica detalle; en Godot PBR el vidrio se ve translúcido/rosado, aunque sin luz interior cálida ni transparencia real."
+    },
+    {
+      "name": "stool_trellis2_fast",
+      "profile": "fast",
+      "prompt_id": "efbff447-d4a4-48b9-8ac5-901fd97ae0b1",
+      "input": "builds/downloads/image_to_3d/inputs/sb_props_ai_stool_v01.png (FLUX.2 Klein seed 261229)",
+      "input_sha256": "01ee3ea63a06f7b6ca14a1f6441c4ac7d446d5b389d8920a2dc183e2a8a0fdf3",
+      "raw_glb": "builds/downloads/image_to_3d/stool_trellis2_fast_raw.glb",
+      "raw_sha256": "59a37cd2374621d8a0e94fa72368097ba4ab9b01a76dd44de4b08db1b6add8df",
+      "raw_bytes": 15043792,
+      "raw_triangles": 199968,
+      "raw_vertices": 120753,
+      "raw_textures": {
+        "base_color": 2048,
+        "orm": 2048,
+        "normal": 1024
+      },
+      "generation_seconds": 224.5,
+      "vram_free_after_mib": 13355.1,
+      "optimized": {
+        "file": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_stool_trellis2_fast_lod00.glb",
+        "sha256": "db13d9232b903a4259fb1032ec9842bd30e1f141d83d2ad0de140ab5ad2d8a30",
+        "bytes": 4165620,
+        "triangles": 19996,
+        "vertices": 20688,
+        "materials": [
+          "MAT_Prop_Stool_Trellis2Fast"
+        ],
+        "bounds_min": [
+          -0.21,
+          -0.2298,
+          0.0
+        ],
+        "bounds_max": [
+          0.21,
+          0.2298,
+          0.5477
+        ]
+      },
+      "vlm": "Reconoce forma, cuatro patas, asiento y travesaños; critica color oscuro y textura más lisa que la referencia (Workbench); en Godot PBR se ve madera clara con veta y proporciones correctas."
     }
   ],
   "tooling": {
@@ -148,5 +268,72 @@
       "full": "upsample 1536, remesh 768/smooth 20, decimate 700k, textura 4096, normal 2048, AO 1024, pad 1.1",
       "fast": "upsample 1024, remesh 512/smooth 10, decimate 200k, textura 2048, normal 1024, AO 512, pad 1.0"
     }
+  },
+  "batch_fast_3": {
+    "date": "2026-12-26",
+    "items": [
+      "mug_trellis2_fast",
+      "lantern_trellis2_fast",
+      "stool_trellis2_fast"
+    ],
+    "total_generation_seconds": 699.7,
+    "average_seconds": 233.2,
+    "note": "Times: mug 380.9 s, lantern 94.3 s, stool 224.5 s. High variance; peak VRAM not sampled. First crate fast run was 302.8 s. Times include model loading/warm-up and job variance; do not treat 94 s as guaranteed.",
+    "peak_vram_measured": false,
+    "godot_pbr_compare": "builds/reviews/asset_compare.png (ignorado); todos los props PBR se ven correctos en Godot Forward Mobile D3D12; vidrio del farol translúcido simple, sin luz interior."
+  },
+  "godot_compare": {
+    "scene": "games/retro_rpg/godot-projects/real-politics/scenes/scn_asset_compare.tscn",
+    "script": "games/retro_rpg/godot-projects/real-politics/scripts/dev/asset_compare.gd",
+    "command": "ASSET_COMPARE_SCREENSHOT=... ASSET_COMPARE_REPORT=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_asset_compare.tscn",
+    "renderer": "AMD Radeon(TM) Graphics, D3D12 12_0, Forward Mobile",
+    "base_draw_calls": 1,
+    "total_draw_calls_props_incremental": 6,
+    "assets": [
+      {
+        "id": "crate_procedural",
+        "triangles": 2268,
+        "vertices": 4536,
+        "materials": 3,
+        "draw_calls_incremental": 1
+      },
+      {
+        "id": "crate_trellis2_full",
+        "triangles": 24571,
+        "vertices": 35387,
+        "materials": 1,
+        "draw_calls_incremental": 1
+      },
+      {
+        "id": "crate_trellis2_fast",
+        "triangles": 24596,
+        "vertices": 23111,
+        "materials": 1,
+        "draw_calls_incremental": 1
+      },
+      {
+        "id": "mug_trellis2_fast",
+        "triangles": 19995,
+        "vertices": 19489,
+        "materials": 1,
+        "draw_calls_incremental": 1
+      },
+      {
+        "id": "lantern_trellis2_fast",
+        "triangles": 19995,
+        "vertices": 19772,
+        "materials": 1,
+        "draw_calls_incremental": 1
+      },
+      {
+        "id": "stool_trellis2_fast",
+        "triangles": 19996,
+        "vertices": 20688,
+        "materials": 1,
+        "draw_calls_incremental": 1
+      }
+    ],
+    "screenshot_saved": true,
+    "vlm": "Revisión local de asset_compare.png: todos los objetos visibles; PBR de madera/cerámica correctos; vidrio del farol translúcido simple; defectos menores en uniones y en la escala visual de la taza (es pequeña de verdad: 0.12 m)."
   }
 }
