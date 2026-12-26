@@ -26,7 +26,11 @@
       "raw_bytes": 51244736,
       "raw_triangles": 699414,
       "raw_vertices": 463398,
-      "raw_textures": {"base_color": 4096, "orm": 4096, "normal": 2048},
+      "raw_textures": {
+        "base_color": 4096,
+        "orm": 4096,
+        "normal": 2048
+      },
       "generation_seconds": 952.2,
       "peak_vram_mib": 14716,
       "raw_vlm_score": "8/10 (informe de Legion; avisa de aristas algo suavizadas y clavos pintados en textura)",
@@ -44,10 +48,24 @@
         "triangles": 24571,
         "vertices": 35161,
         "material_count": 1,
-        "materials": ["MAT_Prop_Crate_Trellis2"],
-        "textures": {"base_color": 1024, "orm": 1024, "normal": 1024},
-        "bounds_min": [-0.31, -0.3093, 0.0],
-        "bounds_max": [0.31, 0.3093, 0.3606],
+        "materials": [
+          "MAT_Prop_Crate_Trellis2"
+        ],
+        "textures": {
+          "base_color": 1024,
+          "orm": 1024,
+          "normal": 1024
+        },
+        "bounds_min": [
+          -0.31,
+          -0.3093,
+          0.0
+        ],
+        "bounds_max": [
+          0.31,
+          0.3093,
+          0.3606
+        ],
         "pivot": "malla con origen en (0,0,0); base z=0; 1 m = 1 unidad",
         "gltf_validate": "sin errores, sin warnings, sin hints"
       },
@@ -57,6 +75,78 @@
         "No se exportaron tangentes: la validación con export_tangents/gltf-transform tangents produjo vectores TANGENT no unitarios en dos vértices; pendiente generar/probar tangentes en Godot o corregir la malla antes de usar el normal map completo.",
         "Pendiente QA de importación/render en Godot y comparación de draw calls frente a la caja procedural."
       ]
+    },
+    {
+      "name": "crate_trellis2_fast",
+      "profile": "fast",
+      "prompt_id": "96edce6a-df74-40d3-a62e-7b9c02190f90",
+      "input": "input_crate.png (misma imagen FLUX.2 Klein; sha256 d9e20196a113dd0536920f596f1c2c9f7826ef4aaa20467dc1bf7ea4cc16bd32)",
+      "raw_glb": "crate_trellis2_fast_raw.glb",
+      "raw_source": "ComfyUI output 3d/rp_crate_trellis2_fast_00001.glb (descargado por la API; no estaba en el recurso compartido)",
+      "raw_sha256": "9648ffa46d4db251e68c17172626292684f1101f0d5be6b046a58537f1343707",
+      "raw_bytes": 14333776,
+      "raw_triangles": 199978,
+      "raw_vertices": 118856,
+      "raw_textures": {
+        "base_color": 2048,
+        "orm": 2048,
+        "normal": 1024
+      },
+      "generation_seconds": 302.8,
+      "peak_vram_mib": null,
+      "peak_vram_note": "No medido en el perfil rápido; el runner no muestreó /system_stats durante la ejecución. VRAM libre tras terminar: 13.357 MiB.",
+      "raw_vlm_score": null,
+      "optimization": [
+        "gltf-transform resize crate_trellis2_fast_raw.glb crate_fast_resized.glb --width 1024 --height 1024",
+        "gltf-transform weld crate_fast_resized.glb crate_fast_welded.glb",
+        "gltf-transform simplify crate_fast_welded.glb crate_fast_simplified.glb --ratio 0.123 --error 0.005",
+        "gltf-transform prune crate_fast_simplified.glb crate_fast_pruned.glb",
+        "Blender 5.3 + scripts/tools/image_to_3d_cleanup.py: escala a 0.62 m de ancho, base/pivote en (0,0,0), renombra a GEO_Prop_CrateTrellis2Fast / MAT_Prop_Crate_Trellis2Fast y exporta GLB sin tangentes"
+      ],
+      "optimized": {
+        "file": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_crate_trellis2_fast_lod00.glb",
+        "sha256": "2487f22a7e4d4636a57c27f3f2b28b17a106f79fb346621fa9a3d95c45f240b0",
+        "bytes": 4015404,
+        "triangles": 24596,
+        "vertices": 23010,
+        "material_count": 1,
+        "materials": [
+          "MAT_Prop_Crate_Trellis2Fast"
+        ],
+        "textures": {
+          "base_color": 1024,
+          "orm": 1024,
+          "normal": 1024
+        },
+        "bounds_min": [
+          -0.31,
+          -0.3099,
+          0.0
+        ],
+        "bounds_max": [
+          0.31,
+          0.3099,
+          0.3643
+        ],
+        "pivot": "malla con origen en (0,0,0); base z=0; 1 m = 1 unidad",
+        "gltf_validate": "sin errores, sin warnings, sin hints"
+      },
+      "raw_local_copy": "builds/downloads/image_to_3d/crate_trellis2_fast_raw.glb (ignorado por Git)",
+      "notes": [
+        "Perfil rápido: 302,8 s frente a 952,2 s del completo (-68,2%); GLB crudo 14,33 MB frente a 51,24 MB (-72,0%); optimizado final 4,02 MB frente a 4,59 MB.",
+        "El GLB crudo rápido salió con TANGENT válidos y 199.978 triángulos; tras el paso por Blender/optimización local se exporta sin TANGENT (Godot .glb.import usa ensure_tangents=true).",
+        "Comparación VLM de los renders Workbench completos vs rápidos: sin diferencias apreciables; es una revisión limitada, falta comparar PBR en Godot.",
+        "Importación Godot headless --import sin errores tras fijar gltf/embedded_image_handling=2; no se generaron PNG extraídos."
+      ]
     }
-  ]
+  ],
+  "tooling": {
+    "runner": "scripts/tools/legion_image_to_3d.py",
+    "workflow": "docs/references/legion_ia/trellis2_image_to_3d_workflow.json",
+    "cleanup": "scripts/tools/image_to_3d_cleanup.py",
+    "profiles": {
+      "full": "upsample 1536, remesh 768/smooth 20, decimate 700k, textura 4096, normal 2048, AO 1024, pad 1.1",
+      "fast": "upsample 1024, remesh 512/smooth 10, decimate 200k, textura 2048, normal 1024, AO 512, pad 1.0"
+    }
+  }
 }
