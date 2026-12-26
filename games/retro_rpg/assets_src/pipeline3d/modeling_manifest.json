@@ -1,121 +1,181 @@
 {
   "tool": "blender_modeling_system",
-  "phase": "sculptures",
-  "generated_at": "2026-12-26T22:34:59",
+  "phase": "machines",
+  "generated_at": "2026-12-27T00:07:17",
   "blender_version": "5.3.1",
   "storyboard": "games/retro_rpg/assets_src/storyboards/sb_props_simple_mercado_v01.png",
-  "style": "mid-poly caricaturizado; escultura/monumento estático fusionado; pivote base z=0; 1 m = 1 unidad",
-  "preview": "builds/reviews/modeling_sculptures_preview.png",
+  "style": "mid-poly caricaturizado; cuerpo estático fusionado + piezas móviles separadas con pivotes; sin armature/keyframes; 1 m = 1 unidad",
+  "preview": "builds/reviews/modeling_machines_preview.png",
   "props": [
     {
-      "name": "GEO_Sculpt_BustMayor",
-      "file": "msh_sculpt_bust_mayor_lod00.glb",
-      "phase": "sculptures",
-      "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_sculpt_bust_mayor_lod00.glb",
-      "sha256": "d3a3846dbb6173d8dba3566cd1a93081471ea7b10e0e628afafe0019be9b35f9",
-      "bytes": 220020,
-      "triangles": 4316,
-      "mesh_parts": 1,
+      "name": "GEO_Prop_DeliveryVan",
+      "file": "msh_prop_delivery_van_lod00.glb",
+      "phase": "machines",
+      "kind": "vehicle",
+      "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_delivery_van_lod00.glb",
+      "sha256": "22e135b90551d5707a3cc2e52af6e4f8dea0836a33e43da001cc78c1e0435670",
+      "bytes": 417940,
+      "triangles": 6096,
+      "mesh_parts": 6,
+      "body_mesh": "GEO_Van_Body",
       "source_parts": [
-        "GEO_Bust_Base",
-        "GEO_Bust_BaseStep",
-        "GEO_Bust_Pedestal",
-        "GEO_Bust_Pilaster_11",
-        "GEO_Bust_Pilaster_12",
-        "GEO_Bust_Pilaster_21",
-        "GEO_Bust_Pilaster_22",
-        "GEO_Bust_Cap",
-        "GEO_Bust_Top",
-        "GEO_Bust_FrontPanel",
-        "GEO_Bust_Scroll_1",
-        "GEO_Bust_Scroll_2",
-        "GEO_Bust_Socle",
-        "GEO_Bust_Chest",
-        "GEO_Bust_Collar",
-        "GEO_Bust_Neck",
-        "GEO_Bust_Tie",
-        "GEO_Bust_Medal",
-        "GEO_Bust_Head",
-        "GEO_Bust_Ear_1",
-        "GEO_Bust_Ear_2",
-        "GEO_Bust_Nose",
-        "GEO_Bust_Brow_1",
-        "GEO_Bust_Eye_1",
-        "GEO_Bust_Moustache_1",
-        "GEO_Bust_Brow_2",
-        "GEO_Bust_Eye_2",
-        "GEO_Bust_Moustache_2",
-        "GEO_Bust_Hair"
+        "GEO_Van_Chassis",
+        "GEO_Van_CargoBox",
+        "GEO_Van_Cab",
+        "GEO_Van_Hood",
+        "GEO_Van_Windshield",
+        "GEO_Van_SideWindow_1",
+        "GEO_Van_MirrorArm_1",
+        "GEO_Van_Mirror_1",
+        "GEO_Van_SideWindow_2",
+        "GEO_Van_MirrorArm_2",
+        "GEO_Van_Mirror_2",
+        "GEO_Van_Grille",
+        "GEO_Van_Headlight_1",
+        "GEO_Van_Headlight_2",
+        "GEO_Van_FrontBumper",
+        "GEO_Van_RearBumper",
+        "GEO_Van_RearDoor_1",
+        "GEO_Van_RearLight_1",
+        "GEO_Van_RearDoor_2",
+        "GEO_Van_RearLight_2",
+        "GEO_Van_RearSeam",
+        "GEO_Van_RearHandle_1",
+        "GEO_Van_RearHandle_2",
+        "GEO_Van_Stripe_1",
+        "GEO_Van_Stripe_2",
+        "GEO_Van_BeaconBase"
       ],
+      "moving_parts": [
+        "beacon",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "pivots": {
+        "beacon": [
+          0.55,
+          0.0,
+          2.02
+        ],
+        "wheel_fl": [
+          1.05,
+          0.82,
+          0.33
+        ],
+        "wheel_fr": [
+          1.05,
+          -0.82,
+          0.33
+        ],
+        "wheel_rl": [
+          -1.05,
+          0.82,
+          0.33
+        ],
+        "wheel_rr": [
+          -1.05,
+          -0.82,
+          0.33
+        ]
+      },
+      "animations_in_blender": false,
       "materials": [
-        "MAT_Sculpt_Bronze",
-        "MAT_Sculpt_Bronze_Dark",
-        "MAT_Sculpt_Gold",
-        "MAT_Sculpt_Stone",
-        "MAT_Sculpt_Stone_Dark"
+        "MAT_Prop_Metal",
+        "MAT_Prop_Metal_Dark",
+        "MAT_Van_Beacon",
+        "MAT_Van_Cream",
+        "MAT_Van_Glass",
+        "MAT_Van_Green",
+        "MAT_Van_Tire",
+        "MAT_Van_Trim"
       ],
       "bounds_min": [
-        -0.42,
-        -0.42,
-        0.0
+        -1.735,
+        -0.982,
+        -0.0
       ],
       "bounds_max": [
-        0.42,
-        0.42,
-        2.134
+        1.745,
+        0.982,
+        2.09
       ],
-      "pivot": "root empty at (0,0,0); base z=0",
-      "root": "GEO_Sculpt_BustMayor",
+      "pivot": "root empty at (0,0,0); base z=0; piezas móviles con origen en su eje de giro",
+      "root": "GEO_Prop_DeliveryVan",
       "parts": [
-        "GEO_Sculpt_BustMayor_Mesh"
+        "GEO_Van_Body",
+        "beacon",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
       ],
-      "reference": "games/retro_rpg/assets_src/storyboards/sb_sculpt_civic_monuments_v01.png",
+      "reference": "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png",
       "license": "Procedural asset generated by this repository; no third-party model",
       "generator": "scripts/tools/blender_modeling_system.py"
     },
     {
-      "name": "GEO_Sculpt_ObeliskMemorial",
-      "file": "msh_sculpt_obelisk_memorial_lod00.glb",
-      "phase": "sculptures",
-      "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_sculpt_obelisk_memorial_lod00.glb",
-      "sha256": "bc00c571e6bbfdb2ba70db8e82d698fefecfcf497f804ecfa9ac817bef16a0ea",
-      "bytes": 84080,
-      "triangles": 1174,
-      "mesh_parts": 1,
+      "name": "GEO_Prop_CivicPump",
+      "file": "msh_prop_civic_pump_lod00.glb",
+      "phase": "machines",
+      "kind": "machine",
+      "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_civic_pump_lod00.glb",
+      "sha256": "d1774160f8c5ca71b23cbceb9987c6446c1af3f7819591fec87129f08e877874",
+      "bytes": 271792,
+      "triangles": 4308,
+      "mesh_parts": 2,
+      "body_mesh": "GEO_Pump_Body",
       "source_parts": [
-        "GEO_Obelisk_StepBottom",
-        "GEO_Obelisk_StepMiddle",
-        "GEO_Obelisk_StepTop",
-        "GEO_Obelisk_Pedestal",
-        "GEO_Obelisk_PedestalCap",
-        "GEO_Obelisk_Plaque",
-        "GEO_Obelisk_Wreath",
-        "GEO_Obelisk_ShaftBase",
-        "GEO_Obelisk_Shaft",
-        "GEO_Obelisk_Pyramidion"
+        "GEO_Pump_BaseStone",
+        "GEO_Pump_BaseStoneStep",
+        "GEO_Pump_BaseRing",
+        "GEO_Pump_IronFoot",
+        "GEO_Pump_FootRing",
+        "GEO_Pump_Body",
+        "GEO_Pump_BodyRing",
+        "GEO_Pump_Collar",
+        "GEO_Pump_Top",
+        "GEO_Pump_Spout",
+        "GEO_Pump_SpoutLip",
+        "GEO_Pump_SidePlug",
+        "GEO_Pump_Axle"
       ],
+      "moving_parts": [
+        "flywheel"
+      ],
+      "pivots": {
+        "flywheel": [
+          0.0,
+          -0.34,
+          1.06
+        ]
+      },
+      "animations_in_blender": false,
       "materials": [
-        "MAT_Sculpt_Bronze",
-        "MAT_Sculpt_Bronze_Dark",
-        "MAT_Sculpt_Stone",
-        "MAT_Sculpt_Stone_Dark"
+        "MAT_Pump_Bronze",
+        "MAT_Pump_Handle",
+        "MAT_Pump_Iron",
+        "MAT_Pump_Stone",
+        "MAT_Pump_Stone_Dark"
       ],
       "bounds_min": [
-        -0.575,
-        -0.575,
+        -0.42,
+        -0.5631,
         0.0
       ],
       "bounds_max": [
-        0.575,
-        0.575,
-        4.1274
+        0.5256,
+        0.42,
+        1.6545
       ],
-      "pivot": "root empty at (0,0,0); base z=0",
-      "root": "GEO_Sculpt_ObeliskMemorial",
+      "pivot": "root empty at (0,0,0); base z=0; piezas móviles con origen en su eje de giro",
+      "root": "GEO_Prop_CivicPump",
       "parts": [
-        "GEO_Sculpt_ObeliskMemorial_Mesh"
+        "GEO_Pump_Body",
+        "flywheel"
       ],
-      "reference": "games/retro_rpg/assets_src/storyboards/sb_sculpt_civic_monuments_v01.png",
+      "reference": "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png",
       "license": "Procedural asset generated by this repository; no third-party model",
       "generator": "scripts/tools/blender_modeling_system.py"
     }
@@ -969,10 +1029,198 @@
         ]
       },
       "updated_at": "2026-12-26T22:34:59"
+    },
+    "machines": {
+      "manifest": {
+        "tool": "blender_modeling_system",
+        "phase": "machines",
+        "generated_at": "2026-12-27T00:07:17",
+        "blender_version": "5.3.1",
+        "storyboards": [
+          "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png"
+        ],
+        "style": "mid-poly caricaturizado; cuerpo estático fusionado + piezas móviles separadas con pivotes; sin armature/keyframes; 1 m = 1 unidad",
+        "preview": "builds/reviews/modeling_machines_preview.png",
+        "props": [
+          {
+            "name": "GEO_Prop_DeliveryVan",
+            "file": "msh_prop_delivery_van_lod00.glb",
+            "phase": "machines",
+            "kind": "vehicle",
+            "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_delivery_van_lod00.glb",
+            "sha256": "22e135b90551d5707a3cc2e52af6e4f8dea0836a33e43da001cc78c1e0435670",
+            "bytes": 417940,
+            "triangles": 6096,
+            "mesh_parts": 6,
+            "body_mesh": "GEO_Van_Body",
+            "source_parts": [
+              "GEO_Van_Chassis",
+              "GEO_Van_CargoBox",
+              "GEO_Van_Cab",
+              "GEO_Van_Hood",
+              "GEO_Van_Windshield",
+              "GEO_Van_SideWindow_1",
+              "GEO_Van_MirrorArm_1",
+              "GEO_Van_Mirror_1",
+              "GEO_Van_SideWindow_2",
+              "GEO_Van_MirrorArm_2",
+              "GEO_Van_Mirror_2",
+              "GEO_Van_Grille",
+              "GEO_Van_Headlight_1",
+              "GEO_Van_Headlight_2",
+              "GEO_Van_FrontBumper",
+              "GEO_Van_RearBumper",
+              "GEO_Van_RearDoor_1",
+              "GEO_Van_RearLight_1",
+              "GEO_Van_RearDoor_2",
+              "GEO_Van_RearLight_2",
+              "GEO_Van_RearSeam",
+              "GEO_Van_RearHandle_1",
+              "GEO_Van_RearHandle_2",
+              "GEO_Van_Stripe_1",
+              "GEO_Van_Stripe_2",
+              "GEO_Van_BeaconBase"
+            ],
+            "moving_parts": [
+              "beacon",
+              "wheel_fl",
+              "wheel_fr",
+              "wheel_rl",
+              "wheel_rr"
+            ],
+            "pivots": {
+              "beacon": [
+                0.55,
+                0.0,
+                2.02
+              ],
+              "wheel_fl": [
+                1.05,
+                0.82,
+                0.33
+              ],
+              "wheel_fr": [
+                1.05,
+                -0.82,
+                0.33
+              ],
+              "wheel_rl": [
+                -1.05,
+                0.82,
+                0.33
+              ],
+              "wheel_rr": [
+                -1.05,
+                -0.82,
+                0.33
+              ]
+            },
+            "animations_in_blender": false,
+            "materials": [
+              "MAT_Prop_Metal",
+              "MAT_Prop_Metal_Dark",
+              "MAT_Van_Beacon",
+              "MAT_Van_Cream",
+              "MAT_Van_Glass",
+              "MAT_Van_Green",
+              "MAT_Van_Tire",
+              "MAT_Van_Trim"
+            ],
+            "bounds_min": [
+              -1.735,
+              -0.982,
+              -0.0
+            ],
+            "bounds_max": [
+              1.745,
+              0.982,
+              2.09
+            ],
+            "pivot": "root empty at (0,0,0); base z=0; piezas móviles con origen en su eje de giro",
+            "root": "GEO_Prop_DeliveryVan",
+            "parts": [
+              "GEO_Van_Body",
+              "beacon",
+              "wheel_fl",
+              "wheel_fr",
+              "wheel_rl",
+              "wheel_rr"
+            ],
+            "reference": "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py"
+          },
+          {
+            "name": "GEO_Prop_CivicPump",
+            "file": "msh_prop_civic_pump_lod00.glb",
+            "phase": "machines",
+            "kind": "machine",
+            "output": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_civic_pump_lod00.glb",
+            "sha256": "d1774160f8c5ca71b23cbceb9987c6446c1af3f7819591fec87129f08e877874",
+            "bytes": 271792,
+            "triangles": 4308,
+            "mesh_parts": 2,
+            "body_mesh": "GEO_Pump_Body",
+            "source_parts": [
+              "GEO_Pump_BaseStone",
+              "GEO_Pump_BaseStoneStep",
+              "GEO_Pump_BaseRing",
+              "GEO_Pump_IronFoot",
+              "GEO_Pump_FootRing",
+              "GEO_Pump_Body",
+              "GEO_Pump_BodyRing",
+              "GEO_Pump_Collar",
+              "GEO_Pump_Top",
+              "GEO_Pump_Spout",
+              "GEO_Pump_SpoutLip",
+              "GEO_Pump_SidePlug",
+              "GEO_Pump_Axle"
+            ],
+            "moving_parts": [
+              "flywheel"
+            ],
+            "pivots": {
+              "flywheel": [
+                0.0,
+                -0.34,
+                1.06
+              ]
+            },
+            "animations_in_blender": false,
+            "materials": [
+              "MAT_Pump_Bronze",
+              "MAT_Pump_Handle",
+              "MAT_Pump_Iron",
+              "MAT_Pump_Stone",
+              "MAT_Pump_Stone_Dark"
+            ],
+            "bounds_min": [
+              -0.42,
+              -0.5631,
+              0.0
+            ],
+            "bounds_max": [
+              0.5256,
+              0.42,
+              1.6545
+            ],
+            "pivot": "root empty at (0,0,0); base z=0; piezas móviles con origen en su eje de giro",
+            "root": "GEO_Prop_CivicPump",
+            "parts": [
+              "GEO_Pump_Body",
+              "flywheel"
+            ],
+            "reference": "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py"
+          }
+        ]
+      },
+      "updated_at": "2026-12-27T00:07:17"
     }
   },
   "storyboards": [
-    "games/retro_rpg/assets_src/storyboards/sb_sculpt_civic_monuments_v01.png"
+    "games/retro_rpg/assets_src/storyboards/sb_prop_civic_van_pump_v01.png"
   ],
   "typology": "eurotown",
   "atlas": "games/retro_rpg/godot-projects/real-politics/assets/textures/tex_bldg_eurotown_atlas_512.png",

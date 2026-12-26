@@ -1,6 +1,6 @@
 {
   "tool": "comfyui_storyboard",
-  "updated_at": "2026-12-26T22:28:25",
+  "updated_at": "2026-12-27T00:03:27",
   "base_url": "http://legion:8000",
   "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
   "storyboards": [
@@ -81,6 +81,19 @@
       "comfyui_version": "0.42.0",
       "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
       "created_at": "2026-12-26T22:28:25"
+    },
+    {
+      "file": "sb_prop_civic_van_pump_v01.png",
+      "name": "prop_civic_van_pump",
+      "version": 1,
+      "prompt": "Reference sheet of two separate objects on a plain light grey background, clearly separated: a small European municipal delivery van in cream and dark green livery, boxy cargo body, front cab with windows, four wheels and amber roof beacon; and a charming cast-iron hand water pump with a large spoked flywheel, curved spout, stone base and decorative rings. Mid-poly stylized game assets, three-quarter view, studio lighting, clean silhouettes, no text, no people, no other objects",
+      "size": 1024,
+      "steps": 20,
+      "seed": 261234,
+      "prompt_id": "b9de1799-4856-49a7-9641-6441d749bf44",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-27T00:03:27"
     }
   ]
 }

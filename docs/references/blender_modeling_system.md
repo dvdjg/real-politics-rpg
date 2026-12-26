@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fases 0–4 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs y 2 esculturas/monumentos (busto y obelisco); fase 5 (máquinas/vehículos) y 6 (personajes) pendientes.
+Fecha: 2026-12-27. Estado: **fases 0–5 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs, 2 esculturas/monumentos y 2 máquinas/vehículos por piezas con pivotes; fase 6 (personajes) pendiente.
 
 ## Decisiones provisionales
 
@@ -73,6 +73,15 @@ Fecha: 2026-12-26. Estado: **fases 0–4 con contenido**: investigación, 5 prop
 - Ambos con base z=0, root en el origen, `gltf-transform validate` limpio e importación Godot sin errores; manifiesto en `modeling_manifest.json` (`phases.sculptures`).
 - **QA:** preview Workbench `builds/reviews/modeling_sculptures_preview.png`; PBR individuales en `builds/reviews/pbr_individual/pbr_sculpt_*.png` con `asset_review.gd` (ya 13 assets). VLM comparó el render con el storyboard: reconoce ambos monumentos y estructura; pidió más expresión y detalles. Se añadieron ojos oscuros y se ajustó la paleta (piedra más sobria, bronce más oscuro y oro para la medalla); las diferencias restantes (vetas de mármol, placa grabada, ropa tallada) son detalle artístico no bloqueante para el objetivo game-ready. Sin problemas de escala: el busto mide 2,13 m con pedestal y el obelisco 4,13 m.
 
+## Fase 5 implementada: vehículo y máquina por piezas con pivotes
+
+- Añadida la fase `--phase machines` con storyboard `sb_prop_civic_van_pump_v01.png`; dos assets con cuerpo estático fusionado y piezas móviles separadas, **sin armature ni keyframes**:
+  - **Furgoneta de reparto** (`msh_prop_delivery_van_lod00.glb`, root `GEO_Prop_DeliveryVan`, cuerpo `GEO_Van_Body`): 6.096 tris, 8 materiales, ~408 KB, bounds 3,48 × 1,96 × 2,09 m. Nodos móviles: `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` (origen en cada centro de rueda: x ±1,05, y ±0,82, z 0,33 en Blender) y `beacon` (origen en 0,55, 0, 2,02). Ruedas con neumático, buje y radios; faros, parrilla, parachoques, ventanas, espejos, puertas traseras y baliza ámbar.
+  - **Bomba de agua de fundición** (`msh_prop_civic_pump_lod00.glb`, root `GEO_Prop_CivicPump`, cuerpo `GEO_Pump_Body`): 4.308 tris, 5 materiales, ~265 KB, bounds 0,95 × 0,98 × 1,65 m. Nodo móvil: `flywheel` (origen en 0, -0,34, 1,06), con llanta, radios, buje y manivela con pomo rojizo; cuerpo con base de piedra, anillos, caño y cúpula.
+- Verificado en el GLB: nodos con nombres y traslaciones/rotaciones correctas (en glTF Y-up: ruedas en y=0,33, z=±0,82; baliza en y=2,02; flywheel en y=1,06, z=0,34). `gltf-transform validate` limpio en ambos, importación Godot y `normalize_godot_glb_imports.py` sin errores.
+- **QA PBR/draw calls:** `asset_review.gd` ya cubre 15 assets. La furgoneta mide **6 draw calls incrementales** (cuerpo + 4 ruedas + baliza) y la bomba **2** (cuerpo + flywheel), coherente con sus piezas separadas. Capturas: `builds/reviews/pbr_individual/pbr_delivery_van.png` y `pbr_civic_pump.png`; preview Workbench `modeling_machines_preview.png` (ignorados).
+- **Mecanismos/animación:** se mantiene el patrón de código GDScript para objetos rígidos (igual que el coche oficial: girar `wheel_*.rotation.z` y `beacon.rotation.y`; para la bomba girar `flywheel` en su eje local). No se crean todavía `.tscn`/`.tres` con `Joint3D`: se evaluará cuando una máquina necesite física interactiva real (puertas con bisagra, pistones, engranajes); estos nodos y pivotes ya son compatibles con ese salto.
+
 ## Cómo se ejecutan las fases actuales
 
 ```text
@@ -80,8 +89,9 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/too
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase complex --preview builds/reviews/modeling_complex_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase buildings --preview builds/reviews/modeling_buildings_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase sculptures --preview builds/reviews/modeling_sculptures_preview.png
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_sculpt_bust_mayor_lod00.glb
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_bldg_euro_townhouse_lod00.glb
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase machines --preview builds/reviews/modeling_machines_preview.png
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_delivery_van_lod00.glb
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_civic_pump_lod00.glb
 python scripts/tools/normalize_godot_glb_imports.py
 ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_asset_review.tscn
 ```
@@ -100,8 +110,8 @@ ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-polit
 
 ## Próximos pasos
 
-1. **Fase 5 (siguiente):** máquinas/vehículos por piezas con pivotes en ejes reales (sin keyframes); evaluar `.tscn`/`.tres` y `Joint3D` en Godot para mecanismos físicos y animación por código.
-2. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
+1. **Fase 6 (siguiente):** personajes con rig KayKit/retargeting y librería compartida; mantener nombres de huesos KayKit y pivote en pies.
+2. **Cierre fase 5:** probar en Godot el giro de `wheel_*`/`beacon` y `flywheel` con código (mismo patrón que `pipeline3d_smoke.gd`); si una máquina necesita física real, crear escena `.tscn` + `.tres` con `Joint3D` y validar antes de adoptarlo.
 3. **Cierre fase 4/QA:** si hace falta, un relieve con relieve tallado o una escultura con image-to-3D + limpieza; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 4. **Cierre fase 2/3:** si hace falta, segunda tipología de edificio usando el mismo atlas `eurotown` o un kit de módulos exportables, una pieza con pivote (puerta/estante móvil) y decidir si los LODs se configuran con `visibility_range` en escena; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 5. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.

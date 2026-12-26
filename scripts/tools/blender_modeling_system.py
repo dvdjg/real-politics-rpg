@@ -11,6 +11,9 @@ de 512 px (12 celdas), tres niveles de detalle LOD0/LOD1/LOD2 y gabletes
 laterales cerrados; referencia `sb_bldg_euro_townhouse_v01.png`.
 Fase 4 (`--phase sculptures`): busto de alcalde y obelisco memorial procedurales;
 referencia `sb_sculpt_civic_monuments_v01.png`.
+Fase 5 (`--phase machines`): furgoneta de reparto (`wheel_*`, `beacon`) y bomba
+de agua (`flywheel`) con cuerpo estático fusionado y piezas móviles separadas
+con pivotes; referencia `sb_prop_civic_van_pump_v01.png`. Sin armature/keyframes.
 Exporta un GLB por prop/LOD, actualiza un manifiesto con hashes y genera una
 captura de revisión.
 
@@ -23,6 +26,8 @@ Uso dentro de Blender:
     --python scripts/tools/blender_modeling_system.py -- --phase buildings
   blender --background --factory-startup --python-exit-code 1 \
     --python scripts/tools/blender_modeling_system.py -- --phase sculptures
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase machines
 """
 from __future__ import annotations
 
@@ -56,18 +61,20 @@ COMPLEX_STORYBOARD_FILE = "sb_props_market_stall_v01.png"
 FURNITURE_STORYBOARD_FILE = "sb_props_tasca_muebles_v01.png"
 BUILDING_STORYBOARD_FILE = "sb_bldg_euro_townhouse_v01.png"
 SCULPTURE_STORYBOARD_FILE = "sb_sculpt_civic_monuments_v01.png"
+MACHINE_STORYBOARD_FILE = "sb_prop_civic_van_pump_v01.png"
 EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
 BUILDING_STAGE = "buildings"
 SCULPTURE_STAGE = "sculptures"
+MACHINE_STAGE = "machines"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -194,6 +201,28 @@ def merge_static_parts(name: str, parts: list[bpy.types.Object]) -> bpy.types.Ob
     merged.data.name = name
     merged.select_set(False)
     return merged
+
+
+def join_into(active: bpy.types.Object, others: list[bpy.types.Object], name: str) -> bpy.types.Object:
+    bpy.ops.object.select_all(action="DESELECT")
+    active.select_set(True)
+    for obj in others:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = active
+    bpy.ops.object.join()
+    active.name = name
+    active.data.name = name
+    active.select_set(False)
+    return active
+
+
+def set_origin_to_world(obj: bpy.types.Object) -> None:
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    obj.select_set(False)
 
 
 def build_crate(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
@@ -743,6 +772,101 @@ def build_obelisk_memorial(mats: dict[str, bpy.types.Material], collection: bpy.
     return root, parts
 
 
+def build_wheel(name: str, center: tuple[float, float, float], mats: dict[str, bpy.types.Material], collection: bpy.types.Collection, root: bpy.types.Object) -> bpy.types.Object:
+    tire = add_cylinder(f"{name}_tire", 0.33, 0.20, center, mats["tire"], collection, root, vertices=20, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.022)
+    hub = add_cylinder(f"{name}_hub", 0.10, 0.22, center, mats["metal"], collection, root, vertices=16, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.010)
+    spokes = []
+    for index in range(3):
+        angle = index * math.pi / 3.0
+        spokes.append(add_box(f"{name}_spoke_{index + 1}", (0.56, 0.035, 0.045), center, mats["metal"], collection, root, rotation=(0.0, angle, 0.0), bevel=0.006))
+    return join_into(tire, [hub, *spokes], name)
+
+
+def build_delivery_van(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object], dict[str, bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_DeliveryVan", collection)
+    body_parts: list[bpy.types.Object] = []
+    moving: dict[str, bpy.types.Object] = {}
+    cream, green = mats["van_cream"], mats["van_green"]
+    glass, trim, metal_dark = mats["van_glass"], mats["van_trim"], mats["metal_dark"]
+
+    def add(name: str, size: tuple[float, float, float], center: tuple[float, float, float], mat: bpy.types.Material, *, bevel: float = 0.03, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+        body_parts.append(add_box(name, size, center, mat, collection, root, bevel=bevel, rotation=rotation))
+
+    add("GEO_Van_Chassis", (3.30, 1.55, 0.42), (0.0, 0.0, 0.63), green)
+    add("GEO_Van_CargoBox", (2.10, 1.58, 1.08), (-0.55, 0.0, 1.38), cream)
+    add("GEO_Van_Cab", (1.10, 1.50, 0.85), (1.00, 0.0, 1.265), cream)
+    add("GEO_Van_Hood", (0.42, 1.46, 0.32), (1.38, 0.0, 0.98), cream, bevel=0.04)
+    add("GEO_Van_Windshield", (0.05, 1.25, 0.55), (1.565, 0.0, 1.42), glass, bevel=0.012)
+    for index, y in enumerate((-0.762, 0.762)):
+        add(f"GEO_Van_SideWindow_{index + 1}", (0.80, 0.04, 0.45), (0.95, y, 1.42), glass, bevel=0.010)
+        add(f"GEO_Van_MirrorArm_{index + 1}", (0.12, 0.12, 0.04), (1.30, y + (0.07 if y > 0 else -0.07), 1.47), green, bevel=0.008)
+        add(f"GEO_Van_Mirror_{index + 1}", (0.08, 0.16, 0.12), (1.30, y + (0.14 if y > 0 else -0.14), 1.46), metal_dark, bevel=0.010)
+    add("GEO_Van_Grille", (0.05, 0.80, 0.22), (1.605, 0.0, 0.88), metal_dark, bevel=0.010)
+    for index, y in enumerate((-0.52, 0.52)):
+        add(f"GEO_Van_Headlight_{index + 1}", (0.05, 0.25, 0.15), (1.615, y, 0.88), trim, bevel=0.010)
+    add("GEO_Van_FrontBumper", (0.14, 1.62, 0.20), (1.675, 0.0, 0.50), metal_dark, bevel=0.020)
+    add("GEO_Van_RearBumper", (0.12, 1.62, 0.16), (-1.675, 0.0, 0.48), metal_dark, bevel=0.018)
+    for index, y in enumerate((-0.39, 0.39)):
+        add(f"GEO_Van_RearDoor_{index + 1}", (0.04, 0.72, 1.00), (-1.605, y, 1.36), cream, bevel=0.012)
+        add(f"GEO_Van_RearLight_{index + 1}", (0.04, 0.12, 0.24), (-1.635, y + (0.42 if y > 0 else -0.42), 1.05), glass, bevel=0.008)
+    add("GEO_Van_RearSeam", (0.045, 0.04, 0.98), (-1.625, 0.0, 1.36), green, bevel=0.006)
+    for index, y in enumerate((-0.16, 0.16)):
+        add(f"GEO_Van_RearHandle_{index + 1}", (0.04, 0.10, 0.05), (-1.635, y, 1.24), metal_dark, bevel=0.006)
+    for index, y in enumerate((-0.80, 0.80)):
+        add(f"GEO_Van_Stripe_{index + 1}", (2.85, 0.04, 0.15), (0.0, y, 0.86), green, bevel=0.008)
+    add("GEO_Van_BeaconBase", (0.26, 0.26, 0.05), (0.55, 0.0, 1.945), metal_dark, bevel=0.012)
+
+    beacon_lens = add_cylinder("beacon_lens", 0.10, 0.14, (0.55, 0.0, 2.02), mats["beacon"], collection, root, vertices=16, bevel=0.012)
+    beacon_marker = add_box("beacon_marker", (0.12, 0.045, 0.06), (0.61, 0.0, 2.02), mats["beacon"], collection, root, bevel=0.008)
+    moving["beacon"] = join_into(beacon_lens, [beacon_marker], "beacon")
+
+    wheel_positions = {
+        "wheel_fl": (1.05, 0.82, 0.33),
+        "wheel_fr": (1.05, -0.82, 0.33),
+        "wheel_rl": (-1.05, 0.82, 0.33),
+        "wheel_rr": (-1.05, -0.82, 0.33),
+    }
+    for name, center in wheel_positions.items():
+        moving[name] = build_wheel(name, center, mats, collection, root)
+    return root, body_parts, moving
+
+
+def build_civic_pump(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object], dict[str, bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_CivicPump", collection)
+    body_parts: list[bpy.types.Object] = []
+    moving: dict[str, bpy.types.Object] = {}
+    iron, bronze, stone, stone_dark = mats["pump_iron"], mats["pump_bronze"], mats["pump_stone"], mats["stone_dark"]
+
+    def add(name: str, size: tuple[float, float, float], center: tuple[float, float, float], mat: bpy.types.Material, *, bevel: float = 0.02, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+        body_parts.append(add_box(name, size, center, mat, collection, root, bevel=bevel, rotation=rotation))
+
+    body_parts.append(add_cylinder("GEO_Pump_BaseStone", 0.42, 0.16, (0.0, 0.0, 0.08), stone, collection, root, vertices=20, bevel=0.018))
+    body_parts.append(add_cylinder("GEO_Pump_BaseStoneStep", 0.36, 0.12, (0.0, 0.0, 0.22), stone_dark, collection, root, vertices=20, bevel=0.016))
+    body_parts.append(add_torus("GEO_Pump_BaseRing", 0.37, 0.028, (0.0, 0.0, 0.16), stone_dark, collection, root, major_segments=24, minor_segments=6))
+    body_parts.append(add_cylinder("GEO_Pump_IronFoot", 0.25, 0.18, (0.0, 0.0, 0.37), iron, collection, root, vertices=20, bevel=0.018))
+    body_parts.append(add_torus("GEO_Pump_FootRing", 0.26, 0.026, (0.0, 0.0, 0.46), bronze, collection, root, major_segments=24, minor_segments=6))
+    body_parts.append(add_cylinder("GEO_Pump_Body", 0.16, 1.00, (0.0, 0.0, 0.98), iron, collection, root, vertices=18, bevel=0.018))
+    body_parts.append(add_torus("GEO_Pump_BodyRing", 0.18, 0.025, (0.0, 0.0, 1.16), bronze, collection, root, major_segments=22, minor_segments=6))
+    body_parts.append(add_cylinder("GEO_Pump_Collar", 0.20, 0.08, (0.0, 0.0, 1.50), bronze, collection, root, vertices=18, bevel=0.014))
+    body_parts.append(add_uv_sphere("GEO_Pump_Top", 0.19, (0.0, 0.0, 1.55), iron, collection, root, scale=(1.0, 1.0, 0.55), segments=18, ring_count=8))
+    body_parts.append(add_cylinder("GEO_Pump_Spout", 0.055, 0.42, (0.30, 0.0, 1.12), iron, collection, root, vertices=14, rotation=(0.0, math.radians(90.0), 0.0), bevel=0.008))
+    body_parts.append(add_torus("GEO_Pump_SpoutLip", 0.062, 0.018, (0.51, 0.0, 1.12), bronze, collection, root, rotation=(0.0, math.radians(90.0), 0.0), major_segments=18, minor_segments=6))
+    body_parts.append(add_cylinder("GEO_Pump_SidePlug", 0.06, 0.05, (0.0, -0.185, 1.04), bronze, collection, root, vertices=14, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.008))
+    body_parts.append(add_cylinder("GEO_Pump_Axle", 0.045, 0.34, (0.0, -0.28, 1.06), bronze, collection, root, vertices=14, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.008))
+
+    flywheel_center = (0.0, -0.34, 1.06)
+    rim = add_torus("flywheel_rim", 0.36, 0.035, flywheel_center, iron, collection, root, rotation=(math.radians(90.0), 0.0, 0.0), major_segments=28, minor_segments=8)
+    hub = add_cylinder("flywheel_hub", 0.075, 0.12, flywheel_center, bronze, collection, root, vertices=16, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.010)
+    flywheel_parts = [hub]
+    for index in range(4):
+        angle = index * math.pi / 4.0
+        flywheel_parts.append(add_box(f"flywheel_spoke_{index + 1}", (0.70, 0.04, 0.045), flywheel_center, iron, collection, root, rotation=(0.0, angle, 0.0), bevel=0.006))
+    flywheel_parts.append(add_cylinder("flywheel_crank_arm", 0.035, 0.16, (0.0, -0.43, 1.40), bronze, collection, root, vertices=12, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.006))
+    flywheel_parts.append(add_uv_sphere("flywheel_crank_knob", 0.052, (0.0, -0.52, 1.40), mats["pump_handle"], collection, root, scale=(1.0, 0.85, 1.0), segments=14, ring_count=7))
+    moving["flywheel"] = join_into(rim, flywheel_parts, "flywheel")
+    return root, body_parts, moving
+
+
 def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float, color_type: str = "MATERIAL") -> bool:
     setup_preview(collection)
     scene = bpy.context.scene
@@ -963,6 +1087,92 @@ def build_sculptures(output_dir: Path, manifest_path: Path, preview_path: Path, 
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_machines(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Machines")
+    mats = build_materials()
+    mats["van_cream"] = material("MAT_Van_Cream", (0.58, 0.52, 0.36, 1.0), 0.52)
+    mats["van_green"] = material("MAT_Van_Green", (0.035, 0.12, 0.065, 1.0), 0.52)
+    mats["van_glass"] = material("MAT_Van_Glass", (0.04, 0.08, 0.12, 1.0), 0.16)
+    mats["van_trim"] = material("MAT_Van_Trim", (0.62, 0.61, 0.57, 1.0), 0.34, 0.35)
+    mats["tire"] = material("MAT_Van_Tire", (0.015, 0.015, 0.018, 1.0), 0.92)
+    mats["beacon"] = material("MAT_Van_Beacon", (0.90, 0.30, 0.025, 1.0), 0.25)
+    mats["pump_iron"] = material("MAT_Pump_Iron", (0.10, 0.085, 0.065, 1.0), 0.50, 0.65)
+    mats["pump_bronze"] = material("MAT_Pump_Bronze", (0.22, 0.12, 0.05, 1.0), 0.42, 0.75)
+    mats["pump_stone"] = material("MAT_Pump_Stone", (0.30, 0.29, 0.27, 1.0), 0.90)
+    mats["stone_dark"] = material("MAT_Pump_Stone_Dark", (0.13, 0.13, 0.12, 1.0), 0.92)
+    mats["pump_handle"] = material("MAT_Pump_Handle", (0.32, 0.075, 0.035, 1.0), 0.55)
+    entries: list[dict] = []
+    machine_assets = (
+        ("msh_prop_delivery_van_lod00.glb", "GEO_Prop_DeliveryVan", "GEO_Van_Body", "vehicle", build_delivery_van, (-0.65, 0.0, 0.0)),
+        ("msh_prop_civic_pump_lod00.glb", "GEO_Prop_CivicPump", "GEO_Pump_Body", "machine", build_civic_pump, (2.20, 0.0, 0.45)),
+    )
+    for filename, root_name, body_name, kind, builder, preview_position in machine_assets:
+        root, body_parts, moving = builder(mats, collection)
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        all_parts = [*body_parts, *moving.values()]
+        low, high = mesh_bounds(all_parts)
+        triangles = triangle_count(all_parts)
+        source_names = [obj.name for obj in body_parts]
+        materials = sorted({mat.name for obj in all_parts for mat in obj.data.materials if mat is not None})
+        pivots = {
+            name: [round(value, 4) for value in obj.matrix_world.translation]
+            for name, obj in moving.items()
+        }
+        body_mesh = join_into(body_parts[0], body_parts[1:], body_name)
+        set_origin_to_world(body_mesh)
+        objects = [root, body_mesh, *moving.values()]
+        output = output_dir / filename
+        base.export_selected(objects, output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": root_name,
+            "file": filename,
+            "phase": MACHINE_STAGE,
+            "kind": kind,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": len(objects) - 1,
+            "body_mesh": body_mesh.name,
+            "source_parts": source_names,
+            "moving_parts": sorted(moving.keys()),
+            "pivots": pivots,
+            "animations_in_blender": False,
+            "materials": materials,
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0; piezas móviles con origen en su eje de giro",
+            "root": root_name,
+            "parts": [obj.name for obj in objects[1:]],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{MACHINE_STORYBOARD_FILE}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+        root.location = preview_position
+        bpy.context.view_layer.update()
+
+    preview_ok = False
+    if not skip_preview and entries:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.25, 0.0, 1.0)), 7.0)
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": MACHINE_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{MACHINE_STORYBOARD_FILE}"],
+        "style": "mid-poly caricaturizado; cuerpo estático fusionado + piezas móviles separadas con pivotes; sin armature/keyframes; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, MACHINE_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def main() -> int:
     args = parse_args()
     for attribute in ("output_dir", "manifest", "preview"):
@@ -978,6 +1188,9 @@ def main() -> int:
     elif args.phase == "sculptures":
         result = build_sculptures(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = SCULPTURE_STAGE
+    elif args.phase == "machines":
+        result = build_machines(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = MACHINE_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE
