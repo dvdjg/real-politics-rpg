@@ -107,3 +107,45 @@ Para juegos, encadenar **IA generativa (malla + PBR) → optimización geométri
 - **Máquinas:** piezas separadas y pivotes correctos; sin armature/keyframes para máquinas; la animación se hace por código en Godot. El modelo image-to-3D puede aportar formas, pero las piezas y ejes se corrigen en Blender.
 - **Presupuesto:** el agente debe proponer y medir presupuestos de triángulos, texturas y LODs antes de fijarlos; no asumir que la salida del modelo cabe en el juego.
 - **Calidad:** captura visible + VLM local y comparación con el storyboard; wireframe/UVs/normales y poses extremas antes de exportar.
+
+## Respuesta de Gemini sobre el proyecto (aportada por el usuario, 2026-12-26)
+
+Contexto respondido: **Godot 4**, estética **mid-poly caricaturizada**, escenarios europeos contemporáneos, objetivos **Android + Steam Deck**. Recomendación: separar el pipeline en dos capas:
+1. **Optimización de malla + texturas** (fuera del motor o en lote): remeshing/atlas/compresión.
+2. **Restricciones físicas y mecanismos:** no delegarlas a la IA generativa ni esperar que image-to-3D las “adivine”; guardarlas en escenas/plantillas canónicas de Godot (`.tscn`/`.tres`) o mediante metadatos/extensiones en el intercambio desde Blender.
+
+### 1. Optimización de modelos y texturas para Android + Steam Deck
+
+- En Android (GPU Adreno/Mali con ancho de banda más estricto) y Steam Deck (APU compartida), el cuello de botella suele ser **draw calls + memoria de texturas**, no solo el conteo de triángulos.
+- **Geometría y atlas (lote/CLI):**
+  - **glTF-Transform**: automatizar dedup, prune, weld, compresión de mallas (Draco/Meshopt según soporte) y normalización de `.glb` antes de Godot.
+  - **InstaLOD Pipeline** (comercial/estudio): remeshing por lotes, bake de normales/AO y fusión de materiales/atlas para bajar draw calls en pueblos/fábricas. Solo evaluar; no asumir licencia disponible.
+  - **Blender + scripts (`bpy`) / MCP:** mid-poly de personajes y edificios, quads limpios en zonas de deformación, UV packing compartido por familia de edificios (p. ej. fachadas europeas) y bake de mapas.
+- **Texturas en Godot 4:**
+  - En importación de `.glb`/`.gltf`, activar **Extract Textures** para controlar compresión y resolución por recurso en lugar de dejarlas embebidas ciegamente.
+  - Usar compresión GPU adecuada por plataforma (**ETC2/ASTC** en Android; **S3TC/BPTC** en escritorio/Steam Deck) y **mipmaps** activos.
+  - Con `.ktx2`/Basis Universal en flujos externos, revisar el comportamiento real de nuestra versión de Godot 4 al importar/cargar contenedores KTX2 (en algunas versiones el soporte de carga directa/edición de parámetros es limitado o se convierte a imagen).
+
+### 2. Dónde guardar las restricciones físicas de los mecanismos
+
+- **No confiar en el `.glb` como almacén final de cinemática/motores:** el estándar base de glTF no cubre de forma universal todos los motores, límites blandos o drives de cada física.
+- **Colisiones sí pueden viajar desde Blender:** sufijos de importación de Godot (`-col`, `-convcol`, `-convcolonly`) o extensiones como **OMI Physics** para cuerpos/formas básicas. Los **joints** (límites angulares, motores, rigidez, amortiguación) conviene fijarlos y probarlos en Godot.
+- **Formato canónico recomendado (Prefab/Variant Scene):**
+  1. Importar la malla limpia (`machine_base.glb`) como escena heredada o subescena.
+  2. Crear una escena de juego (`MachineGrinder.tscn`) con `RigidBody3D`/`AnimatableBody3D`, `CollisionShape3D` y nodos `Joint3D` (`HingeJoint3D`, `SliderJoint3D`, `Generic6DOFJoint3D`).
+  3. Guardar parámetros calibrados (límites, masas, damping, motor velocity) en un **`Resource` (`.tres`)** reutilizable (p. ej. `res://mechanics/presets/hinge_heavy_door.tres`). Re-exportar el `.glb` tras optimizar texturas no debe perder las restricciones.
+- **Nota sobre Jolt Physics:** si se usa Jolt en Godot, no todos los parámetros heredados de `Joint3D` se comportan igual que en Godot Physics; ciertos límites blandos o resortes pueden requerir revisar su equivalencia en `Generic6DOFJoint3D` o ajustar el solver. Nuestra configuración actual de física debe verificarse antes de asumirlo.
+
+### 3. Estrategia para pueblos, fábricas y comercios
+
+- **Kits modulares por tipología:** agrupar fachadas, carpinterías, mobiliario urbano y señalética en atlases compartidos por distrito (p. ej. `EuroTown_Facade_Atlas`, `Factory_Props_Atlas`) en vez de un set PBR único por edificio.
+- **Separación estética vs. mecánica:**
+  - Decorado/fachadas: malla fusionada + LODs + occlusion culling.
+  - Máquinas interactivas: piezas separadas con pivotes en el eje real + `Joint3D` + `.tres` de restricciones.
+- **Personajes caricaturizados:** esqueleto limpio, `BoneMap` consistente para reutilizar animaciones y LOD de malla/textura sin tocar el rig base.
+
+### Adaptación y estado en el proyecto
+
+- La referencia a **mid-poly caricaturizado** es la respuesta del usuario a la pregunta de Gemini y queda registrada aquí. La decisión visual canónica actual (`direccion_visual_perspectiva.md` y `AGENTS.md`) habla de low-poly estilizado; no se modifica el canon sin decisión expresa.
+- Nuestra regla actual para máquinas rígidas es piezas separadas/pivotes y animación por código GDScript. La propuesta de `Joint3D` + `.tres` + escenas prefab se añade como línea a evaluar para mecanismos con física real; si se adopta, las restricciones viven en escenas/recursos de Godot, nunca solo en el GLB.
+- Todo está pendiente de validar en Godot 4.8/Android/Steam Deck reales: extracción y compresión de texturas, KTX2, draw calls/memoria, `glTF-Transform`, y comportamiento de joints/Jolt.
