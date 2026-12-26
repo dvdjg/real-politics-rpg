@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-27. Estado: **fases 0–5 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs, 2 esculturas/monumentos y 2 máquinas/vehículos por piezas con pivotes; fase 6 (personajes) pendiente.
+Fecha: 2026-12-27. Estado: **fases 0–6 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs, 2 esculturas/monumentos, vehículo y máquina por piezas y personaje Nieves con rig KayKit verificado en Godot.
 
 ## Decisiones provisionales
 
@@ -82,6 +82,14 @@ Fecha: 2026-12-27. Estado: **fases 0–5 con contenido**: investigación, 5 prop
 - **QA PBR/draw calls:** `asset_review.gd` ya cubre 15 assets. La furgoneta mide **6 draw calls incrementales** (cuerpo + 4 ruedas + baliza) y la bomba **2** (cuerpo + flywheel), coherente con sus piezas separadas. Capturas: `builds/reviews/pbr_individual/pbr_delivery_van.png` y `pbr_civic_pump.png`; preview Workbench `modeling_machines_preview.png` (ignorados).
 - **Mecanismos/animación:** se mantiene el patrón de código GDScript para objetos rígidos (igual que el coche oficial: girar `wheel_*.rotation.z` y `beacon.rotation.y`; para la bomba girar `flywheel` en su eje local). No se crean todavía `.tscn`/`.tres` con `Joint3D`: se evaluará cuando una máquina necesite física interactiva real (puertas con bisagra, pistones, engranajes); estos nodos y pivotes ya son compatibles con ese salto.
 
+## Fase 6 implementada: personaje Nieves con rig KayKit y retargeting
+
+- Añadida `--phase characters` con storyboard `sb_char_nieves_v01.png`: funcionaria de ayuntamiento caricaturesca (moño castaño, gafas doradas, gesto severo, cardigan verde azulado, blusa crema, falda azul marino, medias/tacón bajo marrón), modelada por esferas/cubos/conos fusionados con vertex groups.
+- Asset: `assets/models/msh_char_nieves_lod00.glb` — **10.100 triángulos**, 15 materiales, ~430 KB, 19 huesos, bounds 1,79 × 0,55 × 1,78 m, pies en z=0, pivote root en origen. Rig `Rig` con huesos KayKit (`root`, `hips`, `spine`, `chest`, `head`, `upperarm/lowerarm/wrist.l/r`, `upperleg/lowerleg/foot/toes.l/r`) y `GEO_Nieves_Body` con modificador Armature + pesos rígidos por hueso. **Sin keyframes en Blender.**
+- **Retargeting Godot:** `.glb.import` lleva `_subresources` con `PATH:GEO_Char_Nieves/Rig/Skeleton3D -> retarget/bone_map = res://assets/rigs/res_rig_kaykit_humanoid.tres`. Tras reimportar, el esqueleto se expone como `GeneralSkeleton` con nombres del perfil humanoid (`Root`, `Hips`, `LeftUpperArm`, …).
+- **Verificación:** nuevo `scripts/dev/character_rig_check.gd` (SceneTree headless) devuelve `CHARACTER_RIG_CHECK_OK model=res://assets/models/msh_char_nieves_lod00.glb skeleton=GeneralSkeleton bones=19 clips=["idle", "talk", "walk"] min_y=0.0000 height=1.7750`: 19 huesos esperados, librería compartida `res://assets/animations/res_anim_humanoid_core.tres` con idle/talk/walk y pies a y=0. `gltf-transform validate` limpio; `asset_review.gd` ya renderiza 16 assets (Nieves 1 draw call incremental, captura `pbr_individual/pbr_char_nieves.png`).
+- **QA VLM:** reconoce silueta, ropa, moño, gafas y expresión; se corrigieron pies demasiado grandes y boca excesiva tras la primera revisión. Brazos en T-pose son la pose de reposo del rig (se animan con la librería compartida), no un defecto de malla. Las diferencias de proporción caricaturesca y simplificación de manos son deliberadas para el estilo mid-poly.
+
 ## Cómo se ejecutan las fases actuales
 
 ```text
@@ -90,8 +98,9 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/too
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase buildings --preview builds/reviews/modeling_buildings_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase sculptures --preview builds/reviews/modeling_sculptures_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase machines --preview builds/reviews/modeling_machines_preview.png
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_delivery_van_lod00.glb
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_civic_pump_lod00.glb
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase characters --preview builds/reviews/modeling_characters_preview.png
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_char_nieves_lod00.glb
+Godot_v4.8 --headless --path games/retro_rpg/godot-projects/real-politics --script res://scripts/dev/character_rig_check.gd
 python scripts/tools/normalize_godot_glb_imports.py
 ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_asset_review.tscn
 ```
@@ -110,8 +119,8 @@ ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-polit
 
 ## Próximos pasos
 
-1. **Fase 6 (siguiente):** personajes con rig KayKit/retargeting y librería compartida; mantener nombres de huesos KayKit y pivote en pies.
-2. **Cierre fase 5:** probar en Godot el giro de `wheel_*`/`beacon` y `flywheel` con código (mismo patrón que `pipeline3d_smoke.gd`); si una máquina necesita física real, crear escena `.tscn` + `.tres` con `Joint3D` y validar antes de adoptarlo.
+1. **Roadmap de assets completado (fases 0–6):** siguiente trabajo de producción es ampliar variedad con el sistema existente (más personajes como Roque reutilizando el rig KayKit, más tipologías con atlas `eurotown`, LODs de props/escenas) y medir coste real en pueblo/Android/Steam Deck; no hace falta seguir iterando los assets base.
+2. **Cierre QA:** unificar smoke sin red de GLB/counts/bounds/SHA-256 para todas las fases; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` y `character_rig_check.gd` entran en `run_tests` o quedan como QA de desarrollo; probar en Godot el giro de `wheel_*`/`beacon` y `flywheel` con código (mismo patrón que `pipeline3d_smoke.gd`); si una máquina necesita física real, crear `.tscn` + `.tres` con `Joint3D` y validar antes de adoptarlo.
 3. **Cierre fase 4/QA:** si hace falta, un relieve con relieve tallado o una escultura con image-to-3D + limpieza; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 4. **Cierre fase 2/3:** si hace falta, segunda tipología de edificio usando el mismo atlas `eurotown` o un kit de módulos exportables, una pieza con pivote (puerta/estante móvil) y decidir si los LODs se configuran con `visibility_range` en escena; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 5. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.

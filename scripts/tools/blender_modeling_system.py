@@ -14,6 +14,8 @@ referencia `sb_sculpt_civic_monuments_v01.png`.
 Fase 5 (`--phase machines`): furgoneta de reparto (`wheel_*`, `beacon`) y bomba
 de agua (`flywheel`) con cuerpo estático fusionado y piezas móviles separadas
 con pivotes; referencia `sb_prop_civic_van_pump_v01.png`. Sin armature/keyframes.
+Fase 6 (`--phase characters`): Nieves con rig humanoid KayKit de 19 huesos,
+pivote en pies y sin keyframes en Blender; referencia `sb_char_nieves_v01.png`.
 Exporta un GLB por prop/LOD, actualiza un manifiesto con hashes y genera una
 captura de revisión.
 
@@ -28,6 +30,8 @@ Uso dentro de Blender:
     --python scripts/tools/blender_modeling_system.py -- --phase sculptures
   blender --background --factory-startup --python-exit-code 1 \
     --python scripts/tools/blender_modeling_system.py -- --phase machines
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase characters
 """
 from __future__ import annotations
 
@@ -62,19 +66,21 @@ FURNITURE_STORYBOARD_FILE = "sb_props_tasca_muebles_v01.png"
 BUILDING_STORYBOARD_FILE = "sb_bldg_euro_townhouse_v01.png"
 SCULPTURE_STORYBOARD_FILE = "sb_sculpt_civic_monuments_v01.png"
 MACHINE_STORYBOARD_FILE = "sb_prop_civic_van_pump_v01.png"
+CHARACTER_STORYBOARD_FILE = "sb_char_nieves_v01.png"
 EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
 BUILDING_STAGE = "buildings"
 SCULPTURE_STAGE = "sculptures"
 MACHINE_STAGE = "machines"
+CHARACTER_STAGE = "characters"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines", "characters"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -1087,6 +1093,133 @@ def build_sculptures(output_dir: Path, manifest_path: Path, preview_path: Path, 
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_character_nieves(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = bpy.data.objects.new("GEO_Char_Nieves", None)
+    collection.objects.link(root)
+    armature_data = bpy.data.armatures.new("NievesRigData")
+    rig = bpy.data.objects.new("Rig", armature_data)
+    collection.objects.link(rig)
+    rig.parent = root
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_bones = armature_data.edit_bones
+
+    def bone(name: str, head: tuple[float, float, float], tail: tuple[float, float, float], parent: str | None = None, connect: bool = False) -> None:
+        edit_bone = edit_bones.new(name)
+        edit_bone.head = head
+        edit_bone.tail = tail
+        if parent is not None:
+            edit_bone.parent = edit_bones[parent]
+            edit_bone.use_connect = connect
+
+    bone("root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.12))
+    bone("hips", (0.0, 0.0, 0.78), (0.0, 0.0, 0.92), "root")
+    bone("spine", (0.0, 0.0, 0.92), (0.0, 0.0, 1.10), "hips", True)
+    bone("chest", (0.0, 0.0, 1.10), (0.0, 0.0, 1.30), "spine", True)
+    bone("head", (0.0, 0.0, 1.30), (0.0, 0.0, 1.70), "chest", True)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        bone(f"upperarm.{side}", (0.20 * sign, 0.0, 1.20), (0.47 * sign, 0.0, 1.20), "chest")
+        bone(f"lowerarm.{side}", (0.47 * sign, 0.0, 1.20), (0.72 * sign, 0.0, 1.20), f"upperarm.{side}", True)
+        bone(f"wrist.{side}", (0.72 * sign, 0.0, 1.20), (0.88 * sign, 0.0, 1.20), f"lowerarm.{side}", True)
+        bone(f"upperleg.{side}", (0.125 * sign, 0.0, 0.78), (0.125 * sign, 0.0, 0.44), "hips")
+        bone(f"lowerleg.{side}", (0.125 * sign, 0.0, 0.44), (0.125 * sign, 0.0, 0.12), f"upperleg.{side}", True)
+        bone(f"foot.{side}", (0.125 * sign, 0.0, 0.12), (0.125 * sign, -0.20, 0.06), f"lowerleg.{side}", True)
+        bone(f"toes.{side}", (0.125 * sign, -0.20, 0.06), (0.125 * sign, -0.30, 0.04), f"foot.{side}", True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    parts: list[bpy.types.Object] = []
+
+    def add_part(name: str, kind: str, location: tuple[float, float, float], scale: tuple[float, float, float], mat: bpy.types.Material, bone_name: str, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), segments: int = 14, rings: int = 8) -> bpy.types.Object:
+        bpy.ops.object.select_all(action="DESELECT")
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1.0, location=location)
+        elif kind == "cube":
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=location)
+        elif kind == "cylinder":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=segments, radius=1.0, depth=2.0, location=location)
+        elif kind == "cone":
+            bpy.ops.mesh.primitive_cone_add(vertices=segments, radius1=1.0, radius2=0.68, depth=2.0, location=location)
+        elif kind == "torus":
+            bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.16, major_segments=segments, minor_segments=rings, location=location)
+        else:
+            raise ValueError(kind)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.rotation_euler = rotation
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if kind != "cube":
+            bpy.ops.object.shade_smooth()
+        obj.data.materials.append(mat)
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        modifier = obj.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+        base.move_to_collection(obj, collection)
+        obj.parent = rig
+        parts.append(obj)
+        return obj
+
+    add_part("GEO_Nieves_CardiganTorso", "sphere", (0.0, -0.005, 1.09), (0.245, 0.18, 0.25), mats["nieves_cardigan"], "chest")
+    add_part("GEO_Nieves_CardiganWaist", "sphere", (0.0, -0.005, 0.965), (0.225, 0.165, 0.16), mats["nieves_cardigan"], "spine")
+    add_part("GEO_Nieves_BlouseFront", "sphere", (0.0, -0.168, 1.12), (0.105, 0.04, 0.19), mats["nieves_blouse"], "chest")
+    add_part("GEO_Nieves_CollarL", "cube", (0.06, -0.165, 1.25), (0.06, 0.025, 0.035), mats["nieves_blouse"], "chest", (0.0, 0.35, 0.0))
+    add_part("GEO_Nieves_CollarR", "cube", (-0.06, -0.165, 1.25), (0.06, 0.025, 0.035), mats["nieves_blouse"], "chest", (0.0, -0.35, 0.0))
+    for index, z in enumerate((1.02, 0.94, 0.86)):
+        add_part(f"GEO_Nieves_CardiganButton_{index + 1}", "sphere", (0.075, -0.188 if index == 0 else -0.18, z), (0.02, 0.015, 0.02), mats["nieves_button"], "chest" if index == 0 else "spine")
+    add_part("GEO_Nieves_Skirt", "cone", (0.0, 0.0, 0.68), (0.255, 0.19, 0.29), mats["nieves_skirt"], "hips", segments=20)
+    add_part("GEO_Nieves_Neck", "sphere", (0.0, 0.0, 1.29), (0.085, 0.085, 0.07), mats["nieves_skin"], "head")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Nieves_UpperArm_{side}", "sphere", (0.39 * sign, 0.0, 1.19), (0.155, 0.105, 0.10), mats["nieves_cardigan"], f"upperarm.{side}")
+        add_part(f"GEO_Nieves_LowerArm_{side}", "sphere", (0.61 * sign, 0.0, 1.19), (0.13, 0.09, 0.09), mats["nieves_cardigan"], f"lowerarm.{side}")
+        add_part(f"GEO_Nieves_Cuff_{side}", "sphere", (0.73 * sign, 0.0, 1.19), (0.05, 0.075, 0.075), mats["nieves_blouse"], f"wrist.{side}")
+        add_part(f"GEO_Nieves_Hand_{side}", "sphere", (0.82 * sign, 0.0, 1.19), (0.075, 0.065, 0.065), mats["nieves_skin"], f"wrist.{side}")
+        add_part(f"GEO_Nieves_Thigh_{side}", "sphere", (0.105 * sign, 0.0, 0.58), (0.095, 0.10, 0.20), mats["nieves_skin"], f"upperleg.{side}")
+        add_part(f"GEO_Nieves_Shin_{side}", "sphere", (0.105 * sign, 0.0, 0.27), (0.07, 0.075, 0.18), mats["nieves_skin"], f"lowerleg.{side}")
+        add_part(f"GEO_Nieves_Shoe_{side}", "sphere", (0.105 * sign, -0.06, 0.055), (0.07, 0.135, 0.055), mats["nieves_shoe"], f"foot.{side}")
+    add_part("GEO_Nieves_Head", "sphere", (0.0, -0.015, 1.47), (0.205, 0.195, 0.205), mats["nieves_skin"], "head", segments=20, rings=12)
+    add_part("GEO_Nieves_HairBack", "sphere", (0.0, 0.045, 1.50), (0.215, 0.205, 0.20), mats["nieves_hair"], "head", segments=18, rings=10)
+    add_part("GEO_Nieves_HairTop", "sphere", (0.0, -0.02, 1.585), (0.205, 0.19, 0.10), mats["nieves_hair"], "head")
+    add_part("GEO_Nieves_HairBun", "sphere", (0.02, 0.18, 1.685), (0.10, 0.10, 0.09), mats["nieves_hair"], "head")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Nieves_HairSide_{side}", "sphere", (0.16 * sign, -0.08, 1.555), (0.055, 0.10, 0.10), mats["nieves_hair"], "head")
+        add_part(f"GEO_Nieves_Ear_{side}", "sphere", (0.205 * sign, -0.005, 1.45), (0.05, 0.04, 0.07), mats["nieves_skin"], "head")
+        add_part(f"GEO_Nieves_Earring_{side}", "sphere", (0.225 * sign, -0.015, 1.385), (0.028, 0.02, 0.038), mats["nieves_gold"], "head")
+        add_part(f"GEO_Nieves_Cheek_{side}", "sphere", (0.11 * sign, -0.175, 1.40), (0.04, 0.022, 0.03), mats["nieves_blush"], "head")
+        add_part(f"GEO_Nieves_EyeWhite_{side}", "sphere", (0.082 * sign, -0.195, 1.505), (0.055, 0.042, 0.062), mats["nieves_eye_white"], "head")
+        add_part(f"GEO_Nieves_Iris_{side}", "sphere", (0.082 * sign, -0.232, 1.505), (0.028, 0.018, 0.034), mats["nieves_iris"], "head")
+        add_part(f"GEO_Nieves_Pupil_{side}", "sphere", (0.082 * sign, -0.245, 1.505), (0.014, 0.01, 0.02), mats["nieves_pupil"], "head")
+        add_part(f"GEO_Nieves_Glint_{side}", "sphere", (0.074 * sign, -0.253, 1.521), (0.007, 0.005, 0.008), mats["nieves_eye_white"], "head")
+        add_part(f"GEO_Nieves_Brow_{side}", "sphere", (0.082 * sign, -0.215, 1.585), (0.06, 0.02, 0.018), mats["nieves_brow"], "head", (0.0, 0.20 * sign, 0.0))
+        add_part(f"GEO_Nieves_GlassesRim_{side}", "torus", (0.082 * sign, -0.234, 1.505), (0.062, 0.062, 0.062), mats["nieves_gold"], "head", (math.radians(90.0), 0.0, 0.0), segments=18, rings=8)
+        add_part(f"GEO_Nieves_GlassesTemple_{side}", "cube", (0.165 * sign, -0.165, 1.505), (0.008, 0.075, 0.008), mats["nieves_gold"], "head")
+    add_part("GEO_Nieves_GlassesBridge", "cube", (0.0, -0.238, 1.51), (0.03, 0.012, 0.01), mats["nieves_gold"], "head")
+    add_part("GEO_Nieves_Nose", "sphere", (0.0, -0.212, 1.44), (0.048, 0.058, 0.05), mats["nieves_skin_dark"], "head")
+    add_part("GEO_Nieves_Mouth", "sphere", (0.0, -0.205, 1.345), (0.06, 0.018, 0.018), mats["nieves_lips"], "head")
+    add_part("GEO_Nieves_HairFringe", "sphere", (0.0, -0.155, 1.61), (0.16, 0.08, 0.055), mats["nieves_hair"], "head", (math.radians(-12.0), 0.0, 0.0))
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    body = bpy.context.object
+    body.name = "GEO_Nieves_Body"
+    body.data.name = "GEO_Nieves_Body"
+    body.parent = rig
+    for modifier in list(body.modifiers):
+        if modifier.type != "ARMATURE":
+            body.modifiers.remove(modifier)
+    if not any(modifier.type == "ARMATURE" for modifier in body.modifiers):
+        modifier = body.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+    return root, [rig, body]
+
+
 def build_machines(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
     base.reset_scene()
     collection = base.new_collection("COL_Modeling_Machines")
@@ -1173,6 +1306,89 @@ def build_machines(output_dir: Path, manifest_path: Path, preview_path: Path, sk
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_characters(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Characters")
+    mats = build_materials()
+    mats["nieves_skin"] = material("MAT_Nieves_Skin", (0.93, 0.69, 0.54, 1.0), 0.62)
+    mats["nieves_skin_dark"] = material("MAT_Nieves_Skin_Dark", (0.86, 0.56, 0.44, 1.0), 0.64)
+    mats["nieves_blush"] = material("MAT_Nieves_Blush", (0.90, 0.43, 0.38, 1.0), 0.70)
+    mats["nieves_hair"] = material("MAT_Nieves_Hair", (0.09, 0.045, 0.025, 1.0), 0.55)
+    mats["nieves_cardigan"] = material("MAT_Nieves_Cardigan", (0.03, 0.22, 0.20, 1.0), 0.66)
+    mats["nieves_blouse"] = material("MAT_Nieves_Blouse", (0.90, 0.86, 0.72, 1.0), 0.58)
+    mats["nieves_skirt"] = material("MAT_Nieves_Skirt", (0.025, 0.035, 0.09, 1.0), 0.64)
+    mats["nieves_shoe"] = material("MAT_Nieves_Shoe", (0.16, 0.075, 0.035, 1.0), 0.42)
+    mats["nieves_button"] = material("MAT_Nieves_Button", (0.50, 0.34, 0.09, 1.0), 0.32, 0.65)
+    mats["nieves_gold"] = material("MAT_Nieves_Gold", (0.75, 0.52, 0.12, 1.0), 0.30, 0.70)
+    mats["nieves_eye_white"] = material("MAT_Nieves_Eye_White", (0.97, 0.97, 0.94, 1.0), 0.35)
+    mats["nieves_iris"] = material("MAT_Nieves_Iris", (0.16, 0.25, 0.12, 1.0), 0.32)
+    mats["nieves_pupil"] = material("MAT_Nieves_Pupil", (0.012, 0.012, 0.015, 1.0), 0.30)
+    mats["nieves_brow"] = material("MAT_Nieves_Brow", (0.07, 0.035, 0.02, 1.0), 0.75)
+    mats["nieves_lips"] = material("MAT_Nieves_Lips", (0.55, 0.18, 0.16, 1.0), 0.55)
+
+    root, char_objects = build_character_nieves(mats, collection)
+    rig, body = char_objects[0], char_objects[1]
+    root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    low, high = mesh_bounds([body])
+    triangles = triangle_count([body])
+    mats_used = sorted({mat.name for mat in body.data.materials if mat is not None})
+    bones = ["root", "hips", "spine", "chest", "head"]
+    for side in ("l", "r"):
+        bones.extend([
+            f"upperarm.{side}", f"lowerarm.{side}", f"wrist.{side}",
+            f"upperleg.{side}", f"lowerleg.{side}", f"foot.{side}", f"toes.{side}",
+        ])
+    filename = "msh_char_nieves_lod00.glb"
+    output = output_dir / filename
+    base.export_selected([root, rig, body], output, animations=False, apply=False)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(f"No se generó {output}")
+    entry = {
+        "name": "GEO_Char_Nieves",
+        "file": filename,
+        "phase": CHARACTER_STAGE,
+        "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+        "sha256": sha256_file(output),
+        "bytes": output.stat().st_size,
+        "triangles": triangles,
+        "mesh_parts": 1,
+        "source_parts": [body.name],
+        "materials": mats_used,
+        "bounds_min": low,
+        "bounds_max": high,
+        "pivot": "root empty at (0,0,0); pies en z=0; huesos KayKit",
+        "root": "GEO_Char_Nieves",
+        "armature": "Rig",
+        "body_mesh": "GEO_Nieves_Body",
+        "bones": bones,
+        "animations_in_blender": False,
+        "retarget_bone_map": "res://assets/rigs/res_rig_kaykit_humanoid.tres",
+        "shared_animation_library": "res://assets/animations/res_anim_humanoid_core.tres",
+        "parts": [rig.name, body.name],
+        "reference": f"games/retro_rpg/assets_src/storyboards/{CHARACTER_STORYBOARD_FILE}",
+        "license": "Procedural asset generated by this repository; no third-party model",
+        "generator": "scripts/tools/blender_modeling_system.py",
+    }
+    entries = [entry]
+    preview_ok = False
+    if not skip_preview:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 0.95)), 2.35)
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": CHARACTER_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{CHARACTER_STORYBOARD_FILE}"],
+        "style": "mid-poly caricaturizado; rig humanoid KayKit (19 huesos), pivote en pies, SIN keyframes en Blender; animación compartida por librería",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, CHARACTER_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def main() -> int:
     args = parse_args()
     for attribute in ("output_dir", "manifest", "preview"):
@@ -1191,6 +1407,9 @@ def main() -> int:
     elif args.phase == "machines":
         result = build_machines(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = MACHINE_STAGE
+    elif args.phase == "characters":
+        result = build_characters(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = CHARACTER_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE
