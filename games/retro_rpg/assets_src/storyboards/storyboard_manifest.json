@@ -1,6 +1,6 @@
 {
   "tool": "comfyui_storyboard",
-  "updated_at": "2026-12-26T14:21:50",
+  "updated_at": "2026-12-26T17:42:30",
   "base_url": "http://legion:8000",
   "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
   "storyboards": [
@@ -29,6 +29,19 @@
       "comfyui_version": "0.42.0",
       "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
       "created_at": "2026-12-26T14:21:50"
+    },
+    {
+      "file": "sb_props_market_stall_v01.png",
+      "name": "props_market_stall",
+      "version": 1,
+      "prompt": "single charming European street market stall, three-quarter view, wooden counter with slatted front, four sturdy posts, striped red-and-cream canvas awning, blank wooden sign board on the front, side shelves, warm honey wood, isolated on plain light grey background, studio lighting, mid-poly stylized game asset concept art, clean silhouette, no text, no people, no other objects",
+      "size": 1024,
+      "steps": 20,
+      "seed": 261230,
+      "prompt_id": "488c8b85-b398-4102-a49f-d61ec276c2a2",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-26T17:42:30"
     }
   ]
 }

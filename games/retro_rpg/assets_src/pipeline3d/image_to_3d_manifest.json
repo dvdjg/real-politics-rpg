@@ -375,5 +375,13 @@
       }
     ],
     "conclusion": "Los modelos PBR simples (caja, taza, taburete) son visualmente buenos para props mid-poly. El farol necesita material translúcido/emisivo real o modelar la bombilla por separado. El VLM pareado detecta diferencias pero también produce falsos positivos; exige contraste visual/código."
+  },
+  "qa_adjustments": {
+    "date": "2026-12-26",
+    "script_changes": [
+      "scripts/tools/normalize_godot_glb_imports.py: fuerza gltf/embedded_image_handling=2 y elimina sidecars *_Image_*.png/.import",
+      "scripts/tools/legion_image_to_3d.py: muestreo de VRAM cada 15 s durante la espera (peak_vram_used_mib_sampled), pendiente de validar en corrida nueva"
+    ],
+    "decision": "No seguir ajustando parametros TRELLIS para props simples: los defectos reales restantes son limite del formato/material unico (vidrio/emision) o postproceso manual, y el VLM produjo falsos positivos. Calidad suficiente para caja/taza/taburete; farol requiere material translucido/emisivo o modelado por partes. Continuar roadmap procedural (fase 2 compleja y siguientes)."
   }
 }

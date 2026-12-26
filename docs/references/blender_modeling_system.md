@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fase 0 (investigación), primera versión de fase 1 (props sencillos) y prueba real de image-to-3D local (TRELLIS.2) con una caja optimizada**; fases 2–6 pendientes.
+Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (props sencillos), prueba real de image-to-3D local (TRELLIS.2) con 4 props y comparativa PBR/Godot, y arranque de fase 2 (puesto de mercado procedural)**; fases 2 (resto), 3–6 pendientes.
 
 ## Decisiones provisionales
 
@@ -34,11 +34,20 @@ Fecha: 2026-12-26. Estado: **fase 0 (investigación), primera versión de fase 1
 - Captura de revisión: `builds/reviews/modeling_simple_preview.png` (ignorada por Git). Revisión VLM local `qwen3-vl:8b-instruct-q8_0`: reconoce los cinco objetos y el orden; señala diferencias de proporción en farol/taburete, botella demasiado mate, cartel demasiado liso y orientación del farol. Son mejoras a abordar en la siguiente iteración.
 - Validación: los 5 GLB pasan `gltf-transform validate` sin errores, avisos ni hints. No hay todavía smoke Godot ni integración en `run_tests` para este lote.
 
-## Cómo se ejecuta la fase actual
+## Fase 2 implementada (arranque): objeto complejo procedural
+
+- Añadida la fase `complex` a `scripts/tools/blender_modeling_system.py`; genera un **puesto de mercado europeo** desde el storyboard `sb_props_market_stall_v01.png`: mostrador con listones frontales, postes, cartel frontal con clavos, laterales, travesaños y toldo a dos aguas con 12 paneles alternos rojo/crema. Todo es geometría fusionada en una malla estática (`GEO_Prop_MarketStall_Mesh`) bajo un root en el origen.
+- Asset: `assets/models/msh_prop_market_stall_lod00.glb` — **7.992 triángulos**, **5 materiales** (`MAT_Prop_Wood_Warm`, `MAT_Prop_Wood_Dark`, `MAT_Prop_Metal`, `MAT_Prop_Canvas_Red`, `MAT_Prop_Canvas_Cream`), 279 KB, bounds 2,36 × 1,61 × 2,49 m, base z=0. `gltf-transform validate` limpio; importado en Godot sin errores. Manifiesto en `modeling_manifest.json` (`phases.complex`).
+- QA: `builds/reviews/modeling_complex_preview.png` + VLM comparado con el storyboard. Se reconoce la estructura (toldo a rayas, mostrador, postes, cartel); se ajustó el color del material crema para que el toldo se lea más claro en la generación. El VLM exageró diferencias de proporción/color propias del render Workbench; no se persiguen cambios de escala/posición que contradicen el storyboard (el cartel está centrado al frente en ambos).
+- **Ajuste QA de importación:** `scripts/tools/normalize_godot_glb_imports.py` normaliza `gltf/embedded_image_handling=2` en los `.glb.import` y elimina sidecars `*_Image_*.png`; se aplicó tras detectar que Godot extraía PNG con nombres fuera de convención al importar GLBs textured. Uso: `python scripts/tools/normalize_godot_glb_imports.py` después de `Godot --import`.
+
+## Cómo se ejecutan las fases actuales
 
 ```text
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase simple
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_crate_lod00.glb
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase complex --preview builds/reviews/modeling_complex_preview.png
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_market_stall_lod00.glb
+python scripts/tools/normalize_godot_glb_imports.py
 ```
 
 ## Integración image-to-3D TRELLIS.2 (prueba real en Legion)
@@ -55,11 +64,10 @@ gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/mode
 
 ## Próximos pasos
 
-1. **Siguiente ampliación del pipeline:** añadir muestreo de pico de VRAM al runner (`/system_stats` durante la espera) y probar 1 edificio/escultura con `--profile fast`; generar LOD1/LOD2 y probar compresión de texturas/Draco o Meshopt antes de fijar el pipeline. No depender de image-to-3D para todo: comparar coste con procedural.
-2. **Fase 1 (iteración):** corregir proporciones según VLM, añadir una referencia visual más limpia, medir draw calls, añadir smoke reproducible (GLB, counts, bounds, SHA-256) sin red y decidir si `scn_asset_compare.tscn` entra en `run_tests` o queda como QA de desarrollo.
-3. **Fase 2:** objetos complejos/ensamblajes (muebles, puesto de mercado, tasca) con piezas y pivotes correctos cuando corresponda.
-4. **Fase 3:** edificios modulares con atlas compartido por tipología, draw calls medidos y LODs.
-5. **Fase 4:** esculturas/relieves/monumentos.
-6. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
-7. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
-8. Texturas/optimización: extraer texturas de GLB, compresión ETC2/ASTC y S3TC/BPTC, probar Draco/Meshopt y KTX2 antes de fijar el pipeline; revisar tangentes en Godot.
+1. **Fase 2 (continuación):** más ensamblajes procedurales (mesa de tasca, estantería, puesto con partes móviles/pivotes cuando corresponda), variantes de puesto y smoke de conteos/bounds; decidir si el puesto actual se renderiza también en PBR Godot/individual.
+2. **Fase 3:** edificios modulares con atlas compartido por tipología, draw calls medidos y LODs.
+3. **Fase 4:** esculturas/relieves/monumentos.
+4. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
+5. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
+6. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.
+7. **QA/smoke:** decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo; añadir un smoke sin red de GLB/counts/bounds/SHA-256.

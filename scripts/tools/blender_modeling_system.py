@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Generador procedural de assets 3D por fases (Blender 5.3) para Real Politics.
 
-Fase 1 (`simple`): primer lote de props mid-poly caricaturizados a partir del
-storyboard `sb_props_simple_mercado_v01.png`. Exporta un GLB por prop, actualiza
-un manifiesto con hashes y genera una captura de revisión.
+Fase 1 (`--phase simple`): lote de props mid-poly caricaturizados desde el
+storyboard `sb_props_simple_mercado_v01.png`.
+Fase 2 (`--phase complex`): ensamblajes estáticos; incluye el puesto de mercado
+del storyboard `sb_props_market_stall_v01.png`.
+Exporta un GLB por prop, actualiza un manifiesto con hashes y genera una
+captura de revisión.
 
 Uso dentro de Blender:
   blender --background --factory-startup --python-exit-code 1 \
     --python scripts/tools/blender_modeling_system.py -- --phase simple
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase complex
 """
 from __future__ import annotations
 
@@ -37,14 +42,16 @@ DEFAULT_MODELS = PROJECT / "assets" / "models"
 DEFAULT_MANIFEST = PIPELINE3D / "modeling_manifest.json"
 DEFAULT_PREVIEW = ROOT / "builds" / "reviews" / "modeling_simple_preview.png"
 STORYBOARD_FILE = "sb_props_simple_mercado_v01.png"
+COMPLEX_STORYBOARD_FILE = "sb_props_market_stall_v01.png"
 STAGE = "simple"
+COMPLEX_STAGE = "complex"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -312,6 +319,21 @@ def render_preview(path: Path) -> bool:
         return False
 
 
+def write_phase_manifest(manifest_path: Path, stage: str, manifest: dict) -> None:
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    existing: dict = {}
+    if manifest_path.is_file():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            existing = {}
+    merged = dict(existing) if isinstance(existing, dict) else {}
+    merged.update(manifest)
+    merged["phases"] = dict(merged.get("phases") or {})
+    merged["phases"][stage] = {"manifest": manifest, "updated_at": manifest["generated_at"]}
+    manifest_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def build_simple(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
     base.reset_scene()
     collection = base.new_collection("COL_Modeling_Simple")
@@ -373,26 +395,149 @@ def build_simple(output_dir: Path, manifest_path: Path, preview_path: Path, skip
         "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
         "props": entries,
     }
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    existing: dict = {}
-    if manifest_path.is_file():
-        try:
-            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            existing = {}
-    merged = dict(existing) if isinstance(existing, dict) else {}
-    merged.update(manifest)
-    merged["phases"] = dict(merged.get("phases") or {})
-    merged["phases"][STAGE] = {"manifest": manifest, "updated_at": manifest["generated_at"]}
-    manifest_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_phase_manifest(manifest_path, STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
+def build_market_stall(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_MarketStall", collection)
+    parts: list[bpy.types.Object] = []
+    wood, dark, metal = mats["wood"], mats["wood_dark"], mats["metal"]
+    red, cream = mats["canvas_red"], mats["canvas_cream"]
+    parts.append(add_box("GEO_Stall_Base", (2.0, 0.66, 0.10), (0.0, 0.0, 0.05), dark, collection, root))
+    parts.append(add_box("GEO_Stall_CounterTop", (2.16, 0.84, 0.07), (0.0, 0.0, 0.875), wood, collection, root, bevel=0.022))
+    for index, z in enumerate((0.17, 0.34, 0.51, 0.68, 0.81)):
+        parts.append(add_box(f"GEO_Stall_FrontSlat_{index + 1}", (1.82, 0.045, 0.13), (0.0, -0.335, z), wood, collection, root))
+    for index, z in enumerate((0.27, 0.62)):
+        parts.append(add_box(f"GEO_Stall_BackPanel_{index + 1}", (1.82, 0.045, 0.30), (0.0, 0.335, z), dark, collection, root))
+    for index, x in enumerate((-0.94, 0.94)):
+        parts.append(add_box(f"GEO_Stall_SidePanel_{index + 1}", (0.045, 0.63, 0.72), (x, 0.0, 0.48), wood, collection, root))
+    for index_x, x in enumerate((-1.02, 1.02)):
+        for index_y, y in enumerate((-0.37, 0.37)):
+            parts.append(add_box(f"GEO_Stall_Post_{index_x + 1}{index_y + 1}", (0.085, 0.085, 2.18), (x, y, 1.09), dark, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Stall_Sign", (0.78, 0.055, 0.40), (0.0, -0.385, 0.54), wood, collection, root, bevel=0.016))
+    for index_x, x in enumerate((-0.30, 0.30)):
+        for index_z, z in enumerate((0.39, 0.69)):
+            parts.append(add_box(f"GEO_Stall_SignNail_{index_x + 1}{index_z + 1}", (0.032, 0.025, 0.032), (x, -0.418, z), metal, collection, root, bevel=0.004))
+    for index, x in enumerate((-1.085, 1.085)):
+        parts.append(add_box(f"GEO_Stall_SideRail_{index + 1}", (0.055, 0.66, 0.06), (x, 0.0, 1.08), dark, collection, root))
+    slope = math.radians(25.5)
+    slope_depth = 0.91
+    panel_width = 2.34 / 6.0
+    for side_index, (y, rotation) in enumerate(((-0.39, slope), (0.39, -slope))):
+        for index in range(6):
+            x = -2.34 / 2.0 + panel_width * (index + 0.5)
+            color = red if index % 2 == 0 else cream
+            parts.append(add_box(
+                f"GEO_Stall_Awning_{side_index + 1}_{index + 1}",
+                (panel_width, slope_depth, 0.045),
+                (x, y, 2.245),
+                color,
+                collection,
+                root,
+                bevel=0.012,
+                rotation=(rotation, 0.0, 0.0),
+            ))
+    parts.append(add_box("GEO_Stall_AwningFrontBar", (2.34, 0.055, 0.06), (0.0, -0.77, 2.04), dark, collection, root, bevel=0.010))
+    parts.append(add_box("GEO_Stall_AwningBackBar", (2.34, 0.055, 0.06), (0.0, 0.77, 2.04), dark, collection, root, bevel=0.010))
+    parts.append(add_box("GEO_Stall_Ridge", (2.36, 0.06, 0.05), (0.0, 0.0, 2.46), dark, collection, root, bevel=0.010))
+    return root, parts
+
+
+def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float) -> bool:
+    setup_preview(collection)
+    scene = bpy.context.scene
+    scene.render.resolution_x = 1024
+    scene.render.resolution_y = 900
+    scene.display.shading.color_type = "MATERIAL"
+    camera = bpy.data.objects.get("PREVIEW_Camera")
+    if camera is not None:
+        camera.location = target + Vector((3.0, -4.0, 3.0))
+        camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.data.ortho_scale = size
+    return render_preview(preview_path)
+
+
+def build_complex(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Complex")
+    mats = build_materials()
+    mats["canvas_red"] = material("MAT_Prop_Canvas_Red", (0.62, 0.055, 0.045, 1.0), 0.86)
+    mats["canvas_cream"] = material("MAT_Prop_Canvas_Cream", (0.92, 0.86, 0.68, 1.0), 0.88)
+    entries: list[dict] = []
+    for filename, root_name, builder, reference in (
+        ("msh_prop_market_stall_lod00.glb", "GEO_Prop_MarketStall", build_market_stall, COMPLEX_STORYBOARD_FILE),
+    ):
+        root, source_parts = builder(mats, collection)
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        low, high = mesh_bounds(source_parts)
+        triangles = triangle_count(source_parts)
+        source_names = [obj.name for obj in source_parts]
+        materials = sorted({mat.name for obj in source_parts for mat in obj.data.materials if mat is not None})
+        merged = merge_static_parts(f"{root_name}_Mesh", source_parts)
+        parts = [merged]
+        output = output_dir / filename
+        base.export_selected([root, *parts], output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": root_name,
+            "file": filename,
+            "phase": COMPLEX_STAGE,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": len(parts),
+            "source_parts": source_names,
+            "materials": materials,
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0",
+            "root": root_name,
+            "parts": [obj.name for obj in parts],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{reference}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+
+    preview_ok = False
+    if not skip_preview and entries:
+        first = entries[0]
+        low_v, high_v = first["bounds_min"], first["bounds_max"]
+        target = Vector((0.0, 0.0, (low_v[2] + high_v[2]) * 0.5))
+        extent = max(high_v[0] - low_v[0], high_v[1] - low_v[1], (high_v[2] - low_v[2]) * 1.15, 0.5)
+        preview_ok = render_single_preview(collection, preview_path, target, extent * 1.55)
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": COMPLEX_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboard": f"games/retro_rpg/assets_src/storyboards/{COMPLEX_STORYBOARD_FILE}",
+        "style": "mid-poly caricaturizado; ensamblaje estático fusionado; pivote base z=0; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, COMPLEX_STAGE, manifest)
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
 def main() -> int:
     args = parse_args()
-    result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
+    for attribute in ("output_dir", "manifest", "preview"):
+        value = getattr(args, attribute)
+        if not value.is_absolute():
+            setattr(args, attribute, ROOT / value)
+    if args.phase == "complex":
+        result = build_complex(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = COMPLEX_STAGE
+    else:
+        result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = STAGE
     print("MODELING_SYSTEM_OK " + json.dumps({
-        "phase": STAGE,
+        "phase": phase,
         "props": len(result["entries"]),
         "files": [entry["file"] for entry in result["entries"]],
         "preview_ok": result["preview_ok"],

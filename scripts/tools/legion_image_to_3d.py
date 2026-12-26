@@ -157,9 +157,32 @@ def download_output(base_url: str, filename: str, subfolder: str, kind: str, tim
         return response.read()
 
 
-def wait_for_job(base_url: str, prompt_id: str, timeout: float, interval: float = 5.0) -> dict:
+def sample_vram(base_url: str) -> tuple[float | None, float | None]:
+    try:
+        stats = request_json(base_url, "/system_stats", timeout=15.0)
+        devices = stats.get("devices") or [{}]
+        total = float(devices[0].get("vram_total", 0))
+        free = float(devices[0].get("vram_free", 0))
+        if total <= 0:
+            return None, None
+        return (total - free) / (1024 * 1024), free / (1024 * 1024)
+    except Exception:  # noqa: BLE001
+        return None, None
+
+
+def wait_for_job(base_url: str, prompt_id: str, timeout: float, interval: float = 5.0, sample_interval: float = 15.0) -> tuple[dict, dict]:
     deadline = time.time() + timeout
+    last_sample = 0.0
+    peak_used_mib: float | None = None
+    samples = 0
     while time.time() < deadline:
+        now = time.time()
+        if now - last_sample >= sample_interval:
+            used_mib, _ = sample_vram(base_url)
+            if used_mib is not None:
+                peak_used_mib = used_mib if peak_used_mib is None else max(peak_used_mib, used_mib)
+                samples += 1
+            last_sample = now
         history = request_json(base_url, f"/history/{prompt_id}", timeout=30.0)
         entry = history.get(prompt_id)
         if entry:
@@ -167,7 +190,12 @@ def wait_for_job(base_url: str, prompt_id: str, timeout: float, interval: float 
             if status.get("status_str") == "error":
                 raise RuntimeError("ComfyUI devolvió error: " + json.dumps(status, ensure_ascii=False)[:1200])
             if status.get("completed") or entry.get("outputs"):
-                return entry
+                sampling = {
+                    "peak_vram_used_mib_sampled": round(peak_used_mib, 1) if peak_used_mib is not None else None,
+                    "vram_samples": samples,
+                    "sampling_interval_seconds": sample_interval,
+                }
+                return entry, sampling
         time.sleep(interval)
     raise TimeoutError(f"Tiempo agotado esperando el trabajo {prompt_id}")
 
@@ -242,7 +270,7 @@ def main() -> int:
     submitted = request_json(args.base_url, "/prompt", {"prompt": workflow, "client_id": f"real-politics-i23d-{uuid.uuid4()}"}, timeout=60.0)
     prompt_id = submitted["prompt_id"]
     print(f"Encolado {args.name} ({args.profile}) -> {prompt_id}")
-    entry = wait_for_job(args.base_url, prompt_id, args.timeout)
+    entry, vram_sampling = wait_for_job(args.base_url, prompt_id, args.timeout)
     elapsed = time.time() - started
     filename, subfolder, kind = find_glb_output(entry)
     raw = download_output(args.base_url, filename, subfolder, kind)
@@ -267,6 +295,8 @@ def main() -> int:
         "output_bytes": len(raw),
         "source_output": {"filename": filename, "subfolder": subfolder, "type": kind},
         "elapsed_seconds": round(elapsed, 1),
+        "peak_vram_used_mib_sampled": vram_sampling["peak_vram_used_mib_sampled"],
+        "vram_sampling": vram_sampling,
         "vram_free_after_mib": round(after_devices[0].get("vram_free", 0) / (1024 * 1024), 1),
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(started)),
     }
