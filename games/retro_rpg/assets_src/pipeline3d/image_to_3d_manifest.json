@@ -1,0 +1,62 @@
+{
+  "tool": "image_to_3d_trellis2",
+  "updated_at": "2026-12-26",
+  "engine": "ComfyUI 0.42.0 nativo, TRELLIS.2 int8, sin nodos personalizados",
+  "gpu": "NVIDIA GeForce RTX 5080 Laptop, 16 GB VRAM (Legion)",
+  "source_share": "\\\\LEGION\\Legion-IA\\image_to_3d_smoke",
+  "raw_report": "\\\\LEGION\\Legion-IA\\image_to_3d_smoke\\report.md",
+  "weights": {
+    "total_gib": 8.34,
+    "license": "MIT (Comfy-Org/TRELLIS.2, Comfy-Org/Pixal3D DINOv3, Comfy-Org/BiRefNet)",
+    "files": [
+      "diffusion_models/trellis_2_int8_convrot.safetensors",
+      "vae/trellis_2_shape_vae_bf16.safetensors",
+      "vae/trellis_2_texture_vae_bf16.safetensors",
+      "clip_vision/dino_v3_L_naf_fp32.safetensors",
+      "background_removal/birefnet.safetensors"
+    ]
+  },
+  "runs": [
+    {
+      "name": "crate_trellis2_crate",
+      "input": "input_crate.png (FLUX.2 Klein, seed 20261226)",
+      "raw_glb": "crate_trellis2_raw.glb",
+      "raw_source": "\\\\LEGION\\Legion-IA\\image_to_3d_smoke\\output_trellis2_crate.glb",
+      "raw_sha256": "199583679b80d3c6e62c244ec5cb9f1d4b87c6ceb6d8a0b97de6d678b7f55804",
+      "raw_bytes": 51244736,
+      "raw_triangles": 699414,
+      "raw_vertices": 463398,
+      "raw_textures": {"base_color": 4096, "orm": 4096, "normal": 2048},
+      "generation_seconds": 952.2,
+      "peak_vram_mib": 14716,
+      "raw_vlm_score": "8/10 (informe de Legion; avisa de aristas algo suavizadas y clavos pintados en textura)",
+      "optimization": [
+        "gltf-transform resize crate_trellis2_raw.glb crate_resized.glb --width 1024 --height 1024",
+        "gltf-transform weld crate_resized.glb crate_welded.glb",
+        "gltf-transform simplify crate_welded.glb crate_simplified.glb --ratio 0.02 --error 0.005",
+        "gltf-transform prune crate_simplified.glb crate_pruned.glb",
+        "Blender 5.3 + scripts/tools/image_to_3d_cleanup.py: unir malla si hay varias, escala a 0.62 m de ancho, base/pivote en (0,0,0), renombrar a GEO_Prop_CrateTrellis2 / MAT_Prop_Crate_Trellis2, exportar GLB sin tangentes (gltf-transform validate sin errores)"
+      ],
+      "optimized": {
+        "file": "games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_crate_trellis2_lod00.glb",
+        "sha256": "1534690d75f950002b3b349002412f5ff96a67b73ad20ca3bfc5abfa7a348b57",
+        "bytes": 4590828,
+        "triangles": 24571,
+        "vertices": 35161,
+        "material_count": 1,
+        "materials": ["MAT_Prop_Crate_Trellis2"],
+        "textures": {"base_color": 1024, "orm": 1024, "normal": 1024},
+        "bounds_min": [-0.31, -0.3093, 0.0],
+        "bounds_max": [0.31, 0.3093, 0.3606],
+        "pivot": "malla con origen en (0,0,0); base z=0; 1 m = 1 unidad",
+        "gltf_validate": "sin errores, sin warnings, sin hints"
+      },
+      "raw_local_copy": "builds/downloads/image_to_3d/crate_trellis2_raw.glb (ignorado por Git; no versionar el GLB crudo de 49 MB)",
+      "notes": [
+        "TRELLIS.2 crudo: 48,87 MiB; optimizado: 4,38 MiB (~90,9% menos).",
+        "No se exportaron tangentes: la validación con export_tangents/gltf-transform tangents produjo vectores TANGENT no unitarios en dos vértices; pendiente generar/probar tangentes en Godot o corregir la malla antes de usar el normal map completo.",
+        "Pendiente QA de importación/render en Godot y comparación de draw calls frente a la caja procedural."
+      ]
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fase 0 (investigación) y primera versión de fase 1 (props sencillos)**; fases 2–6 pendientes.
+Fecha: 2026-12-26. Estado: **fase 0 (investigación), primera versión de fase 1 (props sencillos) y prueba real de image-to-3D local (TRELLIS.2) con una caja optimizada**; fases 2–6 pendientes.
 
 ## Decisiones provisionales
 
 - Dos rutas complementarias: **procedural/paramétrico en Blender** (`bpy`, Geometry Nodes si aporta) para props, edificios modulares, esculturas y máquinas con control exacto de piezas/pivotes; **image-to-3D local en la GPU de Legion** para formas complejas, siempre con limpieza y optimización en Blender.
-- La ruta local de image-to-3D se investiga con **ComfyUI nativo** (Legion ya ejecuta ComfyUI 0.42.0 con nodos `Trellis2*`, `Hunyuan3Dv2*`, `Save3DAdvanced`, `DecimateMesh`, `UnwrapMesh`, etc.). Primera candidata: **TRELLIS.2** con plantilla nativa y pesos int8; alternativa rápida sin color: **Hunyuan3D 2.1** (revisar su licencia restrictiva en la UE); **TripoSR** (MIT, rápido, colores de vértice) y **Modly** como alternativas. Los pesos aún no están instalados en Legion.
-- La investigación web y las cifras de terceros están en `docs/references/image_to_3d_local_legion.md`; deben reproducirse en Legion antes de fijar el pipeline.
+- La ruta local de image-to-3D se investiga con **ComfyUI nativo** (Legion ya ejecuta ComfyUI 0.42.0 con nodos `Trellis2*`, `Hunyuan3Dv2*`, `Save3DAdvanced`, `DecimateMesh`, `UnwrapMesh`, etc.). **TRELLIS.2** con plantilla nativa y pesos int8 ya está instalado y probado en Legion; alternativa rápida sin color: **Hunyuan3D 2.1** (revisar su licencia restrictiva en la UE); **TripoSR** (MIT, rápido, colores de vértice) y **Modly** como alternativas no instaladas.
+- La investigación web, las cifras de terceros y **el resultado real medido en Legion** están en `docs/references/image_to_3d_local_legion.md`.
 - Reglas de entrega: 1 m = 1 unidad, Z-up en Blender, origen/pivote en la base, nombres `GEO_*`/`MAT_*`, GLB, manifiesto con SHA-256, licencia y referencia de storyboard; nada de nube para generar assets del repo.
 
 ## Fase 1 implementada: props sencillos
@@ -41,13 +41,20 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/too
 gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_crate_lod00.glb
 ```
 
+## Integración image-to-3D TRELLIS.2 (prueba real en Legion)
+
+- El 2026-12-26 Legion ejecutó la plantilla nativa `3d_pixal3d_trellis2_image_to_model` (rama TRELLIS.2 int8) con una caja de mercado generada por FLUX.2 Klein. Entregables en `\\LEGION\Legion-IA\image_to_3d_smoke\`: crudo de 699.414 triángulos / 48,87 MiB, PBR 4096/2048, éxito en el primer intento, 952,2 s y pico de 14.716 MiB de VRAM. Detalle en `docs/references/image_to_3d_local_legion.md`.
+- Pipeline local aplicado sobre copia cruda (ignorada en `builds/downloads/image_to_3d/`): `gltf-transform resize --width 1024 --height 1024`, `weld`, `simplify --ratio 0.02 --error 0.005`, `prune`; después `scripts/tools/image_to_3d_cleanup.py` (Blender 5.3) une mallas, escala a 0,62 m de ancho, coloca base/pivote en `(0,0,0)`, renombra y exporta.
+- Asset resultante: `assets/models/msh_prop_crate_trellis2_lod00.glb`, 24.571 triángulos, 3 texturas 1024², 4,38 MiB (**-90,9%** frente al crudo), SHA-256 `1534690d…348b57`; `gltf-transform validate` limpio. Manifiesto: `assets_src/pipeline3d/image_to_3d_manifest.json`.
+- Límites: sin TANGENT en el GLB final (los tangentes exportados tenían dos vectores no unitarios; hay que verificar el normal map en Godot), sin importación/render Godot todavía, sin comparación de draw calls con la caja procedural; el perfil por defecto tarda ~16 min y va justo de VRAM, hace falta un perfil rápido (upsample 1024, remesh 512, decimate 150–300k, texturas 2048).
+
 ## Próximos pasos
 
-1. **Legion:** instalar pesos de TRELLIS.2 nativo y ejecutar una prueba con un prop sencillo; medir tiempo/VRAM, verificar GLB/textura y devolver resultado. El prompt está pedido por el usuario en la conversación; su resultado se incorporará aquí.
-2. **Fase 1 (iteración):** corregir proporciones según VLM, añadir una referencia visual más limpia, medir draw calls y añadir un smoke reproducible de verificación (GLB, counts, bounds, SHA-256) sin red.
+1. **Repetir TRELLIS.2 con lote variado y perfil rápido:** aplicar el `workflow_api.json` de Legion a 3–5 props/edificios, con parámetros reducidos y `pad_factor=1.0`; registrar tiempo/VRAM/aciertos. Parametrizar el workflow en `scripts/tools/` (subida de imagen, edición de nodo `LoadImage`, perfil, descarga GLB y manifiesto) para no depender de pasos manuales.
+2. **Fase 1 (iteración):** corregir proporciones según VLM, añadir una referencia visual más limpia, medir draw calls, añadir smoke reproducible (GLB, counts, bounds, SHA-256) sin red y probar importación/render en Godot.
 3. **Fase 2:** objetos complejos/ensamblajes (muebles, puesto de mercado, tasca) con piezas y pivotes correctos cuando corresponda.
 4. **Fase 3:** edificios modulares con atlas compartido por tipología, draw calls medidos y LODs.
 5. **Fase 4:** esculturas/relieves/monumentos.
 6. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
 7. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
-8. Añadir optimización con `gltf-transform` (dedup/prune/weld/Draco/Meshopt) cuando el soporte de Godot esté verificado, y extracción/compresión de texturas en el proyecto.
+8. Texturas/optimización: extraer texturas de GLB, compresión ETC2/ASTC y S3TC/BPTC, probar Draco/Meshopt y KTX2 antes de fijar el pipeline; revisar tangentes en Godot.
