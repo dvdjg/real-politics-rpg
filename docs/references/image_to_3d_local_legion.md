@@ -55,3 +55,55 @@ Pendientes de verificar disponibilidad, estado, licencia y requisitos por el age
 3. Decidir cuándo usar image-to-3D y cuándo modelado procedural en Blender: props/edificios modulares y máquinas rígidas probables candidatos procedurales; orgánicos/esculturas/personajes complejos candidatos a image-to-3D con limpieza posterior. La ruta image-to-3D no sustituye la regla de piezas separadas/pivotes en máquinas ni el rig KayKit en personajes.
 4. Documentar comandos reproducibles, rutas de modelos (nunca versionar pesos grandes), manifiestos SHA-256, licencias y script de exportación/limpieza. Empezar por objetos sencillos y seguir el orden del briefing Blender antes de personajes.
 5. Validar con captura visible + VLM local y comparar con el storyboard; medir que no se rompe el presupuesto de assets ni el pipeline Godot. No usar servicios comerciales en nube para el resultado del repo.
+
+## Recomendaciones de Gemini aportadas por el usuario (2026-12-26)
+
+Nota: estas recomendaciones son una hipótesis de trabajo para el agente especializado, no especificaciones verificadas. El hardware indicado es RTX 5080 Laptop 16 GB VRAM, Ryzen 9 9955X3D y 64 GB RAM (la GPU ya estaba verificada; CPU/RAM deben confirmarse en Legion). El texto original de Gemini asume un motor genérico; la adaptación a nuestro caso es **Godot** y estilo **low-poly estilizado con iluminación realista**, no Unreal/Unity.
+
+### Enfoque: cadena de herramientas, no un único modelo
+
+Para juegos, encadenar **IA generativa (malla + PBR) → optimización geométrica (retopología + LODs) → rigging/animación → mecanismos/lógica**, todo orquestado desde **Blender + MCP**. No pedir a un solo modelo image-to-3D que entregue un asset game-ready completo.
+
+| Fase | Herramientas/modelos locales recomendados | Rol en el juego |
+|---|---|---|
+| **Image-to-3D + PBR** | TRELLIS / TRELLIS 2, Hunyuan3D-2, SF3D | Generar high-poly o malla base y texturas PBR (albedo, roughness, metallic, normal). |
+| **Optimización y retopología** | Blender (Decimate / Quadriflow / Remesh), Instant Meshes, MeshLab, UV automático (xatlas / Blender Smart UV) | Bajar de cientos de miles de triángulos a un presupuesto low-poly apto para tiempo real, baking de normales high→low y generación de LODs. |
+| **Rigging y animación** | UniRig / RigAnything (pesos abiertos recientes), Blender Rigify automatizado por Python/MCP; Mixamo solo referencia (ver adaptación) | Detección de articulaciones, skinning y retargeting de animaciones. |
+| **Mecanismos y piezas móviles** | Blender Python (`bpy`) + MCP, no image-to-3D puro | Separar sub-mallas, pivotes exactos, constraints, engranajes, puertas, pistones, torretas y shape keys. |
+
+### Punto crítico para juegos: optimización y mecanismos
+
+- Los modelos image-to-3D suelen producir **una sola malla orgánica fusionada**: no distinguen el marco de una puerta de la bisagra ni saben qué vértices deben deformarse en un codo.
+- **Separación por piezas:** generar piezas por separado (base, tapa, cierre) o usar Blender MCP para separar islas, aplicar cortes booleanos y asignar el **origen/pivote** en el eje de giro exacto.
+- **Mecanismos:** la cinemática (bielas, bisagras, palancas, torretas) puede apoyarse en scripts `bpy`/MCP con empties o huesos en ejes de giro, `Track To`, `Limit Rotation`, `Copy Rotation`, `IK` y drivers Python (p. ej. engranaje de 12 dientes que gira `X` y uno de 24 que gira `-X/2`). En nuestro proyecto la animación rígida definitiva corre por código GDScript en Godot; constraints/drivers de Blender sirven para autoría, validación y previsualización, no como dependencia de runtime.
+- **Pipeline de optimización game-ready automatizable en Blender MCP:**
+  1. Importar malla cruda `.glb`.
+  2. Escalar a metros reales y respetar la convención de ejes de Godot/glTF (1 m = 1 unidad; Z-up en Blender, +Y Up en glTF).
+  3. Conservar copia high-poly para bake y crear low-poly con retopología/Decimate preservando silueta.
+  4. Crear UVs sin solapamiento y hornear **Normal Map** y **Ambient Occlusion** de high a low.
+  5. Generar `LOD0`, `LOD1`, `LOD2` y malla de colisión simple (en Godot, sufijos `-col`/`-colonly`; `UCX_` es de Unreal, no aplica).
+  6. Exportar `.glb` limpio (FBX solo si una herramienta intermedia lo exige; el asset de Godot debe ser GLB).
+
+### Flujo con OpenCode/agente + Blender MCP
+
+1. **Inferencia en Legion:** levantar un servidor local ligero (ComfyUI con nodos Hunyuan3D/TRELLIS, o Modly) escuchando en `localhost`/LAN privada de Legion. No exponer fuera de la LAN. La generación puede tardar de segundos a un par de minutos según resolución y pasos de textura; medirlo.
+2. **Orquestación en Blender MCP:** el agente invoca la generación, importa la malla, ejecuta optimización/bake y aplica las reglas del proyecto (límite de triángulos, resolución de texturas, nomenclatura de huesos/colisiones, convención de ejes).
+3. **Control iterativo:** capturas de viewport (alambre/wireframe, UVs, normales y poses extremas del rig) para detectar clipping/artefactos antes de exportar al motor.
+4. **VRAM:** con 16 GB se pueden tener Blender, Godot y el backend 3D a la vez, pero vigilar que el servidor 3D descargue la VRAM al terminar si se va a probar el juego justo después; no dejar procesos GPU colgados ni bloquear ComfyUI/Ollama.
+
+### Enlaces añadidos por Gemini (verificar antes de usar)
+
+- ComfyUI (orquestación local de TRELLIS/Hunyuan3D/texturizado) — <https://github.com/comfyanonymous/ComfyUI>.
+- Hunyuan3D-2 (Tencent, pesos abiertos + texturizado) — <https://github.com/Tencent/Hunyuan3D-2>.
+- TRELLIS (Microsoft, generación 3D estructurada) — <https://github.com/microsoft/TRELLIS>.
+- Modly (escritorio open source local image-to-3D) — <https://github.com/lightningpixel/modly>.
+- Blender MCP (API y automatización de escenas/materiales/rigging) — <https://github.com/sandraschi/blender-mcp/blob/main/docs/API.md>.
+- Instant Meshes (retopología open source rápida) — <https://github.com/wjakob/instant-meshes>.
+
+### Adaptación a nuestras reglas
+
+- **Motor:** Godot 4.8. Nada de `UCX_` (Unreal) ni FBX como formato de entrega; exportar GLB.
+- **Personajes:** mantener rig humanoid KayKit + retargeting y librería compartida; **Mixamo está descartado** por licencia/offline. Evaluar UniRig/RigAnything/Rigify solo si respetan la nomenclatura KayKit o se remapean a ella.
+- **Máquinas:** piezas separadas y pivotes correctos; sin armature/keyframes para máquinas; la animación se hace por código en Godot. El modelo image-to-3D puede aportar formas, pero las piezas y ejes se corrigen en Blender.
+- **Presupuesto:** el agente debe proponer y medir presupuestos de triángulos, texturas y LODs antes de fijarlos; no asumir que la salida del modelo cabe en el juego.
+- **Calidad:** captura visible + VLM local y comparación con el storyboard; wireframe/UVs/normales y poses extremas antes de exportar.
