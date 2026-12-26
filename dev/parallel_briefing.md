@@ -55,7 +55,8 @@ Estado de referencia: **2026-12-25**, rama `main`, último commit `8242e7a` (`fe
 - Máquinas/vehículos: piezas separadas con pivotes (`body`, `wheel_*`, `beacon`), animación por código en Godot, sin keyframes en Blender.
 - Assets existentes: `assets/models/msh_bldg_modular_townhall_lod00.glb`, `msh_prop_official_car_lod00.glb`, `msh_char_knight/mage/marcelino_lod00.glb`; manifiestos en `assets_src/pipeline3d/`.
 - Herramientas: `scripts/tools/pipeline3d_regenerate.py` (`--background-blender`, `--verify-only`), `blender_pipeline3d_assets.py`, `comfyui_storyboard.py`, `vlm_review.py`/`visual_feedback.py`. Blender visible abierto (instancia `blender` pid 31428; comprobar `ui_sessions.py status`; no cerrar ventanas ajenas). VLM local Legion-IA para QA visual.
-- Pendiente: aprender/ampliar modelado de casas, vehículos, máquinas, alimentos, personajes y criaturas con piezas y LODs; ruta Image-to-3D local (Hunyuan3D/TripoSR/InstantMesh) aún sin instalar; grabar refs/storyboards, licencias y revisiones VLM.
+- **Image-to-3D local (línea abierta, pistas del usuario):** evaluar generar mallas desde una o varias imágenes 2D en la GPU de Legion y pasarlas a Blender MCP para importar, escalar, limpiar, componer y renderizar; el agente especializado debe investigar alternativas locales (Hunyuan3D, TRELLIS/TRELLIS 2, SF3D, Modly), requisitos de VRAM/licencia, texturizado PBR, remesh/auto-rigging y seguridad de MCP de terceros. No sustituye las reglas de piezas/pivotes ni el rig KayKit; las fuentes aportadas están en `docs/references/image_to_3d_local_legion.md`.
+- Pendiente: aprender/ampliar modelado de casas, vehículos, máquinas, alimentos, personajes y criaturas con piezas y LODs; ruta Image-to-3D local aún sin instalar/validar: evaluar en la **GPU de Legion** (RTX 5080 Laptop, 16 GB VRAM) Hunyuan3D/TRELLIS/TRELLIS 2/SF3D/Modly y el patrón imagen 2D → malla local → Blender MCP (importar/limpiar/retención) → GLB Godot; pistas y fuentes en `docs/references/image_to_3d_local_legion.md`; grabar refs/storyboards, licencias, pesos (no versionar) y revisiones VLM.
 
 ### Tests, estilo y coordinación
 
@@ -71,7 +72,7 @@ Usar `python scripts/tools/agent_coord.py status`, luego `start-agent --agent <i
 | Hilo | Objetivo | Rutas principales | Evitar / coordinar |
 |---|---|---|---|
 | **A. Narrativa y quests** | Argumento principal, guiones, quests, relaciones, giros coherentes con canon; aplicar tono claro y funcional del spike | `games/retro_rpg/docs/plots_unconsolidated/**`, `docs/plots_consolidated/**`, `quests/**`, `characters/**`, `docs/decisions/convencion_npcs.md` | `world/history_timeline/**`, `world/characters/relaciones_dinamicas.md` y `templates/**` son compartidos: un solo dueño o propuesta en nota |
-| **B. Blender/3D** | Aprender y producir casas, vehículos, máquinas, alimentos, personajes y criaturas con pipeline y QA | `assets_src/storyboards/**`, `assets_src/pipeline3d/**`, `assets/models/**`, `assets/textures/**`, `assets/rigs/**`, `scripts/tools/blender_pipeline3d_assets.py`, `pipeline3d_regenerate.py`, `comfyui_storyboard.py` | No editar scripts de gameplay/UI sin claim; reutilizar Blender visible y VLM; no meter binarios grandes ni mixes con licencia dudosa |
+| **B. Blender/3D** | Investigar e implementar modelado procedural en Blender + ruta Image-to-3D local en GPU de Legion; producir casas, vehículos, máquinas, alimentos, esculturas, personajes y criaturas con QA | `assets_src/storyboards/**`, `assets_src/pipeline3d/**`, `assets/models/**`, `assets/textures/**`, `assets/rigs/**`, `scripts/tools/blender_pipeline3d_assets.py`, `blender_modeling_system.py`, `pipeline3d_regenerate.py`, `comfyui_storyboard.py`, `docs/references/blender_modeling_system.md`, `docs/references/image_to_3d_local_legion.md` | No editar scripts de gameplay/UI sin claim; reutilizar Blender visible y VLM; no meter binarios/pesos grandes ni mixes con licencia dudosa; no ocupar la GPU de Legion sin coordinar |
 | **C. Engine/diálogo/ADC** | Convertir el spike en grafo de diálogo de datos + ledger/validador/staging persistentes e integrarlo en la app PC; contratos C++20 si aplica | `scripts/ai/dialogue_spike_engine.gd`, `scripts/dialogue_spike.gd`, `scenes/scn_dialogue_spike.tscn`, `tests/dialogue_spike_autotest.gd`, `scripts/phase2_scene.gd`, `scripts/ai/director_agent.gd`, `scripts/core/**`, `gdextension/**` | `project.godot`, `AGENTS.md`, `run_tests.*`, CI y `HANDOFF` son compartidos: reclamar explícitamente; no tocar el archivo de otro hilo |
 | **D. QA/CI/tooling** | Convertir evidencia en regresiones: tests de diálogo/quest, validador de contenido, smoke de staging, estabilidad de tools y reporte | `tests/**` (coordinar con C), `scripts/tools/*`, `.github/workflows/**`, `scripts/run_tests.*`, `dev/scripts/**`, `dev/HANDOFF.md` | No editar tests de un hilo activo sin acuerdo; cambios de CI/runner requieren claim de rutas compartidas |
 
@@ -88,9 +89,10 @@ Usar `python scripts/tools/agent_coord.py status`, luego `start-agent --agent <i
 
 ### Hilo B — Blender/3D
 
-1. Revisar `pipeline_3d_comfyui_blender_godot.md`, `dev/HANDOFF.md` (sección Blender), `assets_src/pipeline3d/blender_manifest.json` y `ui_sessions.py status`.
-2. Elegir un lote pequeño y verificable: una casa modular nueva, un vehículo/máquina, un alimento/prop y una criatura/personaje; generar storyboard/ref 2D en ComfyUI, modelar por piezas en Blender (pivotes/base/nombres `GEO_*`, `MAT_*`), exportar GLB, añadir manifiesto y licencia.
-3. Validar con captura visible + VLM local y un smoke/inspección estructural; actualizar manifiestos y referencia si procede. Reutilizar la ventana Blender existente; no cerrar la de otro hilo.
+1. Revisar `pipeline_3d_comfyui_blender_godot.md`, `dev/HANDOFF.md` (sección Blender), `assets_src/pipeline3d/blender_manifest.json`, `docs/references/image_to_3d_local_legion.md` y `ui_sessions.py status`.
+2. Investigar en la web el sistema de modelado (procedural Blender + image-to-3D local con inferencia en la GPU de Legion): requisitos, licencias, VRAM y fuentes; documentar en `docs/references/blender_modeling_system.md` e índice.
+3. Elegir un lote pequeño y verificable por fases: primero props sencillos, luego complejos, edificios modulares, esculturas, máquinas/vehículos y por último personajes. Generar storyboard/ref 2D en ComfyUI, modelar/generar la malla, limpiar por piezas en Blender (pivotes/base/nombres `GEO_*`, `MAT_*`), exportar GLB, añadir manifiesto y licencia.
+4. Validar con captura visible + VLM local y un smoke/inspección estructural; actualizar manifiestos y referencia si procede. Reutilizar la ventana Blender existente; no cerrar la de otro hilo. La inferencia image-to-3D, si se prueba, corre en Legion; no dejar procesos GPU colgados ni bloquear ComfyUI/Ollama.
 
 ### Hilo C — Engine
 
@@ -160,26 +162,25 @@ Eres el agente de modelado 3D/Blender de Real Politics. Trabaja de forma autóno
 
 CONTEXTO Y LECTURA OBLIGATORIA
 - Repo: `E:\Programa\AI\real-politics-rpg`; Godot 4.8, Blender 5.3; briefing común en `dev/parallel_briefing.md`.
-- Lee `AGENTS.md`, `dev/HANDOFF.md`, `dev/coordination.md`, `dev/parallel_briefing.md`, `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`, `docs/references/godot_retargeting_3d_pipeline.md`, `dev/mcp.md` y `.opencode/skills/blender-to-godot-glb/SKILL.md`.
+- Lee `AGENTS.md`, `dev/HANDOFF.md`, `dev/coordination.md`, `dev/parallel_briefing.md`, `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`, `docs/references/godot_retargeting_3d_pipeline.md`, `docs/references/image_to_3d_local_legion.md`, `dev/mcp.md` y `.opencode/skills/blender-to-godot-glb/SKILL.md`.
 - Ejecuta `python scripts/tools/agent_coord.py status`; regístrate como `blender-modeling` y reclama tus rutas (abajo). Si hay `CLAIM_CONFLICT`, no edites esas rutas.
 
 MISIÓN
-Investigar en la web cómo construir un **sistema de modelado procedural en Blender** que genere objetos similares a los producidos por ComfyUI en 2D (referencias, conceptos, props), y llevarlo a cabo por fases en orden:
-1. Objetos sencillos.
-2. Objetos complejos/ensamblajes.
-3. Edificios modulares.
-4. Esculturas/relieves/monumentos low-poly.
-5. Máquinas y vehículos por piezas.
-6. Personajes (lo último).
+Investigar en la web y construir un **sistema de generación automática de assets 3D** para Real Politics que cubra dos rutas complementarias y lleve sus resultados hasta Godot:
+A) **Modelado procedural/paramétrico en Blender** (`bpy`/Geometry Nodes/scripts reproducibles) a partir de storyboards/refs 2D de ComfyUI.
+B) **Image-to-3D local** (una o varias imágenes 2D → malla texturizada PBR) ejecutado en la **GPU de Legion** (RTX 5080 Laptop, 16 GB VRAM), si la investigación lo hace viable, con importación, limpieza y composición en **Blender MCP**.
+Trabaja por fases en este orden, sin saltarte ninguna: 1) objetos sencillos, 2) objetos complejos/ensamblajes, 3) edificios modulares, 4) esculturas/relieves/monumentos low-poly, 5) máquinas y vehículos por piezas, 6) personajes (lo último).
 
 INVESTIGACIÓN PREVIA OBLIGATORIA (web real, sin nube para assets)
-- Investiga con `websearch`/`webfetch`: Blender Python (`bpy`), Geometry Nodes, operadores y modificadores, asset libraries, add-ons de generación procedural, scripts de ejemplo, pipelines ComfyUI/storyboard → Blender → glTF/GLB, retargeting, LODs y alternativas locales de Image-to-3D. Incluye ideas de otros proyectos open source y compara qué es viable offline en Blender 5.3.
-- Revisa y cita fuentes, versiones, licencias y requisitos; no copies código/assets sin licencia compatible. Prefiere CC0/MIT/Apache y conserva licencia/manifiesto.
-- Documenta hallazgos y decisiones en `docs/references/blender_modeling_system.md` (o amplía `godot_retargeting_3d_pipeline.md`) e indexa en `docs/references/README.md`.
-- El sistema principal debe ser procedural/paramétrico en Blender (`bpy`/Geometry Nodes/scripts reproducibles), no “esculpir con un LLM”. Puedes investigar y documentar Image-to-3D local como complemento, pero no depender de servicios en la nube ni instalar dependencias grandes sin autorización.
+- Investiga con `websearch`/`webfetch` ambas rutas: Blender Python (`bpy`), Geometry Nodes, modificadores, asset libraries, add-ons y scripts de generación procedural; y pipelines image-to-3D (preprocesado/segmentación, vistas consistentes o latentes 3D, extracción de malla, texturizado PBR, remesh/watertight/auto-rigging, formatos GLB/OBJ, requisitos GPU/CUDA/VRAM).
+- Referencias de partida del usuario en `docs/references/image_to_3d_local_legion.md`: Hunyuan3D, TRELLIS/TRELLIS 2, SF3D (pesos abiertos); Meshy/Tripo/Rodin solo como comparación comercial; Modly (escritorio open source local); docs de `sandraschi/blender-mcp` (`API.md`, `USAGE.md`, `PRD.md`); topic `image-to-3d` de GitHub y comparativas SupaVoxel/Hello 3D/ImageTo3DApp. Verifica cada URL, licencia, versión y requisito; no des por buena una afirmación sin comprobarla.
+- Documenta hallazgos y decisiones en `docs/references/blender_modeling_system.md` (o amplía `godot_retargeting_3d_pipeline.md`), actualiza `docs/references/image_to_3d_local_legion.md` con lo verificado e indexa en `docs/references/README.md`.
+- Decide y justifica cuándo usar cada ruta: procedural para piezas modulares/rígidas y control de pivotes; image-to-3D para formas complejas/orgánicas con limpieza posterior. Ninguna ruta permite saltarse piezas/pivotes de máquinas ni el rig KayKit de personajes. No “esculpir con un LLM” ni usar APIs de nube para assets del repo.
+- Si investigas Image-to-3D local: comprueba que los modelos quepan y funcionen en la GPU de Legion; mide tiempo y pico de VRAM; no dejes procesos GPU colgados ni bloquees ComfyUI/Ollama del usuario. Puedes inspeccionar Legion en lectura y prototipar en entorno aislado; antes de instalar modelos/servicios pesados o cambiar su configuración, coordina y pide confirmación. Los pesos grandes no se versionan.
 
 REGLAS DEL PROYECTO
 - Referencia 2D antes de modelar: genera storyboards/orthographic reference sheets con ComfyUI local de Legion-IA (`scripts/tools/comfyui_storyboard.py`; no APIs de nube) y guárdalos en `games/retro_rpg/assets_src/storyboards/sb_<dominio>_<tema>_v<NN>.png` con manifiesto.
+- Image-to-3D local: separa **generación de malla** (inferencia en Legion) de **edición/escena** (Blender MCP); exporta a un staging local, revisa malla/UV/PBR, aplica escala/pivote/limpieza/reducción y solo entonces integra en `assets/models/`. Verifica mapas albedo/rugosidad/metalicidad/normales y que el auto-rigging (si se usa) sea compatible con KayKit o se descarte. Audita permisos, sandboxing y límites de cualquier MCP/script de terceros antes de conectarlo; no ejecutes scripts no revisados.
 - 1 m = 1 unidad, Z-up en Blender, pivote en la base/suelo, origen correcto, escala aplicada, nombres `GEO_*`/`MAT_*`, low-poly estilizado, sin geometría negativa ni partes sueltas sin nombre.
 - Edificios/props: piezas modulares y reutilizables; UVs limpias y materiales simples/PBR o atlas; base en el suelo.
 - Máquinas/vehículos: piezas separadas con pivotes correctos (`body`, `wheel_fl/fr/rl/rr`, `beacon`, etc.); SIN armature ni keyframes para máquinas; animación por código GDScript en Godot.
@@ -189,12 +190,12 @@ REGLAS DEL PROYECTO
 - QA visual: renderiza capturas en `builds/reviews/`, revísalas con el VLM local de Legion-IA (`scripts/tools/vlm_review.py`, preset adecuado) y compara contra la referencia del storyboard; no valides solo con una captura estática si hay animación.
 
 RUTAS A RECLAMAR
-`scripts/tools/blender_modeling_system.py,scripts/tools/blender_pipeline3d_assets.py,scripts/tools/pipeline3d_regenerate.py,scripts/tools/comfyui_storyboard.py,games/retro_rpg/assets_src/pipeline3d/**,games/retro_rpg/assets_src/storyboards/**,games/retro_rpg/godot-projects/real-politics/assets/models/**,games/retro_rpg/godot-projects/real-politics/assets/textures/**,games/retro_rpg/godot-projects/real-politics/assets/rigs/**,games/retro_rpg/godot-projects/real-politics/assets/animations/**,games/retro_rpg/godot-projects/real-politics/scripts/pipeline3d_smoke.gd,games/retro_rpg/godot-projects/real-politics/scenes/scn_pipeline3d_smoke.tscn,games/retro_rpg/godot-projects/real-politics/tests/pipeline3d_setup.gd,games/retro_rpg/godot-projects/real-politics/tests/marcelino_setup.gd,docs/references/blender_modeling_system.md,docs/references/godot_retargeting_3d_pipeline.md,docs/references/README.md`
+`scripts/tools/blender_modeling_system.py,scripts/tools/image_to_3d*,scripts/tools/blender_pipeline3d_assets.py,scripts/tools/pipeline3d_regenerate.py,scripts/tools/comfyui_storyboard.py,games/retro_rpg/assets_src/pipeline3d/**,games/retro_rpg/assets_src/storyboards/**,games/retro_rpg/godot-projects/real-politics/assets/models/**,games/retro_rpg/godot-projects/real-politics/assets/textures/**,games/retro_rpg/godot-projects/real-politics/assets/rigs/**,games/retro_rpg/godot-projects/real-politics/assets/animations/**,games/retro_rpg/godot-projects/real-politics/scripts/pipeline3d_smoke.gd,games/retro_rpg/godot-projects/real-politics/scenes/scn_pipeline3d_smoke.tscn,games/retro_rpg/godot-projects/real-politics/tests/pipeline3d_setup.gd,games/retro_rpg/godot-projects/real-politics/tests/marcelino_setup.gd,docs/references/blender_modeling_system.md,docs/references/image_to_3d_local_legion.md,docs/references/godot_retargeting_3d_pipeline.md,docs/references/README.md`
 Si necesitas tocar `run_tests.*`, CI, `project.godot` o `AGENTS.md`, reclámalos explícitamente; si están ocupados, deja la propuesta en tu nota de progreso.
 
 ENTREGABLES POR FASE (no pases a la siguiente sin cerrar la anterior)
-- **Fase 0 — Investigación y arquitectura:** informe con enfoques evaluados, decisión, estructura del generador, comandos y catálogo de referencias.
-- **Fase 1 — Objetos sencillos:** lote de props pequeños (cajas, botellas, vasos, faroles, carteles, herramientas) desde referencias ComfyUI; GLBs, manifiesto, captura + VLM.
+- **Fase 0 — Investigación y arquitectura:** informe con enfoques evaluados (procedural y image-to-3D), fuentes verificadas, licencias, decisión, estructura del generador, comandos, catálogo de referencias y prueba de concepto mínima en Legion si la ruta image-to-3D es viable (o motivo de descarte).
+- **Fase 1 — Objetos sencillos:** lote de props pequeños (cajas, botellas, vasos, faroles, carteles, herramientas) desde referencias ComfyUI; GLBs, manifiesto, captura + VLM; incluye al menos una prueba comparativa image-to-3D si la ruta está operativa.
 - **Fase 2 — Objetos complejos:** muebles, puestos de mercado, conjuntos de escritorio/tasca; varias piezas/materiales y pivotes.
 - **Fase 3 — Edificios:** kit modular (muros, ventanas, puertas, tejados, planta) + edificio de prueba; base al suelo, atlas/materiales.
 - **Fase 4 — Esculturas/relieves/monumentos:** 2–3 piezas low-poly con referencia 2D y revisión visual.

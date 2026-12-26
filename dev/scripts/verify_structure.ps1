@@ -40,6 +40,7 @@ $required = @(
   "docs\tools\README.md",
   "docs\references\README.md",
   "docs\references\legion_ia\24-acceso-ia-lan.md",
+  "docs\references\image_to_3d_local_legion.md",
   "scripts\tools\blender_phase1_assets.py",
   "scripts\tools\comfyui_phase1_assets.py",
   "scripts\tools\phase1_regenerate.py",

@@ -67,6 +67,7 @@ Implementada la quest conversacional «El acta fuera de sitio» en `scripts/ai/d
 - Recurso documentado tras leer `\\LEGION\Legion-IA` (2026-12-24): ComfyUI `http://legion:8000` / `http://192.168.1.136:8000` y Ollama `http://legion:11434`; guía completa en `dev/legion_ia.md` y en `\\LEGION\Legion-IA\24-acceso-ia-lan.md`.
 - Verificado en vivo: HTTP 200 en `/system_stats` (ComfyUI 0.42.0, RTX 5080 Laptop 16 GB VRAM) y cola vacía. Se puede usar para imágenes 2D de prueba (conceptos, sprites provisionales, retratos, UI) cuando se necesite, sin exponer la API fuera de la LAN ni asumir que hay autenticación.
 - No se ha generado ninguna imagen para el juego todavía.
+- **Image-to-3D local (línea abierta, no instalada):** evaluar generar mallas desde imágenes 2D con inferencia en la GPU de Legion y pasar el `.glb`/`.obj` a Blender MCP para limpieza/escena/exportación; candidatos iniciales Hunyuan3D, TRELLIS/TRELLIS 2, SF3D y Modly. Pistas, fuentes y cautelas en `docs/references/image_to_3d_local_legion.md`; el agente de modelado debe verificar licencias/VRAM y no usar APIs de nube para assets del repo.
 
 ## Guía de estilo y contratos (2026-12-24)
 
