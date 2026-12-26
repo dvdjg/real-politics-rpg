@@ -9,6 +9,8 @@ del storyboard `sb_props_tasca_muebles_v01.png`.
 Fase 3 (`--phase buildings`): edificio modular `eurotown` con atlas compartido
 de 512 px (12 celdas), tres niveles de detalle LOD0/LOD1/LOD2 y gabletes
 laterales cerrados; referencia `sb_bldg_euro_townhouse_v01.png`.
+Fase 4 (`--phase sculptures`): busto de alcalde y obelisco memorial procedurales;
+referencia `sb_sculpt_civic_monuments_v01.png`.
 Exporta un GLB por prop/LOD, actualiza un manifiesto con hashes y genera una
 captura de revisión.
 
@@ -19,6 +21,8 @@ Uso dentro de Blender:
     --python scripts/tools/blender_modeling_system.py -- --phase complex
   blender --background --factory-startup --python-exit-code 1 \
     --python scripts/tools/blender_modeling_system.py -- --phase buildings
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase sculptures
 """
 from __future__ import annotations
 
@@ -51,17 +55,19 @@ STORYBOARD_FILE = "sb_props_simple_mercado_v01.png"
 COMPLEX_STORYBOARD_FILE = "sb_props_market_stall_v01.png"
 FURNITURE_STORYBOARD_FILE = "sb_props_tasca_muebles_v01.png"
 BUILDING_STORYBOARD_FILE = "sb_bldg_euro_townhouse_v01.png"
+SCULPTURE_STORYBOARD_FILE = "sb_sculpt_civic_monuments_v01.png"
 EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
 BUILDING_STAGE = "buildings"
+SCULPTURE_STAGE = "sculptures"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex", "buildings"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -132,6 +138,17 @@ def add_torus(name: str, major_radius: float, minor_radius: float, location: tup
     bpy.ops.mesh.primitive_torus_add(major_radius=major_radius, minor_radius=minor_radius, major_segments=major_segments, minor_segments=minor_segments, location=location, rotation=rotation)
     obj = bpy.context.active_object
     return finish_part(obj, name, mat, collection, parent, 0.0)
+
+
+def add_uv_sphere(name: str, radius: float, location: tuple[float, float, float], mat: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, scale: tuple[float, float, float] = (1.0, 1.0, 1.0), segments: int = 16, ring_count: int = 8) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=ring_count, radius=radius, location=location)
+    obj = bpy.context.active_object
+    obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj = finish_part(obj, name, mat, collection, parent, 0.0)
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    return obj
 
 
 def new_prop_root(name: str, collection: bpy.types.Collection) -> bpy.types.Object:
@@ -675,6 +692,57 @@ def build_euro_townhouse(detail: int, atlas_material: bpy.types.Material, collec
     return root, parts
 
 
+def build_bust_mayor(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Sculpt_BustMayor", collection)
+    parts: list[bpy.types.Object] = []
+    stone, stone_dark = mats["stone"], mats["stone_dark"]
+    bronze, bronze_dark, gold = mats["bronze"], mats["bronze_dark"], mats["gold"]
+    parts.append(add_box("GEO_Bust_Base", (0.84, 0.84, 0.14), (0.0, 0.0, 0.07), stone_dark, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Bust_BaseStep", (0.70, 0.70, 0.10), (0.0, 0.0, 0.19), stone, collection, root, bevel=0.012))
+    parts.append(add_box("GEO_Bust_Pedestal", (0.54, 0.54, 0.80), (0.0, 0.0, 0.64), stone, collection, root, bevel=0.012))
+    for index_x, x in enumerate((-0.24, 0.24)):
+        for index_y, y in enumerate((-0.24, 0.24)):
+            parts.append(add_box(f"GEO_Bust_Pilaster_{index_x + 1}{index_y + 1}", (0.07, 0.07, 0.78), (x, y, 0.64), stone_dark, collection, root, bevel=0.008))
+    parts.append(add_box("GEO_Bust_Cap", (0.70, 0.70, 0.10), (0.0, 0.0, 1.09), stone, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Bust_Top", (0.60, 0.60, 0.06), (0.0, 0.0, 1.17), stone_dark, collection, root, bevel=0.010))
+    parts.append(add_box("GEO_Bust_FrontPanel", (0.32, 0.03, 0.54), (0.0, -0.286, 0.64), stone_dark, collection, root, bevel=0.008))
+    for index_z, z in enumerate((0.78, 0.50)):
+        parts.append(add_torus(f"GEO_Bust_Scroll_{index_z + 1}", 0.075, 0.018, (0.0, -0.310, z), stone, collection, root, rotation=(math.radians(90.0), 0.0, 0.0), major_segments=18, minor_segments=6))
+    parts.append(add_cylinder("GEO_Bust_Socle", 0.26, 0.08, (0.0, 0.0, 1.24), bronze, collection, root, vertices=20, bevel=0.012))
+    parts.append(add_uv_sphere("GEO_Bust_Chest", 0.34, (0.0, 0.0, 1.47), bronze, collection, root, scale=(1.0, 0.55, 0.62)))
+    parts.append(add_cone("GEO_Bust_Collar", 0.17, 0.11, 0.13, (0.0, 0.0, 1.69), bronze, collection, root, vertices=16, bevel=0.008))
+    parts.append(add_cylinder("GEO_Bust_Neck", 0.075, 0.17, (0.0, 0.0, 1.77), bronze, collection, root, vertices=14, bevel=0.010))
+    parts.append(add_box("GEO_Bust_Tie", (0.06, 0.035, 0.22), (0.0, -0.172, 1.52), bronze_dark, collection, root, bevel=0.006))
+    parts.append(add_cylinder("GEO_Bust_Medal", 0.052, 0.028, (0.10, -0.196, 1.50), gold, collection, root, vertices=16, rotation=(math.radians(90.0), 0.0, 0.0), bevel=0.005))
+    parts.append(add_uv_sphere("GEO_Bust_Head", 0.17, (0.0, 0.0, 1.92), bronze, collection, root, scale=(0.95, 0.92, 1.08), segments=20, ring_count=10))
+    for index, x in enumerate((-0.16, 0.16)):
+        parts.append(add_uv_sphere(f"GEO_Bust_Ear_{index + 1}", 0.040, (x, 0.0, 1.92), bronze, collection, root, scale=(0.55, 0.80, 1.0), segments=12, ring_count=6))
+    parts.append(add_uv_sphere("GEO_Bust_Nose", 0.052, (0.0, -0.158, 1.90), bronze, collection, root, scale=(0.85, 1.20, 0.95), segments=14, ring_count=7))
+    for index, x in enumerate((-0.07, 0.07)):
+        parts.append(add_uv_sphere(f"GEO_Bust_Brow_{index + 1}", 0.045, (x, -0.145, 1.988), bronze, collection, root, scale=(1.25, 0.55, 0.45), segments=12, ring_count=6))
+        parts.append(add_uv_sphere(f"GEO_Bust_Eye_{index + 1}", 0.026, (x * 0.88, -0.148, 1.952), bronze_dark, collection, root, scale=(1.0, 0.55, 0.68), segments=10, ring_count=5))
+        parts.append(add_uv_sphere(f"GEO_Bust_Moustache_{index + 1}", 0.062, (x * 0.93, -0.158, 1.842), bronze, collection, root, scale=(1.35, 0.55, 0.50), segments=12, ring_count=6))
+    parts.append(add_uv_sphere("GEO_Bust_Hair", 0.18, (0.0, 0.02, 2.035), bronze, collection, root, scale=(1.0, 0.93, 0.55), segments=18, ring_count=9))
+    return root, parts
+
+
+def build_obelisk_memorial(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Sculpt_ObeliskMemorial", collection)
+    parts: list[bpy.types.Object] = []
+    stone, stone_dark, bronze, bronze_dark = mats["stone"], mats["stone_dark"], mats["bronze"], mats["bronze_dark"]
+    parts.append(add_box("GEO_Obelisk_StepBottom", (1.15, 1.15, 0.16), (0.0, 0.0, 0.08), stone_dark, collection, root, bevel=0.016))
+    parts.append(add_box("GEO_Obelisk_StepMiddle", (0.95, 0.95, 0.16), (0.0, 0.0, 0.24), stone, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Obelisk_StepTop", (0.75, 0.75, 0.18), (0.0, 0.0, 0.41), stone_dark, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Obelisk_Pedestal", (0.62, 0.62, 0.45), (0.0, 0.0, 0.725), stone, collection, root, bevel=0.014))
+    parts.append(add_box("GEO_Obelisk_PedestalCap", (0.72, 0.72, 0.08), (0.0, 0.0, 0.99), stone_dark, collection, root, bevel=0.012))
+    parts.append(add_box("GEO_Obelisk_Plaque", (0.42, 0.035, 0.25), (0.0, -0.326, 0.725), bronze, collection, root, bevel=0.008))
+    parts.append(add_torus("GEO_Obelisk_Wreath", 0.125, 0.022, (0.0, -0.352, 0.725), bronze_dark, collection, root, rotation=(math.radians(90.0), 0.0, 0.0), major_segments=20, minor_segments=6))
+    parts.append(add_box("GEO_Obelisk_ShaftBase", (0.52, 0.52, 0.07), (0.0, 0.0, 1.065), stone_dark, collection, root, bevel=0.010))
+    parts.append(add_cone("GEO_Obelisk_Shaft", 0.22, 0.11, 2.70, (0.0, 0.0, 2.45), stone, collection, root, vertices=4, rotation=(0.0, 0.0, math.radians(45.0)), bevel=0.025))
+    parts.append(add_cone("GEO_Obelisk_Pyramidion", 0.13, 0.0, 0.36, (0.0, 0.0, 3.98), bronze, collection, root, vertices=4, rotation=(0.0, 0.0, math.radians(45.0)), bevel=0.012))
+    return root, parts
+
+
 def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float, color_type: str = "MATERIAL") -> bool:
     setup_preview(collection)
     scene = bpy.context.scene
@@ -826,6 +894,75 @@ def build_buildings(output_dir: Path, manifest_path: Path, preview_path: Path, s
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_sculptures(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Sculptures")
+    mats = build_materials()
+    mats["stone"] = material("MAT_Sculpt_Stone", (0.30, 0.29, 0.27, 1.0), 0.90)
+    mats["stone_dark"] = material("MAT_Sculpt_Stone_Dark", (0.13, 0.13, 0.12, 1.0), 0.92)
+    mats["bronze"] = material("MAT_Sculpt_Bronze", (0.12, 0.065, 0.022, 1.0), 0.46, 0.80)
+    mats["bronze_dark"] = material("MAT_Sculpt_Bronze_Dark", (0.04, 0.02, 0.007, 1.0), 0.52, 0.75)
+    mats["gold"] = material("MAT_Sculpt_Gold", (0.42, 0.27, 0.06, 1.0), 0.32, 0.90)
+    entries: list[dict] = []
+    sculpture_assets = (
+        ("msh_sculpt_bust_mayor_lod00.glb", "GEO_Sculpt_BustMayor", build_bust_mayor, (-0.75, 0.0, 0.0)),
+        ("msh_sculpt_obelisk_memorial_lod00.glb", "GEO_Sculpt_ObeliskMemorial", build_obelisk_memorial, (0.75, 0.0, 0.0)),
+    )
+    for filename, root_name, builder, preview_position in sculpture_assets:
+        root, source_parts = builder(mats, collection)
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        low, high = mesh_bounds(source_parts)
+        triangles = triangle_count(source_parts)
+        source_names = [obj.name for obj in source_parts]
+        materials = sorted({mat.name for obj in source_parts for mat in obj.data.materials if mat is not None})
+        merged = merge_static_parts(f"{root_name}_Mesh", source_parts)
+        parts = [merged]
+        output = output_dir / filename
+        base.export_selected([root, *parts], output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": root_name,
+            "file": filename,
+            "phase": SCULPTURE_STAGE,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": len(parts),
+            "source_parts": source_names,
+            "materials": materials,
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0",
+            "root": root_name,
+            "parts": [obj.name for obj in parts],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{SCULPTURE_STORYBOARD_FILE}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+        root.location = preview_position
+        bpy.context.view_layer.update()
+
+    preview_ok = False
+    if not skip_preview and entries:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 2.0)), 5.8)
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": SCULPTURE_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{SCULPTURE_STORYBOARD_FILE}"],
+        "style": "mid-poly caricaturizado; escultura/monumento estático fusionado; pivote base z=0; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, SCULPTURE_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def main() -> int:
     args = parse_args()
     for attribute in ("output_dir", "manifest", "preview"):
@@ -838,6 +975,9 @@ def main() -> int:
     elif args.phase == "buildings":
         result = build_buildings(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = BUILDING_STAGE
+    elif args.phase == "sculptures":
+        result = build_sculptures(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = SCULPTURE_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE

@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos), image-to-3D local (TRELLIS.2) con 4 props y QA PBR/Godot, fase 2 (puesto, mesa y estantería) y fase 3 (edificio modular eurotown con atlas y LOD0/1/2)**; fase 4–6 pendientes.
+Fecha: 2026-12-26. Estado: **fases 0–4 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs y 2 esculturas/monumentos (busto y obelisco); fase 5 (máquinas/vehículos) y 6 (personajes) pendientes.
 
 ## Decisiones provisionales
 
@@ -65,12 +65,22 @@ Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos)
 - **QA PBR y draw calls:** `asset_review.gd`/`scn_asset_review.tscn` renderiza los 11 assets (8 props + 3 LODs) y mide draw calls incrementales por asset: **2 draw calls incrementales por LOD** en la escena de revisión (1 primitiva / 1 material; el contador de Godot incluye el pase de sombra/estado de la escena). Capturas en `builds/reviews/pbr_individual/pbr_bldg_euro_lod0{0,1,2}.png` y preview conjunta en `modeling_buildings_preview.png` (ignorados).
 - **Correcciones QA aplicadas:** se cerraron los gabletes laterales del tejado (antes se veía el interior del ático desde un lateral), se corrigió la orientación del tejado de la buhardilla y se ajustó el atlas/paleta para distinguir ladrillo, teja y muros. VLM sobre LOD0: reconoce estructura, materiales y proporciones; no ve agujeros ni texturas rotas; sus quejas de detalle (tejado “plano”, ladrillo uniforme) son propias de un mid-poly con atlas 512 y no se persiguen más.
 
+## Fase 4 implementada: esculturas y monumentos
+
+- Añadida la fase `--phase sculptures` con storyboard `sb_sculpt_civic_monuments_v01.png`; dos piezas procedurales mid-poly caricaturizadas:
+  - **Busto de alcalde** (`msh_sculpt_bust_mayor_lod00.glb`, `GEO_Sculpt_BustMayor`): pedestal de piedra escalonado con pilastras y relieve de dos aros, busto de bronce con cabeza, nariz grande, cejas, ojos oscuros, bigote y pelo, corbata y medalla dorada. **4.316 tris**, 29 piezas fuente, 5 materiales (`MAT_Sculpt_Bronze`, `MAT_Sculpt_Bronze_Dark`, `MAT_Sculpt_Gold`, `MAT_Sculpt_Stone`, `MAT_Sculpt_Stone_Dark`), ~215 KB, bounds 0,84 × 0,84 × 2,13 m.
+  - **Obelisco memorial** (`msh_sculpt_obelisk_memorial_lod00.glb`, `GEO_Sculpt_ObeliskMemorial`): base escalonada, pedestal con placa de bronce y corona/aro, fuste piramidal de 4 caras y pyramidion de bronce. **1.174 tris**, 10 piezas, 4 materiales, ~82 KB, bounds 1,15 × 1,15 × 4,13 m.
+- Ambos con base z=0, root en el origen, `gltf-transform validate` limpio e importación Godot sin errores; manifiesto en `modeling_manifest.json` (`phases.sculptures`).
+- **QA:** preview Workbench `builds/reviews/modeling_sculptures_preview.png`; PBR individuales en `builds/reviews/pbr_individual/pbr_sculpt_*.png` con `asset_review.gd` (ya 13 assets). VLM comparó el render con el storyboard: reconoce ambos monumentos y estructura; pidió más expresión y detalles. Se añadieron ojos oscuros y se ajustó la paleta (piedra más sobria, bronce más oscuro y oro para la medalla); las diferencias restantes (vetas de mármol, placa grabada, ropa tallada) son detalle artístico no bloqueante para el objetivo game-ready. Sin problemas de escala: el busto mide 2,13 m con pedestal y el obelisco 4,13 m.
+
 ## Cómo se ejecutan las fases actuales
 
 ```text
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase simple
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase complex --preview builds/reviews/modeling_complex_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase buildings --preview builds/reviews/modeling_buildings_preview.png
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase sculptures --preview builds/reviews/modeling_sculptures_preview.png
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_sculpt_bust_mayor_lod00.glb
 gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_bldg_euro_townhouse_lod00.glb
 python scripts/tools/normalize_godot_glb_imports.py
 ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_asset_review.tscn
@@ -90,8 +100,8 @@ ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-polit
 
 ## Próximos pasos
 
-1. **Fase 4 (siguiente):** esculturas/relieves/monumentos procedurales o con image-to-3D + limpieza; empezar por un busto/estatua o relieve para plaza y un hito conmemorativo.
-2. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
-3. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
+1. **Fase 5 (siguiente):** máquinas/vehículos por piezas con pivotes en ejes reales (sin keyframes); evaluar `.tscn`/`.tres` y `Joint3D` en Godot para mecanismos físicos y animación por código.
+2. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
+3. **Cierre fase 4/QA:** si hace falta, un relieve con relieve tallado o una escultura con image-to-3D + limpieza; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 4. **Cierre fase 2/3:** si hace falta, segunda tipología de edificio usando el mismo atlas `eurotown` o un kit de módulos exportables, una pieza con pivote (puerta/estante móvil) y decidir si los LODs se configuran con `visibility_range` en escena; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
 5. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.

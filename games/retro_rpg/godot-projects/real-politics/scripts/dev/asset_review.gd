@@ -12,6 +12,8 @@ const REVIEW_ASSETS := [
 	{"id": "bldg_euro_lod00", "path": "res://assets/models/msh_bldg_euro_townhouse_lod00.glb"},
 	{"id": "bldg_euro_lod01", "path": "res://assets/models/msh_bldg_euro_townhouse_lod01.glb"},
 	{"id": "bldg_euro_lod02", "path": "res://assets/models/msh_bldg_euro_townhouse_lod02.glb"},
+	{"id": "sculpt_bust_mayor", "path": "res://assets/models/msh_sculpt_bust_mayor_lod00.glb"},
+	{"id": "sculpt_obelisk_memorial", "path": "res://assets/models/msh_sculpt_obelisk_memorial_lod00.glb"},
 ]
 const CAMERA_DIRECTION := Vector3(0.8, 0.45, 1.0)
 const CAMERA_FOV := 30.0
