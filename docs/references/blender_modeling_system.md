@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos), image-to-3D local (TRELLIS.2) con 4 props y QA PBR/Godot, y fase 2 con 3 objetos complejos (puesto de mercado, mesa de tasca y estantería)**; resto de fase 2, 3–6 pendientes.
+Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos), image-to-3D local (TRELLIS.2) con 4 props y QA PBR/Godot, fase 2 (puesto, mesa y estantería) y fase 3 (edificio modular eurotown con atlas y LOD0/1/2)**; fase 4–6 pendientes.
 
 ## Decisiones provisionales
 
@@ -48,13 +48,32 @@ Fecha: 2026-12-26. Estado: **fase 0 (investigación), fase 1 (5 props sencillos)
 - QA: `builds/reviews/modeling_complex_preview.png` + previews PBR individuales de Godot (`asset_review.gd`/`scn_asset_review.tscn`). Tras revisar los PBR se oscurecieron/ajustaron los materiales procedurales (madera cálida más rica, metal oscuro, rojo/crema del toldo) para acercarlos a los storyboards; también se corrigió el conteo real del puesto (3.996 tris, no 7.992: 7.992 son vértices). El VLM sobre Workbench exageró diferencias de proporción/color; en PBR Godot los tres se leen correctamente.
 - **Ajuste QA de importación:** `scripts/tools/normalize_godot_glb_imports.py` normaliza `gltf/embedded_image_handling=2` en los `.glb.import` y elimina sidecars `*_Image_*.png`; se aplicó tras detectar que Godot extraía PNG con nombres fuera de convención al importar GLBs textured. Uso: `python scripts/tools/normalize_godot_glb_imports.py` después de `Godot --import`.
 
+## Fase 3 implementada: edificio modular eurotown con atlas y LODs
+
+- Añadida la fase `--phase buildings` a `scripts/tools/blender_modeling_system.py`, con storyboard `sb_bldg_euro_townhouse_v01.png` (casa de pueblo europea: ladrillo abajo, crema arriba, tejado de teja a dos aguas, buhardilla, chimenea, contraventanas, balcón y ventanas laterales).
+- **Atlas compartido de tipología `eurotown`:** `assets/textures/tex_bldg_eurotown_atlas_512.png` (512², 12 celdas usadas: yeso crema/ocre, ladrillo, piedra, teja, teja oscura, maderas, cristal, marcos, hierro). Un solo material `MAT_Bldg_EuroTown_Atlas` para todo el edificio.
+- **Modularidad:** 3 calles × 2 plantas + ático; el LOD0 ensambla 90 piezas nombradas (`GEO_Module_*`: muros, forjados, tejado, buhardilla, ventanas, puertas, contraventanas, balcón, gabletes laterales). Se exporta cada LOD como una malla fusionada del mismo atlas.
+- **LODs reales** (todos con 1 material / 1 primitiva, base z=0, pivote root en el origen):
+
+| GLB | Tris | Piezas fuente | Bytes | Uso |
+|---|---:|---:|---:|---|
+| `msh_bldg_euro_townhouse_lod00.glb` | 9.402 | 90 | 681.856 | Cerca: marcos, parteluces, contraventanas, barandilla completa, buhardilla con gablete |
+| `msh_bldg_euro_townhouse_lod01.glb` | 5.730 | 56 | 424.816 | Medio: sin parteluces/contraventanas/barras; balcón simplificado y buhardilla básica |
+| `msh_bldg_euro_townhouse_lod02.glb` | 1.732 | 18 | 144.884 | Lejos: masas, tejado, chimenea, puerta y ventanas planas |
+
+- Bounds: 5,25 × 4,29 × 7,885 m (LOD0/LOD1); 5,25 × 3,98 × 7,885 m (LOD2). Los tres pasan `gltf-transform validate` limpio y se importaron en Godot sin errores.
+- **QA PBR y draw calls:** `asset_review.gd`/`scn_asset_review.tscn` renderiza los 11 assets (8 props + 3 LODs) y mide draw calls incrementales por asset: **2 draw calls incrementales por LOD** en la escena de revisión (1 primitiva / 1 material; el contador de Godot incluye el pase de sombra/estado de la escena). Capturas en `builds/reviews/pbr_individual/pbr_bldg_euro_lod0{0,1,2}.png` y preview conjunta en `modeling_buildings_preview.png` (ignorados).
+- **Correcciones QA aplicadas:** se cerraron los gabletes laterales del tejado (antes se veía el interior del ático desde un lateral), se corrigió la orientación del tejado de la buhardilla y se ajustó el atlas/paleta para distinguir ladrillo, teja y muros. VLM sobre LOD0: reconoce estructura, materiales y proporciones; no ve agujeros ni texturas rotas; sus quejas de detalle (tejado “plano”, ladrillo uniforme) son propias de un mid-poly con atlas 512 y no se persiguen más.
+
 ## Cómo se ejecutan las fases actuales
 
 ```text
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase simple
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase complex --preview builds/reviews/modeling_complex_preview.png
-gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_prop_market_stall_lod00.glb
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase buildings --preview builds/reviews/modeling_buildings_preview.png
+gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_bldg_euro_townhouse_lod00.glb
 python scripts/tools/normalize_godot_glb_imports.py
+ASSET_REVIEW_DIR=... Godot_v4.8 --path games/retro_rpg/godot-projects/real-politics --scene res://scenes/scn_asset_review.tscn
 ```
 
 ## Integración image-to-3D TRELLIS.2 (prueba real en Legion)
@@ -71,10 +90,8 @@ python scripts/tools/normalize_godot_glb_imports.py
 
 ## Próximos pasos
 
-1. **Fase 2 (cierre):** añadir si hace falta una variante de puesto o una pieza con pivote (puerta/estante móvil) y un smoke sin red de conteos/bounds/SHA-256 para los 8 GLB procedurales; después pasar a fase 3 (edificios modulares).
-2. **Fase 3:** edificios modulares con atlas compartido por tipología, draw calls medidos y LODs.
-3. **Fase 4:** esculturas/relieves/monumentos.
-4. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
-5. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
-6. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.
-7. **QA/smoke:** decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo; añadir un smoke sin red de GLB/counts/bounds/SHA-256.
+1. **Fase 4 (siguiente):** esculturas/relieves/monumentos procedurales o con image-to-3D + limpieza; empezar por un busto/estatua o relieve para plaza y un hito conmemorativo.
+2. **Fase 5:** máquinas/vehículos por piezas; evaluar `.tscn`/`.tres` y joints en Godot para mecanismos físicos.
+3. **Fase 6:** personajes con rig KayKit/retargeting y librería compartida.
+4. **Cierre fase 2/3:** si hace falta, segunda tipología de edificio usando el mismo atlas `eurotown` o un kit de módulos exportables, una pieza con pivote (puerta/estante móvil) y decidir si los LODs se configuran con `visibility_range` en escena; decidir si `scn_asset_compare.tscn`/`scn_asset_review.tscn` entran en `run_tests` o quedan como QA de desarrollo y añadir un smoke sin red de GLB/counts/bounds/SHA-256.
+5. **Image-to-3D:** el runner ya muestrea VRAM durante la espera (`peak_vram_used_mib_sampled`), pendiente de validarlo en una corrida nueva; probar 1 edificio/escultura con `--profile fast` y generar LOD1/LOD2; compresión de texturas/Draco/Meshopt/KTX2 antes de fijar el pipeline. No invertir más en afinar los props simples: calidad suficiente y el resto son límites del modelo/render o falsos positivos del VLM.

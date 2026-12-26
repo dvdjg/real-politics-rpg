@@ -4,8 +4,12 @@
 Fase 1 (`--phase simple`): lote de props mid-poly caricaturizados desde el
 storyboard `sb_props_simple_mercado_v01.png`.
 Fase 2 (`--phase complex`): ensamblajes estáticos; incluye el puesto de mercado
-del storyboard `sb_props_market_stall_v01.png`.
-Exporta un GLB por prop, actualiza un manifiesto con hashes y genera una
+del storyboard `sb_props_market_stall_v01.png`, la mesa de tasca y la estantería
+del storyboard `sb_props_tasca_muebles_v01.png`.
+Fase 3 (`--phase buildings`): edificio modular `eurotown` con atlas compartido
+de 512 px (12 celdas), tres niveles de detalle LOD0/LOD1/LOD2 y gabletes
+laterales cerrados; referencia `sb_bldg_euro_townhouse_v01.png`.
+Exporta un GLB por prop/LOD, actualiza un manifiesto con hashes y genera una
 captura de revisión.
 
 Uso dentro de Blender:
@@ -13,6 +17,8 @@ Uso dentro de Blender:
     --python scripts/tools/blender_modeling_system.py -- --phase simple
   blender --background --factory-startup --python-exit-code 1 \
     --python scripts/tools/blender_modeling_system.py -- --phase complex
+  blender --background --factory-startup --python-exit-code 1 \
+    --python scripts/tools/blender_modeling_system.py -- --phase buildings
 """
 from __future__ import annotations
 
@@ -44,15 +50,18 @@ DEFAULT_PREVIEW = ROOT / "builds" / "reviews" / "modeling_simple_preview.png"
 STORYBOARD_FILE = "sb_props_simple_mercado_v01.png"
 COMPLEX_STORYBOARD_FILE = "sb_props_market_stall_v01.png"
 FURNITURE_STORYBOARD_FILE = "sb_props_tasca_muebles_v01.png"
+BUILDING_STORYBOARD_FILE = "sb_bldg_euro_townhouse_v01.png"
+EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
+BUILDING_STAGE = "buildings"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -482,12 +491,196 @@ def build_shelf(mats: dict[str, bpy.types.Material], collection: bpy.types.Colle
     return root, parts
 
 
-def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float) -> bool:
+BOX_FACES = [
+    (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+    (4, 5, 6, 7), (3, 2, 1, 0),
+]
+
+
+def atlas_box(name: str, size: tuple[float, float, float], center: tuple[float, float, float], cell: tuple[int, int], material: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, bevel: float = 0.01, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> bpy.types.Object:
+    sx, sy, sz = size
+    x, y, z = sx / 2.0, sy / 2.0, sz / 2.0
+    verts = [
+        (-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z),
+        (-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z),
+    ]
+    obj = base.make_mesh_object(name, verts, BOX_FACES, [cell] * len(BOX_FACES), center, material, collection, parent)
+    if rotation != (0.0, 0.0, 0.0):
+        obj.rotation_euler = rotation
+    apply_bevel(obj, bevel)
+    return obj
+
+
+def build_eurotown_atlas(path: Path) -> bpy.types.Image:
+    size = 512
+    pixels = [0.18, 0.20, 0.22, 1.0] * (size * size)
+    cells = {
+        (0, 3): ((0.84, 0.78, 0.62), "plaster"),
+        (1, 3): ((0.72, 0.60, 0.42), "plaster"),
+        (2, 3): ((0.62, 0.30, 0.19), "brick"),
+        (3, 3): ((0.72, 0.69, 0.62), "stone"),
+        (0, 2): ((0.62, 0.24, 0.12), "roof"),
+        (1, 2): ((0.36, 0.14, 0.08), "roof"),
+        (2, 2): ((0.30, 0.16, 0.07), "wood"),
+        (3, 2): ((0.16, 0.09, 0.04), "wood"),
+        (0, 1): ((0.07, 0.14, 0.22), "glass"),
+        (1, 1): ((0.88, 0.84, 0.74), "trim"),
+        (2, 1): ((0.08, 0.09, 0.10), "solid"),
+        (3, 1): ((0.50, 0.50, 0.48), "stone"),
+    }
+    for cell, (color, pattern) in cells.items():
+        base.fill_atlas_cell(pixels, size, cell, color, pattern)
+    image = bpy.data.images.new("atlas_eurotown", width=size, height=size, alpha=True)
+    image.pixels.foreach_set(pixels)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+def build_euro_townhouse(detail: int, atlas_material: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Bldg_EuroTownhouse", collection)
+    parts: list[bpy.types.Object] = []
+    plaster = (0, 3)
+    ochre = (1, 3)
+    brick = (2, 3)
+    trim = (3, 3)
+    roof_cell = (0, 2)
+    ridge_cell = (1, 2)
+    wood = (2, 2)
+    wood_dark = (3, 2)
+    glass = (0, 1)
+    window_trim = (1, 1)
+    iron = (2, 1)
+    stone = (3, 1)
+    full = detail == 0
+    mid = detail <= 1
+
+    def box(name: str, size: tuple[float, float, float], center: tuple[float, float, float], cell: tuple[int, int], *, bevel: float = 0.01, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> bpy.types.Object:
+        part = atlas_box(name, size, center, cell, atlas_material, collection, root, bevel=bevel, rotation=rotation)
+        parts.append(part)
+        return part
+
+    box("GEO_Bldg_Plinth", (5.0, 3.4, 0.25), (0.0, 0.0, 0.125), stone, bevel=0.02)
+    box("GEO_Module_Wall_Ground", (4.8, 3.2, 2.4), (0.0, 0.0, 1.45), brick, bevel=0.015)
+    box("GEO_Module_Wall_Upper", (4.8, 3.2, 2.5), (0.0, 0.0, 3.90), plaster, bevel=0.015)
+    box("GEO_Module_Band_Floor", (4.92, 3.32, 0.12), (0.0, 0.0, 2.65), trim, bevel=0.008)
+    box("GEO_Module_Cornice", (5.05, 3.45, 0.16), (0.0, 0.0, 5.20), trim, bevel=0.012)
+    for side_index, x_outer in enumerate((-2.40, 2.40)):
+        x_inner = x_outer - 0.04 if x_outer > 0.0 else x_outer + 0.04
+        gable_verts = [
+            (x_outer, -1.60, 5.15), (x_outer, 1.60, 5.15), (x_outer, 0.0, 6.95),
+            (x_inner, -1.60, 5.15), (x_inner, 1.60, 5.15), (x_inner, 0.0, 6.95),
+        ]
+        gable_faces = [(0, 1, 2), (5, 4, 3)]
+        gable = base.make_mesh_object(f"GEO_Module_Gable_{side_index + 1}", gable_verts, gable_faces, [plaster, plaster], (0.0, 0.0, 0.0), atlas_material, collection, root)
+        parts.append(gable)
+
+    roof_angle = math.atan2(1.78, 1.95)
+    for side_index, (y, rotation) in enumerate(((-0.975, roof_angle), (0.975, -roof_angle))):
+        box(f"GEO_Module_Roof_{side_index + 1}", (5.15, 2.68, 0.10), (0.0, y, 6.16), roof_cell, bevel=0.015, rotation=(rotation, 0.0, 0.0))
+    box("GEO_Module_Ridge", (5.25, 0.18, 0.12), (0.0, 0.0, 7.05), ridge_cell, bevel=0.012)
+    box("GEO_Module_Chimney", (0.48, 0.48, 1.3), (1.45, 0.45, 7.15), brick, bevel=0.012)
+    box("GEO_Module_ChimneyCap", (0.62, 0.62, 0.09), (1.45, 0.45, 7.84), ridge_cell, bevel=0.012)
+
+    if detail <= 2:
+        if full or mid:
+            for side_index, x in enumerate((-0.58, 0.58)):
+                box(f"GEO_Module_DoorFrame_{side_index + 1}", (0.12, 0.12, 2.05), (x, -1.67, 1.375), stone, bevel=0.008)
+            box("GEO_Module_DoorFrameTop", (1.36, 0.12, 0.14), (0.0, -1.67, 2.40), stone, bevel=0.008)
+            box("GEO_Module_Door", (1.0, 0.08, 1.9), (0.0, -1.65, 1.35), wood, bevel=0.012)
+            if full:
+                for index, z in enumerate((0.84, 1.72)):
+                    box(f"GEO_Module_DoorPanel_{index + 1}", (0.34, 0.03, 0.70), (-0.24 if index == 0 else 0.24, -1.70, z), wood_dark, bevel=0.008)
+            box("GEO_Module_DoorKnob", (0.06, 0.06, 0.06), (0.34, -1.72, 1.30), iron, bevel=0.012)
+            box("GEO_Module_DoorStep", (1.45, 0.40, 0.09), (0.0, -1.80, 0.295), stone, bevel=0.012)
+        else:
+            box("GEO_Module_Door", (1.0, 0.06, 1.9), (0.0, -1.62, 1.35), wood, bevel=0.008)
+
+    ground_window_x = (-1.55, 1.55)
+    for index, x in enumerate(ground_window_x):
+        if full or mid:
+            box(f"GEO_Module_ShopWindow_{index + 1}_Glass", (1.0, 0.05, 1.25), (x, -1.63, 1.42), glass, bevel=0.006)
+            box(f"GEO_Module_ShopWindow_{index + 1}_Sill", (1.16, 0.12, 0.10), (x, -1.70, 0.78), stone, bevel=0.008)
+            box(f"GEO_Module_ShopWindow_{index + 1}_Lintel", (1.16, 0.10, 0.10), (x, -1.68, 2.08), stone, bevel=0.008)
+            for side_index, dx in enumerate((-0.54, 0.54)):
+                box(f"GEO_Module_ShopWindow_{index + 1}_Jamb_{side_index + 1}", (0.08, 0.08, 1.25), (x + dx, -1.66, 1.42), window_trim, bevel=0.006)
+            if full:
+                box(f"GEO_Module_ShopWindow_{index + 1}_MullionV", (0.045, 0.05, 1.22), (x, -1.66, 1.42), window_trim, bevel=0.004)
+                box(f"GEO_Module_ShopWindow_{index + 1}_MullionH", (0.98, 0.05, 0.045), (x, -1.66, 1.42), window_trim, bevel=0.004)
+        else:
+            box(f"GEO_Module_ShopWindow_{index + 1}_Glass", (1.0, 0.04, 1.25), (x, -1.61, 1.42), glass, bevel=0.004)
+
+    upper_window_x = (-1.55, 0.0, 1.55)
+    for index, x in enumerate(upper_window_x):
+        if full or mid:
+            box(f"GEO_Module_UpperWindow_{index + 1}_Glass", (0.85, 0.05, 1.35), (x, -1.63, 3.98), glass, bevel=0.006)
+            box(f"GEO_Module_UpperWindow_{index + 1}_Sill", (1.05, 0.14, 0.10), (x, -1.71, 3.27), stone, bevel=0.008)
+            box(f"GEO_Module_UpperWindow_{index + 1}_Lintel", (1.05, 0.10, 0.10), (x, -1.68, 4.69), window_trim, bevel=0.008)
+            for side_index, dx in enumerate((-0.47, 0.47)):
+                box(f"GEO_Module_UpperWindow_{index + 1}_Jamb_{side_index + 1}", (0.08, 0.08, 1.35), (x + dx, -1.66, 3.98), window_trim, bevel=0.006)
+            if full:
+                box(f"GEO_Module_UpperWindow_{index + 1}_MullionV", (0.045, 0.05, 1.30), (x, -1.66, 3.98), window_trim, bevel=0.004)
+                box(f"GEO_Module_UpperWindow_{index + 1}_MullionH", (0.84, 0.05, 0.04), (x, -1.66, 3.98), window_trim, bevel=0.004)
+        else:
+            box(f"GEO_Module_UpperWindow_{index + 1}_Glass", (0.85, 0.04, 1.35), (x, -1.61, 3.98), glass, bevel=0.004)
+
+    if full:
+        for index, x in enumerate((-1.55, 1.55)):
+            for side_index, dx in enumerate((-0.56, 0.56)):
+                box(f"GEO_Module_Shutter_{index + 1}_{side_index + 1}", (0.28, 0.06, 1.35), (x + dx, -1.70, 3.98), wood, bevel=0.008)
+
+    if full or mid:
+        box("GEO_Module_Balcony_Floor", (1.65, 0.70, 0.10), (0.0, -1.95, 2.78), trim, bevel=0.012)
+        if full:
+            for index, x in enumerate((-0.55, 0.55)):
+                box(f"GEO_Module_Balcony_Corbel_{index + 1}", (0.14, 0.50, 0.16), (x, -1.82, 2.66), wood_dark, bevel=0.01)
+            box("GEO_Module_Balcony_RailTop", (1.55, 0.05, 0.05), (0.0, -2.25, 3.62), iron, bevel=0.006)
+            box("GEO_Module_Balcony_RailBottom", (1.55, 0.04, 0.04), (0.0, -2.25, 2.90), iron, bevel=0.005)
+            for index in range(7):
+                x = -0.675 + index * 0.225
+                box(f"GEO_Module_Balcony_Bar_{index + 1}", (0.035, 0.04, 0.72), (x, -2.25, 3.24), iron, bevel=0.004)
+            for side_index, x in enumerate((-0.775, 0.775)):
+                box(f"GEO_Module_Balcony_SideTop_{side_index + 1}", (0.04, 0.63, 0.05), (x, -1.94, 3.62), iron, bevel=0.006)
+                box(f"GEO_Module_Balcony_SidePost_{side_index + 1}", (0.035, 0.04, 0.72), (x, -1.64, 3.24), iron, bevel=0.004)
+        else:
+            box("GEO_Module_Balcony_RailTop", (1.55, 0.05, 0.05), (0.0, -2.25, 3.62), iron, bevel=0.006)
+
+    if mid:
+        box("GEO_Module_Dormer_Body", (1.05, 0.90, 0.75), (-1.0, -1.0, 6.05), plaster, bevel=0.012)
+        box("GEO_Module_Dormer_Window", (0.55, 0.05, 0.55), (-1.0, -1.48, 6.10), glass, bevel=0.006)
+        if full:
+            box("GEO_Module_Dormer_FrameTop", (0.65, 0.06, 0.07), (-1.0, -1.50, 6.38), window_trim, bevel=0.006)
+            box("GEO_Module_Dormer_FrameBottom", (0.65, 0.06, 0.07), (-1.0, -1.50, 5.82), window_trim, bevel=0.006)
+            for index, x in enumerate((-1.32, -0.68)):
+                box(f"GEO_Module_Dormer_FrameSide_{index + 1}", (0.07, 0.06, 0.58), (x, -1.50, 6.10), window_trim, bevel=0.006)
+        gable_verts = [
+            (-1.525, -1.455, 6.425), (-0.475, -1.455, 6.425), (-1.0, -1.455, 6.75),
+            (-1.525, -0.56, 6.425), (-0.475, -0.56, 6.425), (-1.0, -0.56, 6.75),
+        ]
+        gable_faces = [(0, 1, 2), (5, 4, 3)]
+        gable = base.make_mesh_object("GEO_Module_Dormer_Gable", gable_verts, gable_faces, [plaster, plaster], (0.0, 0.0, 0.0), atlas_material, collection, root)
+        parts.append(gable)
+        for side_index, (x, rotation) in enumerate(((-1.30, -math.radians(36.9)), (-0.70, math.radians(36.9)))):
+            box(f"GEO_Module_Dormer_Roof_{side_index + 1}", (0.70, 0.98, 0.07), (x, -1.0, 6.55), roof_cell, bevel=0.01, rotation=(0.0, rotation, 0.0))
+
+    if full or mid:
+        for index, y in enumerate((-0.75, 0.75)):
+            box(f"GEO_Module_SideWindow_{index + 1}_Glass", (0.05, 0.72, 1.25), (2.43, y, 3.98), glass, bevel=0.006)
+            box(f"GEO_Module_SideWindow_{index + 1}_Sill", (0.14, 0.88, 0.10), (2.47, y, 3.30), stone, bevel=0.008)
+            box(f"GEO_Module_SideWindow_{index + 1}_Top", (0.10, 0.88, 0.10), (2.46, y, 4.66), window_trim, bevel=0.008)
+
+    return root, parts
+
+
+def render_single_preview(collection: bpy.types.Collection, preview_path: Path, target: Vector, size: float, color_type: str = "MATERIAL") -> bool:
     setup_preview(collection)
     scene = bpy.context.scene
     scene.render.resolution_x = 1024
     scene.render.resolution_y = 900
-    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.color_type = color_type
     camera = bpy.data.objects.get("PREVIEW_Camera")
     if camera is not None:
         camera.location = target + Vector((3.0, -4.0, 3.0))
@@ -563,6 +756,76 @@ def build_complex(output_dir: Path, manifest_path: Path, preview_path: Path, ski
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_buildings(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    entries: list[dict] = []
+    collection = None
+    for detail in (2, 1, 0):
+        base.reset_scene()
+        collection = base.new_collection(f"COL_Modeling_EuroTown_LOD{detail}")
+        image = build_eurotown_atlas(EURO_ATLAS_PATH)
+        atlas_material = base.make_atlas_material("MAT_Bldg_EuroTown_Atlas", image)
+        root, source_parts = build_euro_townhouse(detail, atlas_material, collection)
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        low, high = mesh_bounds(source_parts)
+        triangles = triangle_count(source_parts)
+        source_names = [obj.name for obj in source_parts]
+        materials = sorted({mat.name for obj in source_parts for mat in obj.data.materials if mat is not None})
+        merged = merge_static_parts("GEO_Bldg_EuroTownhouse_Mesh", source_parts)
+        parts = [merged]
+        filename = f"msh_bldg_euro_townhouse_lod{detail:02d}.glb"
+        output = output_dir / filename
+        base.export_selected([root, *parts], output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": "GEO_Bldg_EuroTownhouse",
+            "file": filename,
+            "phase": BUILDING_STAGE,
+            "typology": "eurotown",
+            "lod": detail,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": len(parts),
+            "source_parts": source_names,
+            "materials": materials,
+            "atlas": str(EURO_ATLAS_PATH.relative_to(ROOT)).replace("\\", "/"),
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0",
+            "root": "GEO_Bldg_EuroTownhouse",
+            "parts": [obj.name for obj in parts],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{BUILDING_STORYBOARD_FILE}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+    entries.sort(key=lambda entry: entry["lod"])
+
+    preview_ok = False
+    if not skip_preview and collection is not None:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 3.8)), 9.0, "TEXTURE")
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": BUILDING_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{BUILDING_STORYBOARD_FILE}"],
+        "typology": "eurotown",
+        "atlas": str(EURO_ATLAS_PATH.relative_to(ROOT)).replace("\\", "/"),
+        "atlas_size": 512,
+        "material": "MAT_Bldg_EuroTown_Atlas",
+        "lod_count": len(entries),
+        "style": "mid-poly caricaturizado; edificio modular de 3 calles x 2 plantas + ático; atlas compartido; pivote base z=0; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, BUILDING_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def main() -> int:
     args = parse_args()
     for attribute in ("output_dir", "manifest", "preview"):
@@ -572,6 +835,9 @@ def main() -> int:
     if args.phase == "complex":
         result = build_complex(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = COMPLEX_STAGE
+    elif args.phase == "buildings":
+        result = build_buildings(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = BUILDING_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE

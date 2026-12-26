@@ -1,6 +1,6 @@
 {
   "tool": "comfyui_storyboard",
-  "updated_at": "2026-12-26T17:59:43",
+  "updated_at": "2026-12-26T22:06:44",
   "base_url": "http://legion:8000",
   "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
   "storyboards": [
@@ -55,6 +55,19 @@
       "comfyui_version": "0.42.0",
       "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
       "created_at": "2026-12-26T17:59:43"
+    },
+    {
+      "file": "sb_bldg_euro_townhouse_v01.png",
+      "name": "bldg_euro_townhouse",
+      "version": 1,
+      "prompt": "European contemporary small-town corner townhouse, three-storey facade, warm cream plaster upper floors, brick ground floor with a wooden shop door and two shop windows, upper windows with wooden shutters, small iron balcony, terracotta pitched roof with dormer and chimney, charming mid-poly stylized game asset, three-quarter view, isolated on plain light grey background, studio lighting, clean silhouette, no text, no people, no signage",
+      "size": 1024,
+      "steps": 20,
+      "seed": 261232,
+      "prompt_id": "d6e5d519-7647-4820-aa1d-9f4d62d1e5be",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-26T22:06:44"
     }
   ]
 }

@@ -2,9 +2,9 @@
 """Normaliza los `.glb.import` de Godot para evitar PNG extraídos fuera de convención.
 
 Godot, al importar un GLB con texturas embebidas, por defecto extrae PNG sidecar
-(`..._Image_0.png`) cuyo nombre no cumple la convención de assets. Este script:
+(`..._Image_0.png`, `..._tex_...png`) cuyo nombre no cumple la convención de assets. Este script:
 - fuerza `gltf/embedded_image_handling=2` en cada `.glb.import`,
-- elimina los sidecars `*_Image_*.png` y sus `.import`,
+- elimina los sidecars `<glb_stem>_*.png` y sus `.import`,
 - informa de cuántos archivos ha corregido.
 
 Uso: python scripts/tools/normalize_godot_glb_imports.py [--models-dir ...] [--dry-run]
@@ -51,7 +51,8 @@ def main() -> int:
             fixed += 1
             if not args.dry_run:
                 import_path.write_text(text, encoding="utf-8", newline="\n")
-        for sidecar in sorted(models_dir.glob(glb.stem + "_Image_*")):
+        sidecar_paths = sorted(models_dir.glob(glb.stem + "_*.png")) + sorted(models_dir.glob(glb.stem + "_*.png.import"))
+        for sidecar in sidecar_paths:
             sidecars += 1
             if not args.dry_run:
                 sidecar.unlink()

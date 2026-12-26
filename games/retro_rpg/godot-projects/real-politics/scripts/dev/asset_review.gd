@@ -9,6 +9,9 @@ const REVIEW_ASSETS := [
 	{"id": "market_stall", "path": "res://assets/models/msh_prop_market_stall_lod00.glb"},
 	{"id": "cafe_table", "path": "res://assets/models/msh_prop_cafe_table_lod00.glb"},
 	{"id": "shelf", "path": "res://assets/models/msh_prop_shelf_lod00.glb"},
+	{"id": "bldg_euro_lod00", "path": "res://assets/models/msh_bldg_euro_townhouse_lod00.glb"},
+	{"id": "bldg_euro_lod01", "path": "res://assets/models/msh_bldg_euro_townhouse_lod01.glb"},
+	{"id": "bldg_euro_lod02", "path": "res://assets/models/msh_bldg_euro_townhouse_lod02.glb"},
 ]
 const CAMERA_DIRECTION := Vector3(0.8, 0.45, 1.0)
 const CAMERA_FOV := 30.0
@@ -123,11 +126,17 @@ func _settle() -> void:
 	await RenderingServer.frame_post_draw
 
 
+func _draw_calls() -> int:
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+
 func _run() -> void:
 	var output_dir := OS.get_environment("ASSET_REVIEW_DIR")
 	if output_dir == "":
 		output_dir = ProjectSettings.globalize_path("res://builds/reviews/pbr_individual")
 	DirAccess.make_dir_recursive_absolute(output_dir)
+	await _settle()
+	var base_draw_calls := _draw_calls()
 	for asset in REVIEW_ASSETS:
 		var asset_id: String = asset["id"]
 		var packed := load(str(asset["path"])) as PackedScene
@@ -157,6 +166,7 @@ func _run() -> void:
 			"bounds_position": [aabb.position.x, aabb.position.y, aabb.position.z],
 			"bounds_size": [aabb.size.x, aabb.size.y, aabb.size.z],
 			"viewport": [image.get_width(), image.get_height()],
+			"draw_calls_incremental": _draw_calls() - base_draw_calls,
 			"fov": CAMERA_FOV,
 			"camera_direction": [CAMERA_DIRECTION.x, CAMERA_DIRECTION.y, CAMERA_DIRECTION.z],
 		}
