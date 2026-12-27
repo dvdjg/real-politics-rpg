@@ -84,7 +84,10 @@ def build_extension(emsdk: Path, jobs: int, skip_ext: bool) -> Path:
         print(f"WEB_EXT_REUSE {web_lib.relative_to(ROOT)}")
         return web_lib
     environment = emsdk_environment(emsdk)
-    emcc = subprocess.run(["emcc", "--version"], env=environment, text=True, capture_output=True, check=False)
+    emcc_name = "emcc.exe" if os.name == "nt" else "emcc"
+    emcc_path = emsdk / "upstream" / "emscripten" / emcc_name
+    emcc_command = str(emcc_path) if emcc_path.is_file() else "emcc"
+    emcc = subprocess.run([emcc_command, "--version"], env=environment, text=True, capture_output=True, check=False)
     if emcc.returncode != 0:
         raise RuntimeError(f"Emscripten no está disponible en {emsdk}: {emcc.stdout[:200]}")
     version_line = (emcc.stdout or "").splitlines()[0]

@@ -8,7 +8,7 @@ status: "active"
 
 ## Estado de partida (2026-12-27)
 
-- **Real Politics:** núcleo y GDExtension en **C++23** (`SConstruct` usa `/std:c++23` con MSVC 14.52+ y `/std:c++latest` como fallback con 14.51; `-std=c++23` en Clang/GCC/NDK). Windows debug/release, tests C++ y Android debug verificados; Web/WASM pendiente de recompilar con C++23.
+- **Real Politics:** núcleo y GDExtension en **C++23** (`SConstruct` usa `/std:c++23` con MSVC 14.52+ y `/std:c++latest` como fallback con 14.51; `-std=c++23` en Clang/GCC/NDK). Windows debug/release, tests C++, Android debug y Web/WASM local verificados con C++23 (Emscripten 6.0.12; Worker pendiente de regenerar/desplegar).
 - **Amiga-Cpp (repo externo):** referencia actual `C:\Users\David\Documents\Programa\Amiga\Amiga-Cpp`, `master` remoto en `4da8be5a28f4e6a3eccab813ad1dc09a92d28524` («feat(api): SaveStore, resolución de colisión y teclado mantenido/KeyRepeat»), descendiente de `0b7c69e3` y de `5531cdbc`/`19cc6220`. Incluye `header_only.json`, `CMakeLists.txt` con target `INTERFACE AmigaCpp::headers`, CI `.github/workflows/header-only.yml` y sweep estricto C++23; según el reporte de mantenimiento, 163/163 tests host en GCC/Clang estricto y MSVC 14.52 `/std:c++23`, además de 620 cabeceras públicas compiladas por separado. Submódulo `gdextension/deps/Amiga-Cpp` añadido en Real Politics y fijado a `4da8be5a`; `AMIGA_CPP_ROOT` sigue disponible como override local.
 - **Probe header-only ampliado:** `gdextension/tests/test_amiga_cpp.cpp` cubre `eng/core` (`ByteWriter/ByteReader`, `astar`), `eng/rpg` (`FactStore`, `save_fact_store/load_fact_store`, quests declarativas), `eng/ai/planning` (GOAP) y `eng/sim` (`SimWorld`/reloj de frame). Se compila automáticamente desde el submódulo `4da8be5a` (o `AMIGA_CPP_ROOT`); ejecutado en Windows MSVC C++23 (fallback `/std:c++latest`): **13 tests / 123 asserts OK** (incluye los 6/65 previos). Las cabeceras se consumen vía submódulo, sin copiarlas al repo.
 
@@ -31,7 +31,7 @@ status: "active"
 
 ### 3. C++23 en todos los targets y CI
 
-- [ ] Verificar la build **Web/WASM** con `-std=c++23` (Emscripten 6.0.12) y regenerar/actualizar el Worker si procede; Android debug ya compiló con C++23.
+- [x] Verificar la build **Web/WASM** local con `-std=c++23` (Emscripten 6.0.12): `WEB_EXPORT_OK` en 516,7 s, extensión 208.397 B; Chrome visible con `serve_web.py`, 0 errores de consola, peticiones `index.wasm`, `index.side.wasm`, `index.pck` y `real_politics_native.web.template_release.wasm32.nothreads.wasm`, escena Fase 2 renderizada. Corregido el arranque de `emcc` en Windows (`emcc.exe`); queda regenerar/desplegar el Worker si se publica en `/play/`.
 - [ ] Verificar el job Linux de CI con C++23 y actualizar el workflow si algún compilador necesita fallback.
 - [ ] Al actualizar a MSVC 14.52+, confirmar que `SConstruct` usa `/std:c++23` sin fallback y que todos los jobs pasan.
 
@@ -47,6 +47,6 @@ status: "active"
 
 ## Próximos pasos inmediatos
 
-1. Ampliar el probe de Amiga-Cpp (Save/Quest/GOAP/sim) y comprobar CI/Web con el submódulo; después preparar la vertical slice con los tres NPCs y el guardado persistente.
+1. Probe de Amiga-Cpp ampliado (Save/Quest/GOAP/sim) y Web/WASM local C++23 verificado; comprobar CI/GCC/Clang/NDK y preparar la vertical slice con los tres NPCs y el guardado persistente.
 2. Preparar la vertical slice con los tres NPCs y el guardado persistente.
-3. Recompilar Web/WASM con C++23 y verificar consola; después medir tick/ADC en hardware real.
+3. Regenerar/desplegar el Worker si se publica en `/play/`; después medir tick/ADC en hardware real.
