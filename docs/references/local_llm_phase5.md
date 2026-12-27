@@ -1,6 +1,6 @@
 # LLM local — spike aislado de Fase 5 (2026-12-24)
 
-Referencia local del spike de inferencia con `llama.cpp`/GGUF detrás de `NativeLlamaBackend` y validación del contrato JSON en C++20. El objetivo es medir una base reproducible sin conectar todavía la simulación ni tocar el mundo.
+Referencia local del spike de inferencia con `llama.cpp`/GGUF detrás de `NativeLlamaBackend` y validación del contrato JSON en C++23. El objetivo es medir una base reproducible sin conectar todavía la simulación ni tocar el mundo.
 
 ## Modelo y licencia
 
@@ -9,19 +9,19 @@ Referencia local del spike de inferencia con `llama.cpp`/GGUF detrás de `Native
 - El GGUF no se versiona: se descarga a `builds/models/qwen2.5-0.5b-instruct-q4_k_m.gguf` (ignorado por Git) y la tool verifica tamaño/SHA-256 antes de ejecutar.
 - `scripts/tools/phase5_llm_spike.py --download-only` descarga y verifica el modelo; sin `--download-only` exige que ya exista (o `--allow-download`).
 
-## Inferencia y contrato C++20
+## Inferencia y contrato C++23
 
-- `NativeLlamaBackend` (C++20/GDExtension, solo enlace Windows con `llama.cpp` estático) carga el GGUF, genera con ChatML de Qwen2.5, limpia la memoria KV en cada petición y libera el modelo con `unload_model`.
+- `NativeLlamaBackend` (C++23/GDExtension, solo enlace Windows con `llama.cpp` estático) carga el GGUF, genera con ChatML de Qwen2.5, limpia la memoria KV en cada petición y libera el modelo con `unload_model`.
 - Métricas nuevas en `get_last_stats()`: `prompt_tokens`, `generated_tokens`, `prompt_ms`, `decode_ms`, `total_ms`, `tokens_per_s`, `last_error`.
 - `generate(prompt, max_tokens, temperature, seed, grammar)` admite una gramática GBNF opcional; si la gramática es inválida devuelve error en `get_last_error` sin generar.
-- `NativeDecisionContract::validate_decision(raw, allowed_actions)` valida y sanea en C++20: exige un objeto JSON que empiece por `{` (admite bloque ```` ``` ````), `action` incluido en la lista blanca, campos opcionales tipados (`dialogue`, `target_id`, `memory_summary`), `emotion_delta` acotado a [-1,1], `need_delta` a [-25,25], `relation_deltas` (máx. 8) y truncado de diálogo a 500 caracteres. Rechaza claves desconocidas y tipos incorrectos.
+- `NativeDecisionContract::validate_decision(raw, allowed_actions)` valida y sanea en C++23: exige un objeto JSON que empiece por `{` (admite bloque ```` ``` ````), `action` incluido en la lista blanca, campos opcionales tipados (`dialogue`, `target_id`, `memory_summary`), `emotion_delta` acotado a [-1,1], `need_delta` a [-25,25], `relation_deltas` (máx. 8) y truncado de diálogo a 500 caracteres. Rechaza claves desconocidas y tipos incorrectos.
 - `NativeLLMBackend.request_decision` usa `NativeDecisionContract` cuando el prompt trae `allowed_actions`; si el contrato falla devuelve `ok=false` y `AgentDecisionCycle` cae a su fallback determinista. `NativeLLMBackend.configure` acepta `p_threads` opcional.
 - La gramática usada por el spike fuerza exactamente `{"action":"talk|wait|observe","dialogue":"...","emotion_delta":{"trust":0|1|-1}}`; el prompt del test es ChatML específico de Qwen2.5 y `tests/phase5_llm_spike.gd` hace 10 llamadas seguidas con contextos distintos y luego libera el modelo. La integración de plantillas de chat genéricas y del contrato del Amo del Calabozo queda fuera de este spike.
 
 ## Amo del Calabozo en PC (2026-12-24)
 
 - `NativeLLMBackend.request_director_actions` ya no manda el prompt como JSON crudo: construye ChatML compacto con resumen de personajes, hilos estancados, eventos y motivo, y una gramática GBNF para `{"actions":[action]}` con `nudge_goal`/`no_op` ligados a ids conocidos (o `inject_event` si no hay personajes). `DirectorAgent.validate_actions` mantiene la lista blanca y el máximo de 2 acciones/tick; si no hay acción válida con hilo estancado se usa el fallback determinista `rule_based_fallback`.
-- Evidencia en el `.exe` exportado de PC: `PC_APP_SMOKE_OK ... director_actions=1 director_backend=llm` (mismo modelo Qwen2.5-0.5B Q4). El contrato específico del Amo sigue validándose en `DirectorAgent`/GDScript; llevarlo a `NativeDecisionContract` C++20 y hacerlo asíncrono/cancelable queda pendiente.
+- Evidencia en el `.exe` exportado de PC: `PC_APP_SMOKE_OK ... director_actions=1 director_backend=llm` (mismo modelo Qwen2.5-0.5B Q4). El contrato específico del Amo sigue validándose en `DirectorAgent`/GDScript; llevarlo a `NativeDecisionContract` C++23 y hacerlo asíncrono/cancelable queda pendiente.
 
 ## Evidencia medida (PC Windows, CPU 4 hilos, AVX2)
 

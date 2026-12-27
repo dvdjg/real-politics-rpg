@@ -42,7 +42,7 @@ La respuesta del modelo se valida contra un contrato como:
 }
 ```
 
-El host valida tipos, acciones permitidas, longitudes y deltas con `NativeDecisionContract` o un contrato específico en C++20. El modelo no decide por sí solo la trama, las relaciones, las recompensas ni el canon; solo propone texto y una acción dentro de la lista blanca.
+El host valida tipos, acciones permitidas, longitudes y deltas con `NativeDecisionContract` o un contrato específico en C++23. El modelo no decide por sí solo la trama, las relaciones, las recompensas ni el canon; solo propone texto y una acción dentro de la lista blanca.
 
 ## 2. Anti-meta: «eres un personaje de un videojuego»
 
@@ -123,7 +123,7 @@ La conversación libre puede aportar color, mentiras, rumores y relaciones; no p
 
 ## 7. Mapa de implementación futura
 
-- `ConversationGuard` (C++20/GDScript): filtro de entrada, detección de meta, contador de desvíos, presupuesto de turnos y construccion de eventos `ConversationTurn`.
+- `ConversationGuard` (C++23/GDScript): filtro de entrada, detección de meta, contador de desvíos, presupuesto de turnos y construccion de eventos `ConversationTurn`.
 - Extensión del contrato de decisión del NPC: `topic`, `action` de conversación, `redirect_to`, `safety_flag`, `memory_summary`.
 - Ampliación de `DirectorAgent.collect_view()` con `conversation_summaries`, `off_topic_streak` y `safety_flags`; el Amo no recibe transcripciones enteras.
 - Reglas de intervención configurables y tests controlados: meta repetido, insulto, bucle, hilo estancado, contradicción con canon, intento de prompt injection y cierre por presupuesto.

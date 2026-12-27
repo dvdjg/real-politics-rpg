@@ -29,14 +29,14 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 
 ## Fases
 
-### Fase 0 — Repo, C++20, trazas y tests (en curso; base local completada)
+### Fase 0 — Repo, C++23, trazas y tests (en curso; base local completada)
 
 - Estructura adaptada al repo existente: GDExtension en `games/retro_rpg/godot-projects/real-politics/gdextension/`, proyecto Godot en el mismo árbol, scripts raíz en `scripts/`, tests Godot en `tests/`, tests C++ en `gdextension/tests/` (doctest 2.4.11), CI en `.github/workflows/phase0.yml`.
-- Logger C++20 `JsonlLogger` + wrapper `NativeLogger`: salida JSONL con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb`, `message`; escribe en `user://logs/...` o ruta absoluta; usable sin Godot en tests.
-- Script único de tests: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (tests C++ + smoke Godot que llama a C++20 y verifica la traza).
+- Logger C++23 `JsonlLogger` + wrapper `NativeLogger`: salida JSONL con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb`, `message`; escribe en `user://logs/...` o ruta absoluta; usable sin Godot en tests.
+- Script único de tests: `scripts/run_tests.ps1` y `scripts/run_tests.sh` (tests C++ + smoke Godot que llama a C++23 y verifica la traza).
 - Workflow GitHub Actions `phase0.yml`: tests C++ en Ubuntu, build de GDExtension Linux y smoke Godot/C++ (descarga Godot 4.8 Linux); verificado en remoto (run `51545837807`, ambos jobs en success).
 - Cloudflare: Worker `real-politics-online` desplegado con `/api/health`, `/api/server-info`, `/api/ws` (Durable Object mínimo) y `/downloads/*` redirigido a GitHub Releases; assets grandes en GitHub Releases/Pages. Ver `dev/cloudflare.md`.
-- **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++20 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; CI remoto verde (run `51545837807`).
+- **Criterio de éxito**: push ejecuta tests en verde y Godot headless llama a C++23 y escribe una traza JSONL. Local: `TESTS_OK` y `PHASE0_SMOKE_OK`; CI remoto verde (run `51545837807`).
 
 ### Fase 1 — Pipeline Blender → Godot + ComfyUI (2D) — completada
 
@@ -53,7 +53,7 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 
 ### Fase 2 — Mini-juego de humo («Un NPC, una puerta, un dato») — completada
 
-- Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: mover al jugador, acercarse al NPC Marcelino, abrir menú, pulsar «Pedir un favor» (regla C++20 `NativeSocialRule`/`SocialRule`), desbloquear dato y puerta, guardar/cargar estado JSON (`user://saves/phase2_state.json`) y emitir telemetría JSONL (`scene_loaded`, `interaction`, `save`, `load`, `fps`, `telemetry` con `load_ms`, FPS medio y `ram_mb`).
+- Escena `scenes/scn_town_phase2_smoke.tscn` + `scripts/phase2_scene.gd`: mover al jugador, acercarse al NPC Marcelino, abrir menú, pulsar «Pedir un favor» (regla C++23 `NativeSocialRule`/`SocialRule`), desbloquear dato y puerta, guardar/cargar estado JSON (`user://saves/phase2_state.json`) y emitir telemetría JSONL (`scene_loaded`, `interaction`, `save`, `load`, `fps`, `telemetry` con `load_ms`, FPS medio y `ram_mb`).
 - Criterio de éxito verificado: `--scene res://scenes/scn_town_phase2_smoke.tscn -- --autotest` headless → `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true`; tests C++ 6 casos/65 asserts; `scripts/run_tests.ps1` → `TESTS_OK`.
 
 ### Fase 3 — Web/WASM y Cloudflare — completada (2026-12-24)
@@ -72,7 +72,7 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 ### Fase 5 — Spike aislado de LLM local — PC completado, Android pendiente
 
 - Modelo Qwen2.5-0.5B-Instruct Q4_K_M (Apache-2.0, SHA-256 y commit fijados en `games/retro_rpg/assets_src/models/phase5_llm_manifest.json`; GGUF ignorado en `builds/models/`).
-- `scripts/tools/phase5_llm_spike.py` descarga/verifica el GGUF, ejecuta 10 llamadas con `NativeLlamaBackend` y valida la respuesta con `NativeDecisionContract` (C++20, lista blanca/ tipos/ rangos) y gramática GBNF opcional; mide tokens/s, RSS y libera el modelo.
+- `scripts/tools/phase5_llm_spike.py` descarga/verifica el GGUF, ejecuta 10 llamadas con `NativeLlamaBackend` y valida la respuesta con `NativeDecisionContract` (C++23, lista blanca/ tipos/ rangos) y gramática GBNF opcional; mide tokens/s, RSS y libera el modelo.
 - Evidencia PC (Windows CPU, 4 hilos): `PHASE5_SPIKE_OK ... calls=10 valid=10 fallbacks=0 tokens_per_s=21.13 peak_rss_mb=670.0 unloaded=true`; sin gramática: `valid=3 fallbacks=7 tokens_per_s=69.43` (fallback determinista); `PHASE5_CONTRACT_SMOKE_OK` en `run_tests`/CI. Detalle en `docs/references/local_llm_phase5.md`.
 - **Criterio de éxito Android pendiente**: compilar/enlazar llama.cpp arm64 y repetir las 10 llamadas en Ayn Thor sin OOM, con pico PSS ≤6 GB y fallback determinista si el contrato falla.
 
@@ -87,14 +87,14 @@ Antes de construir el pueblo MVP de 8 lugares se validan por separado las piezas
 ### Fase 7 — MVP del pueblo de 8 lugares
 
 - Sustituir las 3 primitivas por los 8 lugares: ayuntamiento, juzgado, comisaría, banco/empresa, mercado, barrio residencial, sede de partido/sindicato/ONG y bar/plaza de rumores.
-- Conectar memoria subjetiva/tablas en C++20 al contrato JSON validado en Fase 5; reutilizar pipeline de trazas/tests/Android/Cloudflare.
+- Conectar memoria subjetiva/tablas en C++23 al contrato JSON validado en Fase 5; reutilizar pipeline de trazas/tests/Android/Cloudflare.
 - **Criterio de éxito**: partida real-time en el pueblo MVP sin errores, con presupuesto de rendimiento medido y tests verdes.
 
 ## Estado actual (2026-12-24)
 
 - Fase 0: logger JSONL, wrapper Godot, tests C++ (3 tests/30 asserts), smoke Godot/C++ y scripts `run_tests` funcionando en local y en GitHub Actions (run `51545837807`, ambos jobs verdes); Cloudflare Worker desplegado y verificado (`/api/health` 200, redirección de descargas 302). Pendiente: probar WebSocket en producción si se amplía el hub.
 - Fase 1: completada; tools en `scripts/tools/`, assets GLB/PNG en `assets/`, escena de humo `scn_town_phase1_smoke.tscn` validada en local (`PHASE1_OK`); referencias locales en `docs/references/legion_ia/`.
-- Fase 2: completada; regla C++20 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
+- Fase 2: completada; regla C++23 `SocialRule`/`NativeSocialRule`, escena `scn_town_phase2_smoke.tscn`, guardado JSON y trazas JSONL con FPS/RAM (`PHASE2_SMOKE_OK`, 6 tests C++/65 asserts); sesiones UI persistentes y trazas activas con `scripts/tools/ui_sessions.py` (`TRACE_OK`).
 - Pipeline de feedback añadido (2026-12-24): `vlm_review.py`/`visual_feedback.py` (VLM local Legion-IA), `player_simulate.py` + `PlayerInputSimulator` (eventos sintéticos; bug real de clics bloqueados por UI corregido), `comfyui_storyboard.py` (storyboard `sb_town_marcelino_estados_v01.png`), poda de logs >24 h y documentación en `feedback_visual_expresividad_y_simulacion_jugador.md`.
 - Mini-reto 3D completado: `pipeline3d_regenerate.py` (Blender procedural + retargeting Godot 4.8 + smoke `PIPELINE3D_SMOKE_OK`); decisión en `games/retro_rpg/docs/decisions/pipeline_3d_comfyui_blender_godot.md`; ruta Image-to-3D local pendiente de instalar/validar.
 - Fase 3: completada (Web/WASM + Cloudflare `/play/`); Fase 4: APK Gradle+GDExtension reconstruido con Marcelino y script listo, pendiente de dispositivo ADB (Ayn Thor); Fase 5: spike PC completado (Qwen2.5-0.5B Q4, 10/10 JSON válido con gramática, 0,67 GB RSS, 21 t/s), Android pendiente de llama.cpp arm64/dispositivo; Fases 6–7 no iniciadas.

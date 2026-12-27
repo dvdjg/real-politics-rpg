@@ -62,7 +62,7 @@ El Amo del Calabozo deja de ser solo un supervisor que detecta estancamiento y a
 }
 ```
 
-El esquema real debe vivir junto al contrato de quests y validarse en C++20; este bloque es solo una ilustración de la idea.
+El esquema real debe vivir junto al contrato de quests y validarse en C++23; este bloque es solo una ilustración de la idea.
 
 ## Experimento futuro propuesto
 

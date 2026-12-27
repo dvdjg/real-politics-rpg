@@ -72,7 +72,7 @@ El ADC funciona como un máster de rol entre humanos: observa la partida, interp
 ## Mejoras propuestas sobre la idea original
 
 1. **Separar tres capas de contenido:** canon oficial inmutable, contenido comunitario/descargable y contenido generado en partida (`campaign_id`). Las tres pasan por el mismo contrato, pero el generado es descartable y no contamina el canon.
-2. **Contrato cerrado y validable en C++20:** `EventProposal`, `QuestProposal` y `DialoguePatchProposal` con JSON schema/GBNF y validador; el LLM no escribe código ni texto libre en el grafo sin validación.
+2. **Contrato cerrado y validable en C++23:** `EventProposal`, `QuestProposal` y `DialoguePatchProposal` con JSON schema/GBNF y validador; el LLM no escribe código ni texto libre en el grafo sin validación.
 3. **Qué ve el ADC:** un **ledger de eventos** y un grafo de conocimiento por NPC; no recibe toda la partida ni la ficha completa de todos los personajes. Así se evitan alucinaciones, spoilers y propuestas que un NPC no podría conocer.
 4. **Presupuesto y ritmo:** límite de propuestas por capítulo/día, cooldown entre intervenciones, máximo de quests activas, tamaño de ramas y tokens; el ADC debe saber **no intervenir** y dejar respirar las tramas existentes.
 5. **Opciones generadas acotadas:** máximo 1–2 por conversación, siempre conectadas a un nodo escrito o declarado, con condiciones y efectos limitados; el jugador no debe notar que son «de relleno» ni recibir muros de texto.

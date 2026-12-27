@@ -5,7 +5,7 @@ Estado 2026-12-24: **APK debug con GDExtension construido y verificado estructur
 ## Qué se construyó
 
 - `gdextension/SConstruct` añade prefijo `lib` en Android (`libreal_politics_native.android.template_debug.arm64.so`), requisito de Godot 4.8: `ERROR: Android .so file names must start with "lib"`. `.gdextension` apunta a `libreal_politics_native.android.template_debug.arm64.so` y `...template_release.arm64.so`.
-- Extensión Android debug arm64 compilada con NDK r29 (`29.0.14206865`), C++20: `gdextension/bin/android/libreal_politics_native.android.template_debug.arm64.so` (~182 KB; `NativeCore`, `NativeSocialRule`/`SocialRule`, `NativeLogger`; sin llama.cpp Android todavía).
+- Extensión Android debug arm64 compilada con NDK r29 (`29.0.14206865`), C++23: `gdextension/bin/android/libreal_politics_native.android.template_debug.arm64.so` (~182 KB; `NativeCore`, `NativeSocialRule`/`SocialRule`, `NativeLogger`; sin llama.cpp Android todavía).
 - `export_presets.cfg` preset Android: `gradle_build/use_gradle_build=true`, `arm64-v8a=true`, paquete `com.realpolitics.rpg`, salida `builds/android/real-politics-debug.apk`. El build template de Godot se instala en `android/build/` con `--install-android-build-template` (ignorado por Git; ocupa ~1 GB con Gradle/caches; se regenera/descarga en el primer build).
 - APK debug de 78 MB (Gradle + `libgodot_android.so` + `libreal_politics_native...so` + `assets/assets.sparsepck`), firmado debug por Gradle. Verificado con `unzip -l`.
 - `scripts/tools/phase4_android_pipeline.py`:

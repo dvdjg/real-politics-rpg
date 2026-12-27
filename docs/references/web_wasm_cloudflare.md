@@ -1,6 +1,6 @@
 # Web/WASM + Cloudflare — Fase 3 (2026-12-24)
 
-Referencia local del pipeline que lleva el mini-juego C++20/GDExtension a Cloudflare Workers sin errores de consola.
+Referencia local del pipeline que lleva el mini-juego C++23/GDExtension a Cloudflare Workers sin errores de consola.
 
 ## Toolchain Emscripten (comparado antes de instalar)
 
