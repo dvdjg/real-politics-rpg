@@ -1,6 +1,6 @@
 # Sistema de modelado Blender: estado e investigación
 
-Fecha: 2026-12-27. Estado: **fases 0–6 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs, 2 esculturas/monumentos, vehículo y máquina por piezas y personaje Nieves con rig KayKit verificado en Godot.
+Fecha: 2026-12-27. Estado: **fases 0–7 con contenido**: investigación, 5 props sencillos, image-to-3D TRELLIS.2 + QA PBR/Godot, 3 objetos complejos, edificio modular eurotown con atlas/LODs, 2 esculturas/monumentos, vehículo y máquina por piezas, personajes Nieves y Roque con rig KayKit y kit de mobiliario urbano con atlas compartido para el mapa de navegación.
 
 ## Decisiones provisionales
 
@@ -92,9 +92,20 @@ Fecha: 2026-12-27. Estado: **fases 0–6 con contenido**: investigación, 5 prop
 
 ## Integración en la escena principal (2026-12-27)
 
-- `games/retro_rpg/godot-projects/real-politics/scripts/phase2_scene.gd` consume ya los assets generados en la escena jugable principal (`scn_town_phase2_smoke`): edificio `msh_bldg_euro_townhouse_lod00/01/02.glb` como casa principal, vecina y lejana; `msh_char_nieves_lod00.glb` como `NPC_Nieves` con la librería compartida `res_anim_humanoid_core.tres`; y 14 props/esculturas/máquinas únicos mediante `ADVANCED_PROPS` (puesto de mercado, estantería, mesa de tasca, taburete, botella, taza TRELLIS.2, caja procedural y caja TRELLIS.2, farol, cartel, bomba, furgoneta, busto del alcalde y obelisco memorial).
+- `games/retro_rpg/godot-projects/real-politics/scripts/phase2_scene.gd` consume ya los assets generados en la escena jugable principal (`scn_town_phase2_smoke`): edificio `msh_bldg_euro_townhouse_lod00/01/02.glb` como casa principal, vecina y lejana; `msh_char_nieves_lod00.glb` y `msh_char_roque_lod00.glb` como `NPC_Nieves` y `NPC_Roque` con la librería compartida `res_anim_humanoid_core.tres`; y 19 props/esculturas/máquinas mediante `ADVANCED_PROPS` (los 14 anteriores más 2 farolas, banco y fuente del kit urbano; el árbol provisional se sustituyó por la jardinera generada).
 - La puerta interactiva superpuesta se alineó con la puerta del townhouse; el peón del jugador, el árbol y la textura `tex_town_ground_tile_256.png` siguen siendo provisionales. No existe todavía asset generado de Roque ni del protagonista.
-- Verificación: `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true` en headless; captura visible con `visual_feedback.py` en `builds/reviews/phase2_advanced_assets_v3.png` y revisión VLM local (las quejas del VLM sobre recortes de personajes no coinciden con la captura; se contrastaron y descartaron). El coste de draw calls/memoria de la escena ampliada está pendiente de medir.
+- Verificación: `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true` en headless, incluida prueba de colisión física del `CharacterBody3D` contra el edificio y comprobación de ruta que no entra en el AABB; captura visible con `visual_feedback.py` en `builds/reviews/phase2_nav_collisions.png` y revisión VLM local (sin objetos flotantes/recortados; se contrastó con la captura). Quedan pendientes el coste de draw calls/memoria, el peón del jugador y la textura del suelo.
+
+## Fase 7 implementada: kit de mobiliario urbano y Roque
+
+- **Roque** (`--phase character_roque`): tabernero de pueblo, corpulento, pelo gris, bigote, camisa blanca arremangada, chaleco oscuro, pañuelo rojo, delantal beige y pantalón oscuro; mismo rig KayKit de 19 huesos y `res_rig_kaykit_humanoid.tres`, sin keyframes en Blender. Asset `assets/models/msh_char_roque_lod00.glb`: **9.828 tris**, 17 materiales, 432.056 B, bounds 1,81 × 0,55 × 1,75 m, pies en z=0; storyboard `sb_char_roque_v01.png`; `gltf-transform validate` limpio. Se importó en Godot con BoneMap y comparte `res_anim_humanoid_core.tres`; en la escena principal aparece como `NPC_Roque` con idle.
+- **Kit urbano** (`--phase street`): 4 assets procedurales con un **atlas compartido de 512²** (`assets/textures/tex_props_street_atlas_512.png`, 12 celdas de piedra, madera, hierro, hojas, agua y cristal cálido) y UV por celda en todas las caras; material único `MAT_Props_Street_Atlas`. Storyboard `sb_props_street_nav_v01.png`.
+  - `msh_prop_street_lamp_lod00.glb` — 988 tris, 101.680 B, 0,68 × 0,68 × 4,00 m.
+  - `msh_prop_street_bench_lod00.glb` — 1.728 tris, 154.528 B, 1,80 × 0,66 × 1,045 m.
+  - `msh_prop_street_planter_lod00.glb` — 196 tris, 45.480 B, 1,83 × 1,83 × 3,13 m (jardinera de piedra + árbol).
+  - `msh_prop_street_fountain_lod00.glb` — 180 tris, 44.624 B, 2,88 × 2,88 × 2,37 m (fuente con agua en el atlas).
+- Previews: `builds/reviews/modeling_roque_preview.png` y `builds/reviews/modeling_street_preview.png`; los 5 GLB pasan `gltf-transform validate`, se importaron con `Godot --headless --import`, `normalize_godot_glb_imports.py` (sin sidecars) y se revisaron con captura visible + VLM en la escena principal (`builds/reviews/phase2_nav_collisions.png`).
+- **Colisiones y navegación en la app:** `scripts/phase2_scene.gd` crea un `StaticBody3D` con `BoxShape3D` por cada modelo estático (AABB combinado en mundo) y un `StaticBody3D` con cápsula para Marcelino/Nieves/Roque; el jugador es `CharacterBody3D` (cápsula, capa 2, colisión con capa 1) y se mueve con `move_and_collide`. El mapa de navegación es una rejilla `AStarGrid2D` de 40×40 celdas de 0,5 m sobre el mundo de 20×20 m, con radio de agente 0,34 m; el estado actual tiene **26 colliders estáticos** y **634 celdas bloqueadas** de 1600, y el autotest incluye una prueba física contra la colisión del edificio.
 
 ## Cómo se ejecutan las fases actuales
 
@@ -105,6 +116,8 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/too
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase sculptures --preview builds/reviews/modeling_sculptures_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase machines --preview builds/reviews/modeling_machines_preview.png
 blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase characters --preview builds/reviews/modeling_characters_preview.png
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase character_roque --preview builds/reviews/modeling_roque_preview.png
+blender --background --factory-startup --python-exit-code 1 --python scripts/tools/blender_modeling_system.py -- --phase street --preview builds/reviews/modeling_street_preview.png
 gltf-transform validate games/retro_rpg/godot-projects/real-politics/assets/models/msh_char_nieves_lod00.glb
 Godot_v4.8 --headless --path games/retro_rpg/godot-projects/real-politics --script res://scripts/dev/character_rig_check.gd
 python scripts/tools/normalize_godot_glb_imports.py

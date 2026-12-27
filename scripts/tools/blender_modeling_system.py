@@ -67,20 +67,25 @@ BUILDING_STORYBOARD_FILE = "sb_bldg_euro_townhouse_v01.png"
 SCULPTURE_STORYBOARD_FILE = "sb_sculpt_civic_monuments_v01.png"
 MACHINE_STORYBOARD_FILE = "sb_prop_civic_van_pump_v01.png"
 CHARACTER_STORYBOARD_FILE = "sb_char_nieves_v01.png"
+ROQUE_STORYBOARD_FILE = "sb_char_roque_v01.png"
+STREET_STORYBOARD_FILE = "sb_props_street_nav_v01.png"
 EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
+STREET_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_props_street_atlas_512.png"
 STAGE = "simple"
 COMPLEX_STAGE = "complex"
 BUILDING_STAGE = "buildings"
 SCULPTURE_STAGE = "sculptures"
 MACHINE_STAGE = "machines"
 CHARACTER_STAGE = "characters"
+ROQUE_STAGE = "character_roque"
+STREET_STAGE = "street"
 
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines", "characters"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines", "characters", "character_roque", "street"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -583,6 +588,54 @@ def build_eurotown_atlas(path: Path) -> bpy.types.Image:
     for cell, (color, pattern) in cells.items():
         base.fill_atlas_cell(pixels, size, cell, color, pattern)
     image = bpy.data.images.new("atlas_eurotown", width=size, height=size, alpha=True)
+    image.pixels.foreach_set(pixels)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+def atlas_prism(name: str, sides: int, radius_bottom: float, radius_top: float, height: float, center: tuple[float, float, float], side_cell: tuple[int, int], cap_cell: tuple[int, int], material: bpy.types.Material, collection: bpy.types.Collection, parent: bpy.types.Object, *, bottom_cell: tuple[int, int] | None = None, rotation_z: float = 0.0) -> bpy.types.Object:
+    verts: list[tuple[float, float, float]] = []
+    for radius, z in ((radius_bottom, 0.0), (radius_top, height)):
+        for index in range(sides):
+            angle = rotation_z + (math.tau * index / sides)
+            verts.append((math.cos(angle) * radius, math.sin(angle) * radius, z))
+    faces: list[tuple[int, ...]] = []
+    cells: list[tuple[int, int]] = []
+    for index in range(sides):
+        nxt = (index + 1) % sides
+        faces.append((index, nxt, sides + nxt, sides + index))
+        cells.append(side_cell)
+    faces.append(tuple(reversed(range(sides))))
+    cells.append(bottom_cell if bottom_cell is not None else cap_cell)
+    faces.append(tuple(range(sides, 2 * sides)))
+    cells.append(cap_cell)
+    return base.make_mesh_object(name, verts, faces, cells, center, material, collection, parent)
+
+
+def build_street_atlas(path: Path) -> bpy.types.Image:
+    size = 512
+    pixels = [0.18, 0.20, 0.22, 1.0] * (size * size)
+    cells = {
+        (0, 3): ((0.58, 0.56, 0.50), "stone"),
+        (1, 3): ((0.30, 0.29, 0.26), "stone"),
+        (2, 3): ((0.42, 0.20, 0.075), "wood"),
+        (3, 3): ((0.17, 0.075, 0.025), "wood"),
+        (0, 2): ((0.055, 0.06, 0.065), "solid"),
+        (1, 2): ((0.18, 0.36, 0.075), "plaster"),
+        (2, 2): ((0.07, 0.19, 0.04), "plaster"),
+        (3, 2): ((0.05, 0.19, 0.27), "glass"),
+        (0, 1): ((0.95, 0.62, 0.22), "glass"),
+        (1, 1): ((0.82, 0.79, 0.69), "stone"),
+        (2, 1): ((0.22, 0.15, 0.075), "stone"),
+        (3, 1): ((0.12, 0.28, 0.055), "plaster"),
+    }
+    for cell, (color, pattern) in cells.items():
+        base.fill_atlas_cell(pixels, size, cell, color, pattern)
+    image = bpy.data.images.new("atlas_props_street", width=size, height=size, alpha=True)
     image.pixels.foreach_set(pixels)
     path.parent.mkdir(parents=True, exist_ok=True)
     image.filepath_raw = str(path)
@@ -1306,6 +1359,359 @@ def build_machines(output_dir: Path, manifest_path: Path, preview_path: Path, sk
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_character_roque(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = bpy.data.objects.new("GEO_Char_Roque", None)
+    collection.objects.link(root)
+    armature_data = bpy.data.armatures.new("RoqueRigData")
+    rig = bpy.data.objects.new("Rig", armature_data)
+    collection.objects.link(rig)
+    rig.parent = root
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_bones = armature_data.edit_bones
+
+    def bone(name: str, head: tuple[float, float, float], tail: tuple[float, float, float], parent: str | None = None, connect: bool = False) -> None:
+        edit_bone = edit_bones.new(name)
+        edit_bone.head = head
+        edit_bone.tail = tail
+        if parent is not None:
+            edit_bone.parent = edit_bones[parent]
+            edit_bone.use_connect = connect
+
+    bone("root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.12))
+    bone("hips", (0.0, 0.0, 0.78), (0.0, 0.0, 0.92), "root")
+    bone("spine", (0.0, 0.0, 0.92), (0.0, 0.0, 1.10), "hips", True)
+    bone("chest", (0.0, 0.0, 1.10), (0.0, 0.0, 1.30), "spine", True)
+    bone("head", (0.0, 0.0, 1.30), (0.0, 0.0, 1.70), "chest", True)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        bone(f"upperarm.{side}", (0.20 * sign, 0.0, 1.20), (0.47 * sign, 0.0, 1.20), "chest")
+        bone(f"lowerarm.{side}", (0.47 * sign, 0.0, 1.20), (0.72 * sign, 0.0, 1.20), f"upperarm.{side}", True)
+        bone(f"wrist.{side}", (0.72 * sign, 0.0, 1.20), (0.88 * sign, 0.0, 1.20), f"lowerarm.{side}", True)
+        bone(f"upperleg.{side}", (0.125 * sign, 0.0, 0.78), (0.125 * sign, 0.0, 0.44), "hips")
+        bone(f"lowerleg.{side}", (0.125 * sign, 0.0, 0.44), (0.125 * sign, 0.0, 0.12), f"upperleg.{side}", True)
+        bone(f"foot.{side}", (0.125 * sign, 0.0, 0.12), (0.125 * sign, -0.20, 0.06), f"lowerleg.{side}", True)
+        bone(f"toes.{side}", (0.125 * sign, -0.20, 0.06), (0.125 * sign, -0.30, 0.04), f"foot.{side}", True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    parts: list[bpy.types.Object] = []
+
+    def add_part(name: str, kind: str, location: tuple[float, float, float], scale: tuple[float, float, float], mat: bpy.types.Material, bone_name: str, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), segments: int = 14, rings: int = 8) -> bpy.types.Object:
+        bpy.ops.object.select_all(action="DESELECT")
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1.0, location=location)
+        elif kind == "cube":
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=location)
+        elif kind == "cylinder":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=segments, radius=1.0, depth=2.0, location=location)
+        else:
+            raise ValueError(kind)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.rotation_euler = rotation
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if kind != "cube":
+            bpy.ops.object.shade_smooth()
+        obj.data.materials.append(mat)
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        modifier = obj.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+        base.move_to_collection(obj, collection)
+        obj.parent = rig
+        parts.append(obj)
+        return obj
+
+    add_part("GEO_Roque_Torso", "sphere", (0.0, -0.02, 1.07), (0.31, 0.235, 0.29), mats["roque_waistcoat"], "chest")
+    add_part("GEO_Roque_Belly", "sphere", (0.0, -0.04, 0.91), (0.275, 0.22, 0.19), mats["roque_waistcoat"], "spine")
+    add_part("GEO_Roque_ShirtFront", "sphere", (0.0, -0.235, 1.15), (0.105, 0.035, 0.19), mats["roque_shirt"], "chest")
+    add_part("GEO_Roque_CollarL", "cube", (0.065, -0.19, 1.29), (0.055, 0.028, 0.038), mats["roque_shirt"], "chest", (0.0, 0.35, 0.0))
+    add_part("GEO_Roque_CollarR", "cube", (-0.065, -0.19, 1.29), (0.055, 0.028, 0.038), mats["roque_shirt"], "chest", (0.0, -0.35, 0.0))
+    for index, z in enumerate((1.08, 1.00, 0.92)):
+        add_part(f"GEO_Roque_Button_{index + 1}", "sphere", (0.045, -0.268 if index == 0 else -0.255, z), (0.022, 0.015, 0.022), mats["roque_button"], "chest" if index == 0 else "spine")
+    add_part("GEO_Roque_Neckerchief", "sphere", (0.0, -0.185, 1.30), (0.125, 0.045, 0.055), mats["roque_red"], "chest")
+    add_part("GEO_Roque_NeckerchiefTail", "cube", (0.05, -0.235, 1.215), (0.045, 0.022, 0.09), mats["roque_red"], "chest", (0.0, -0.25, 0.15))
+    add_part("GEO_Roque_Apron", "sphere", (0.0, -0.225, 0.86), (0.235, 0.045, 0.33), mats["roque_apron"], "spine")
+    add_part("GEO_Roque_ApronPocket", "cube", (0.0, -0.27, 0.83), (0.13, 0.018, 0.075), mats["roque_apron_dark"], "spine")
+    add_part("GEO_Roque_ApronTie", "sphere", (0.0, -0.23, 1.05), (0.245, 0.02, 0.03), mats["roque_apron_dark"], "spine")
+    add_part("GEO_Roque_Hips", "sphere", (0.0, 0.0, 0.77), (0.24, 0.19, 0.14), mats["roque_trousers"], "hips")
+    add_part("GEO_Roque_Neck", "sphere", (0.0, 0.0, 1.31), (0.10, 0.095, 0.08), mats["roque_skin"], "head")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Roque_UpperArm_{side}", "sphere", (0.39 * sign, 0.0, 1.19), (0.17, 0.115, 0.115), mats["roque_shirt"], f"upperarm.{side}")
+        add_part(f"GEO_Roque_SleeveRoll_{side}", "sphere", (0.51 * sign, 0.0, 1.19), (0.09, 0.115, 0.115), mats["roque_shirt"], f"lowerarm.{side}")
+        add_part(f"GEO_Roque_LowerArm_{side}", "sphere", (0.64 * sign, 0.0, 1.19), (0.14, 0.095, 0.095), mats["roque_skin"], f"lowerarm.{side}")
+        add_part(f"GEO_Roque_Hand_{side}", "sphere", (0.82 * sign, 0.0, 1.19), (0.085, 0.075, 0.07), mats["roque_skin"], f"wrist.{side}")
+        add_part(f"GEO_Roque_Thigh_{side}", "sphere", (0.11 * sign, 0.0, 0.59), (0.115, 0.115, 0.21), mats["roque_trousers"], f"upperleg.{side}")
+        add_part(f"GEO_Roque_Shin_{side}", "sphere", (0.11 * sign, 0.0, 0.27), (0.085, 0.085, 0.19), mats["roque_trousers"], f"lowerleg.{side}")
+        add_part(f"GEO_Roque_Shoe_{side}", "sphere", (0.11 * sign, -0.06, 0.055), (0.075, 0.145, 0.055), mats["roque_shoe"], f"foot.{side}")
+    add_part("GEO_Roque_Head", "sphere", (0.0, -0.02, 1.50), (0.215, 0.205, 0.205), mats["roque_skin"], "head", segments=20, rings=12)
+    add_part("GEO_Roque_HairBack", "sphere", (0.0, 0.055, 1.55), (0.22, 0.19, 0.17), mats["roque_hair"], "head", segments=18, rings=10)
+    add_part("GEO_Roque_HairTop", "sphere", (0.0, -0.015, 1.615), (0.21, 0.19, 0.13), mats["roque_hair"], "head")
+    add_part("GEO_Roque_HairSideL", "sphere", (0.17, -0.03, 1.52), (0.065, 0.12, 0.10), mats["roque_hair"], "head")
+    add_part("GEO_Roque_HairSideR", "sphere", (-0.17, -0.03, 1.52), (0.065, 0.12, 0.10), mats["roque_hair"], "head")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Roque_Ear_{side}", "sphere", (0.215 * sign, -0.01, 1.48), (0.052, 0.042, 0.07), mats["roque_skin"], "head")
+        add_part(f"GEO_Roque_Cheek_{side}", "sphere", (0.115 * sign, -0.18, 1.43), (0.048, 0.028, 0.035), mats["roque_blush"], "head")
+        add_part(f"GEO_Roque_EyeWhite_{side}", "sphere", (0.082 * sign, -0.20, 1.535), (0.055, 0.042, 0.062), mats["roque_eye_white"], "head")
+        add_part(f"GEO_Roque_Iris_{side}", "sphere", (0.082 * sign, -0.236, 1.535), (0.028, 0.018, 0.034), mats["roque_iris"], "head")
+        add_part(f"GEO_Roque_Pupil_{side}", "sphere", (0.082 * sign, -0.25, 1.535), (0.014, 0.01, 0.02), mats["roque_pupil"], "head")
+        add_part(f"GEO_Roque_Glint_{side}", "sphere", (0.074 * sign, -0.258, 1.551), (0.007, 0.005, 0.008), mats["roque_eye_white"], "head")
+        add_part(f"GEO_Roque_Brow_{side}", "sphere", (0.082 * sign, -0.22, 1.61), (0.07, 0.025, 0.024), mats["roque_brow"], "head", (0.0, 0.22 * sign, 0.0))
+        add_part(f"GEO_Roque_Moustache_{side}", "sphere", (0.065 * sign, -0.238, 1.43), (0.09, 0.04, 0.038), mats["roque_hair"], "head", (0.0, 0.18 * sign, 0.0))
+    add_part("GEO_Roque_Nose", "sphere", (0.0, -0.232, 1.475), (0.062, 0.072, 0.062), mats["roque_skin_dark"], "head")
+    add_part("GEO_Roque_Mouth", "sphere", (0.0, -0.208, 1.375), (0.07, 0.02, 0.02), mats["roque_lips"], "head")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    body = bpy.context.object
+    body.name = "GEO_Roque_Body"
+    body.data.name = "GEO_Roque_Body"
+    body.parent = rig
+    for modifier in list(body.modifiers):
+        if modifier.type != "ARMATURE":
+            body.modifiers.remove(modifier)
+    if not any(modifier.type == "ARMATURE" for modifier in body.modifiers):
+        modifier = body.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+    return root, [rig, body]
+
+
+def build_roque(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Roque")
+    mats = build_materials()
+    mats["roque_skin"] = material("MAT_Roque_Skin", (0.84, 0.58, 0.43, 1.0), 0.62)
+    mats["roque_skin_dark"] = material("MAT_Roque_Skin_Dark", (0.76, 0.46, 0.34, 1.0), 0.64)
+    mats["roque_blush"] = material("MAT_Roque_Blush", (0.80, 0.36, 0.30, 1.0), 0.70)
+    mats["roque_hair"] = material("MAT_Roque_Hair", (0.34, 0.32, 0.29, 1.0), 0.62)
+    mats["roque_shirt"] = material("MAT_Roque_Shirt", (0.88, 0.85, 0.76, 1.0), 0.60)
+    mats["roque_waistcoat"] = material("MAT_Roque_Waistcoat", (0.12, 0.065, 0.035, 1.0), 0.66)
+    mats["roque_red"] = material("MAT_Roque_Neckerchief", (0.55, 0.055, 0.035, 1.0), 0.62)
+    mats["roque_apron"] = material("MAT_Roque_Apron", (0.62, 0.53, 0.37, 1.0), 0.82)
+    mats["roque_apron_dark"] = material("MAT_Roque_Apron_Dark", (0.42, 0.34, 0.23, 1.0), 0.84)
+    mats["roque_trousers"] = material("MAT_Roque_Trousers", (0.055, 0.06, 0.075, 1.0), 0.68)
+    mats["roque_shoe"] = material("MAT_Roque_Shoe", (0.10, 0.05, 0.025, 1.0), 0.44)
+    mats["roque_button"] = material("MAT_Roque_Button", (0.58, 0.48, 0.27, 1.0), 0.34, 0.55)
+    mats["roque_eye_white"] = material("MAT_Roque_Eye_White", (0.96, 0.95, 0.91, 1.0), 0.35)
+    mats["roque_iris"] = material("MAT_Roque_Iris", (0.22, 0.14, 0.065, 1.0), 0.32)
+    mats["roque_pupil"] = material("MAT_Roque_Pupil", (0.012, 0.012, 0.015, 1.0), 0.30)
+    mats["roque_brow"] = material("MAT_Roque_Brow", (0.28, 0.26, 0.23, 1.0), 0.75)
+    mats["roque_lips"] = material("MAT_Roque_Lips", (0.48, 0.18, 0.15, 1.0), 0.55)
+    root, char_objects = build_character_roque(mats, collection)
+    rig, body = char_objects[0], char_objects[1]
+    root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    low, high = mesh_bounds([body])
+    triangles = triangle_count([body])
+    mats_used = sorted({mat.name for mat in body.data.materials if mat is not None})
+    bones = ["root", "hips", "spine", "chest", "head"]
+    for side in ("l", "r"):
+        bones.extend([
+            f"upperarm.{side}", f"lowerarm.{side}", f"wrist.{side}",
+            f"upperleg.{side}", f"lowerleg.{side}", f"foot.{side}", f"toes.{side}",
+        ])
+    filename = "msh_char_roque_lod00.glb"
+    output = output_dir / filename
+    base.export_selected([root, rig, body], output, animations=False, apply=False)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(f"No se generó {output}")
+    entry = {
+        "name": "GEO_Char_Roque",
+        "file": filename,
+        "phase": ROQUE_STAGE,
+        "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+        "sha256": sha256_file(output),
+        "bytes": output.stat().st_size,
+        "triangles": triangles,
+        "mesh_parts": 1,
+        "source_parts": [body.name],
+        "materials": mats_used,
+        "bounds_min": low,
+        "bounds_max": high,
+        "pivot": "root empty at (0,0,0); pies en z=0; huesos KayKit",
+        "root": "GEO_Char_Roque",
+        "armature": "Rig",
+        "body_mesh": "GEO_Roque_Body",
+        "bones": bones,
+        "animations_in_blender": False,
+        "retarget_bone_map": "res://assets/rigs/res_rig_kaykit_humanoid.tres",
+        "shared_animation_library": "res://assets/animations/res_anim_humanoid_core.tres",
+        "parts": [rig.name, body.name],
+        "reference": f"games/retro_rpg/assets_src/storyboards/{ROQUE_STORYBOARD_FILE}",
+        "license": "Procedural asset generated by this repository; no third-party model",
+        "generator": "scripts/tools/blender_modeling_system.py",
+    }
+    entries = [entry]
+    preview_ok = False
+    if not skip_preview:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 0.95)), 2.45)
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": ROQUE_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{ROQUE_STORYBOARD_FILE}"],
+        "style": "mid-poly caricaturizado; rig humanoid KayKit (19 huesos), pivote en pies, SIN keyframes en Blender; animación compartida por librería",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, ROQUE_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
+def build_street_lamp(atlas: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_StreetLamp", collection)
+    parts: list[bpy.types.Object] = []
+    stone, stone_dark, iron, glow = (0, 3), (1, 3), (0, 2), (0, 1)
+
+    def box(name: str, size: tuple[float, float, float], center: tuple[float, float, float], cell: tuple[int, int], bevel: float = 0.008) -> bpy.types.Object:
+        part = atlas_box(name, size, center, cell, atlas, collection, root, bevel=bevel)
+        parts.append(part)
+        return part
+
+    parts.append(atlas_prism("GEO_Lamp_Base", 8, 0.34, 0.27, 0.32, (0.0, 0.0, 0.0), stone_dark, stone, atlas, collection, root))
+    box("GEO_Lamp_Plinth", (0.56, 0.56, 0.12), (0.0, 0.0, 0.08), stone, 0.015)
+    parts.append(atlas_prism("GEO_Lamp_Pedestal", 8, 0.19, 0.13, 0.44, (0.0, 0.0, 0.32), iron, iron, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Lamp_Pole", 8, 0.065, 0.048, 2.25, (0.0, 0.0, 0.76), iron, iron, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Lamp_Collar", 8, 0.13, 0.10, 0.12, (0.0, 0.0, 3.01), iron, iron, atlas, collection, root))
+    box("GEO_Lamp_Glass", (0.26, 0.26, 0.42), (0.0, 0.0, 3.31), glow, 0.01)
+    for ix, x in enumerate((-0.14, 0.14)):
+        for iy, y in enumerate((-0.14, 0.14)):
+            box(f"GEO_Lamp_Corner_{ix + 1}{iy + 1}", (0.032, 0.032, 0.46), (x, y, 3.31), iron, 0.004)
+    box("GEO_Lamp_FrameTop", (0.34, 0.34, 0.045), (0.0, 0.0, 3.54), iron, 0.006)
+    parts.append(atlas_prism("GEO_Lamp_Roof", 4, 0.36, 0.05, 0.31, (0.0, 0.0, 3.56), iron, iron, atlas, collection, root, rotation_z=math.pi / 4.0))
+    box("GEO_Lamp_Finial", (0.06, 0.06, 0.14), (0.0, 0.0, 3.93), iron, 0.008)
+    return root, parts
+
+
+def build_street_bench(atlas: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_StreetBench", collection)
+    parts: list[bpy.types.Object] = []
+    wood, wood_dark, iron = (2, 3), (3, 3), (0, 2)
+
+    def box(name: str, size: tuple[float, float, float], center: tuple[float, float, float], cell: tuple[int, int], bevel: float = 0.008) -> bpy.types.Object:
+        part = atlas_box(name, size, center, cell, atlas, collection, root, bevel=bevel)
+        parts.append(part)
+        return part
+
+    for index, y in enumerate((-0.24, -0.08, 0.08, 0.24)):
+        box(f"GEO_Bench_SeatSlat_{index + 1}", (1.8, 0.13, 0.055), (0.0, y, 0.47), wood if index % 2 == 0 else wood_dark, 0.014)
+    for index, z in enumerate((0.66, 0.82, 0.98)):
+        box(f"GEO_Bench_BackSlat_{index + 1}", (1.8, 0.055, 0.13), (0.0, 0.33, z), wood if index % 2 == 0 else wood_dark, 0.012)
+    for index, x in enumerate((-0.76, 0.76)):
+        box(f"GEO_Bench_FrontLeg_{index + 1}", (0.075, 0.075, 0.46), (x, -0.23, 0.23), iron, 0.01)
+        box(f"GEO_Bench_BackLeg_{index + 1}", (0.075, 0.075, 1.0), (x, 0.31, 0.50), iron, 0.01)
+        box(f"GEO_Bench_SeatRail_{index + 1}", (0.065, 0.62, 0.065), (x, 0.02, 0.42), iron, 0.008)
+        box(f"GEO_Bench_ArmRest_{index + 1}", (0.08, 0.56, 0.065), (x, 0.02, 0.68), iron, 0.01)
+    box("GEO_Bench_Stretcher", (1.52, 0.06, 0.06), (0.0, 0.05, 0.17), iron, 0.008)
+    return root, parts
+
+
+def build_street_planter_tree(atlas: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_PlanterTree", collection)
+    parts: list[bpy.types.Object] = []
+    stone, stone_dark, wood_dark, leaf, leaf_dark, leaf_light, soil = (0, 3), (1, 3), (3, 3), (1, 2), (2, 2), (3, 1), (2, 1)
+    parts.append(atlas_prism("GEO_Planter_Body", 8, 0.84, 0.72, 0.46, (0.0, 0.0, 0.0), stone, stone_dark, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Planter_Rim", 8, 0.88, 0.86, 0.12, (0.0, 0.0, 0.46), stone_dark, stone, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Planter_Soil", 8, 0.67, 0.67, 0.05, (0.0, 0.0, 0.56), soil, soil, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Planter_Trunk", 8, 0.13, 0.09, 1.12, (0.0, 0.0, 0.58), wood_dark, wood_dark, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Planter_LeavesLower", 8, 0.94, 0.68, 0.86, (0.0, 0.0, 1.42), leaf_dark, leaf_dark, atlas, collection, root, rotation_z=0.22))
+    parts.append(atlas_prism("GEO_Planter_LeavesMid", 8, 0.72, 0.46, 0.78, (0.0, 0.0, 2.02), leaf, leaf, atlas, collection, root, rotation_z=0.42))
+    parts.append(atlas_prism("GEO_Planter_LeavesTop", 8, 0.46, 0.16, 0.58, (0.0, 0.0, 2.55), leaf_light, leaf_light, atlas, collection, root, rotation_z=0.12))
+    return root, parts
+
+
+def build_street_fountain(atlas: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = new_prop_root("GEO_Prop_StreetFountain", collection)
+    parts: list[bpy.types.Object] = []
+    stone, stone_dark, water = (0, 3), (1, 3), (3, 2)
+    parts.append(atlas_prism("GEO_Fountain_Basin", 8, 1.56, 1.44, 0.38, (0.0, 0.0, 0.0), stone_dark, stone, atlas, collection, root, rotation_z=math.pi / 8.0))
+    parts.append(atlas_prism("GEO_Fountain_WaterSurface", 8, 1.22, 1.22, 0.05, (0.0, 0.0, 0.36), water, water, atlas, collection, root, rotation_z=math.pi / 8.0))
+    parts.append(atlas_prism("GEO_Fountain_Pedestal", 8, 0.38, 0.29, 0.88, (0.0, 0.0, 0.38), stone, stone_dark, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Fountain_UpperBowl", 8, 0.88, 0.66, 0.22, (0.0, 0.0, 1.24), stone_dark, stone, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Fountain_UpperWater", 8, 0.62, 0.62, 0.04, (0.0, 0.0, 1.45), water, water, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Fountain_Column", 8, 0.14, 0.11, 0.62, (0.0, 0.0, 1.47), stone, stone, atlas, collection, root))
+    parts.append(atlas_prism("GEO_Fountain_Finial", 4, 0.26, 0.04, 0.28, (0.0, 0.0, 2.09), stone_dark, stone, atlas, collection, root, rotation_z=math.pi / 4.0))
+    return root, parts
+
+
+def build_street(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Street")
+    image = build_street_atlas(STREET_ATLAS_PATH)
+    atlas = base.make_atlas_material("MAT_Props_Street_Atlas", image)
+    street_assets = (
+        ("msh_prop_street_lamp_lod00.glb", "GEO_Prop_StreetLamp", build_street_lamp, (-3.7, 0.0, 0.0)),
+        ("msh_prop_street_bench_lod00.glb", "GEO_Prop_StreetBench", build_street_bench, (-1.8, 0.0, 0.0)),
+        ("msh_prop_street_planter_lod00.glb", "GEO_Prop_PlanterTree", build_street_planter_tree, (0.5, 0.0, 0.0)),
+        ("msh_prop_street_fountain_lod00.glb", "GEO_Prop_StreetFountain", build_street_fountain, (3.6, 0.0, 0.0)),
+    )
+    entries: list[dict] = []
+    for filename, root_name, builder, preview_position in street_assets:
+        root, source_parts = builder(atlas, collection)
+        root.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        low, high = mesh_bounds(source_parts)
+        triangles = triangle_count(source_parts)
+        source_names = [obj.name for obj in source_parts]
+        materials = sorted({mat.name for obj in source_parts for mat in obj.data.materials if mat is not None})
+        merged = merge_static_parts(f"{root_name}_Mesh", source_parts)
+        output = output_dir / filename
+        base.export_selected([root, merged], output)
+        if not output.is_file() or output.stat().st_size == 0:
+            raise RuntimeError(f"No se generó {output}")
+        entries.append({
+            "name": root_name,
+            "file": filename,
+            "phase": STREET_STAGE,
+            "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(output),
+            "bytes": output.stat().st_size,
+            "triangles": triangles,
+            "mesh_parts": 1,
+            "source_parts": source_names,
+            "materials": materials,
+            "atlas": str(STREET_ATLAS_PATH.relative_to(ROOT)).replace("\\", "/"),
+            "bounds_min": low,
+            "bounds_max": high,
+            "pivot": "root empty at (0,0,0); base z=0",
+            "root": root_name,
+            "parts": [merged.name],
+            "reference": f"games/retro_rpg/assets_src/storyboards/{STREET_STORYBOARD_FILE}",
+            "license": "Procedural asset generated by this repository; no third-party model",
+            "generator": "scripts/tools/blender_modeling_system.py",
+        })
+        root.location = preview_position
+        bpy.context.view_layer.update()
+
+    preview_ok = False
+    if not skip_preview and entries:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 1.35)), 10.5, "TEXTURE")
+
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": STREET_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{STREET_STORYBOARD_FILE}"],
+        "atlas": str(STREET_ATLAS_PATH.relative_to(ROOT)).replace("\\", "/"),
+        "atlas_size": 512,
+        "material": "MAT_Props_Street_Atlas",
+        "style": "mid-poly caricaturizado; kit de mobiliario urbano con atlas 512 compartido y UV por celda; pivote base z=0; 1 m = 1 unidad",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, STREET_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def build_characters(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
     base.reset_scene()
     collection = base.new_collection("COL_Modeling_Characters")
@@ -1410,6 +1816,12 @@ def main() -> int:
     elif args.phase == "characters":
         result = build_characters(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = CHARACTER_STAGE
+    elif args.phase == "street":
+        result = build_street(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = STREET_STAGE
+    elif args.phase == "character_roque":
+        result = build_roque(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = ROQUE_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE

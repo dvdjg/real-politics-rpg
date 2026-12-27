@@ -1,6 +1,6 @@
 {
   "tool": "comfyui_storyboard",
-  "updated_at": "2026-12-27T00:26:38",
+  "updated_at": "2026-12-27T23:01:18",
   "base_url": "http://legion:8000",
   "template": "E:\\Programa\\AI\\real-politics-rpg\\docs\\references\\legion_ia\\flux2_klein_txt2img.json",
   "storyboards": [
@@ -107,6 +107,32 @@
       "comfyui_version": "0.42.0",
       "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
       "created_at": "2026-12-27T00:26:38"
+    },
+    {
+      "file": "sb_char_roque_v01.png",
+      "name": "char_roque",
+      "version": 1,
+      "prompt": "Character reference sheet of Roque, a Spanish village tavern keeper man around fifty, stocky and broad, short grey hair, thick moustache, white rolled-sleeve shirt, dark waistcoat, red neckerchief, beige apron, dark trousers, sturdy shoes, friendly but shrewd expression, full body three-quarter view, isolated on plain light grey background, mid-poly stylized caricature RPG, crisp lighting, no text, no watermark.",
+      "size": 1024,
+      "steps": 20,
+      "seed": 12345,
+      "prompt_id": "78a3d9b1-3af8-4642-8e51-deeee7b39cf0",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-27T23:00:08"
+    },
+    {
+      "file": "sb_props_street_nav_v01.png",
+      "name": "props_street_nav",
+      "version": 1,
+      "prompt": "Reference sheet of four separate mid-poly stylized European small-town street props on a plain light grey background, clearly separated and not overlapping: an ornate cast-iron street lamp with warm glass lantern, a wooden slatted park bench with dark iron legs, a stone planter with a leafy small municipal tree, and a round stone public fountain with a central pedestal and blue water; warm realistic materials, crisp studio lighting, no text, no watermark.",
+      "size": 1024,
+      "steps": 20,
+      "seed": 12345,
+      "prompt_id": "d32ac8ac-ca3c-47e6-86c7-3b1d173dc07d",
+      "comfyui_version": "0.42.0",
+      "device": "cuda:0 NVIDIA GeForce RTX 5080 Laptop GPU : cudaMallocAsync",
+      "created_at": "2026-12-27T23:01:18"
     }
   ]
 }

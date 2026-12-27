@@ -4,11 +4,12 @@ const MODEL_PATHS := {
 	"building": "res://assets/models/msh_bldg_euro_townhouse_lod00.glb",
 	"building_neighbor": "res://assets/models/msh_bldg_euro_townhouse_lod01.glb",
 	"building_far": "res://assets/models/msh_bldg_euro_townhouse_lod02.glb",
-	"tree": "res://assets/models/msh_prop_tree_lod00.glb",
+	"tree": "res://assets/models/msh_prop_street_planter_lod00.glb",
 	"pawn": "res://assets/models/msh_char_pawn_lod00.glb",
 }
 const MARCELINO_PATH := "res://assets/models/msh_char_marcelino_lod00.glb"
 const NIEVES_PATH := "res://assets/models/msh_char_nieves_lod00.glb"
+const ROQUE_PATH := "res://assets/models/msh_char_roque_lod00.glb"
 const MARCELINO_ANIMATION_PATH := "res://assets/animations/res_anim_humanoid_core.tres"
 const ADVANCED_PROPS := [
 	{"name": "Asset_MarketStall", "path": "res://assets/models/msh_prop_market_stall_lod00.glb", "position": Vector3(3.6, 0.0, -2.0), "rotation_y": -12.0},
@@ -25,7 +26,11 @@ const ADVANCED_PROPS := [
 	{"name": "Asset_Pump", "path": "res://assets/models/msh_prop_civic_pump_lod00.glb", "position": Vector3(4.9, 0.0, 1.6), "rotation_y": -15.0},
 	{"name": "Asset_Van", "path": "res://assets/models/msh_prop_delivery_van_lod00.glb", "position": Vector3(5.1, 0.0, -3.4), "rotation_y": 20.0},
 	{"name": "Asset_BustMayor", "path": "res://assets/models/msh_sculpt_bust_mayor_lod00.glb", "position": Vector3(0.2, 0.0, -2.9), "rotation_y": -10.0},
-	{"name": "Asset_Obelisk", "path": "res://assets/models/msh_sculpt_obelisk_memorial_lod00.glb", "position": Vector3(-8.4, 0.0, 0.4), "rotation_y": 0.0},
+	{"name": "Asset_Obelisk", "path": "res://assets/models/msh_sculpt_obelisk_memorial_lod00.glb", "position": Vector3(-8.8, 0.0, -2.4), "rotation_y": 0.0},
+	{"name": "Asset_StreetLampA", "path": "res://assets/models/msh_prop_street_lamp_lod00.glb", "position": Vector3(-2.4, 0.0, 2.9), "rotation_y": 0.0},
+	{"name": "Asset_StreetLampB", "path": "res://assets/models/msh_prop_street_lamp_lod00.glb", "position": Vector3(-4.8, 0.0, 1.0), "rotation_y": 20.0},
+	{"name": "Asset_StreetBench", "path": "res://assets/models/msh_prop_street_bench_lod00.glb", "position": Vector3(-7.2, 0.0, 4.4), "rotation_y": 180.0},
+	{"name": "Asset_StreetFountain", "path": "res://assets/models/msh_prop_street_fountain_lod00.glb", "position": Vector3(-7.2, 0.0, 2.2), "rotation_y": 15.0},
 ]
 const TEXTURE_PATHS := {
 	"icon": "res://assets/textures/tex_ui_icon_town_256.png",
@@ -38,14 +43,20 @@ const INTERACTION_RANGE := 1.8
 const PLAYER_START := Vector3(1.2, 0.0, 2.4)
 const NPC_POSITION := Vector3(-3.0, 0.0, -0.65)
 const NIEVES_POSITION := Vector3(-0.7, 0.0, 0.6)
+const ROQUE_POSITION := Vector3(3.85, 0.0, 0.15)
 const BUILDING_POSITION := Vector3(-4.4, 0.0, -3.2)
 const NEIGHBOR_BUILDING_POSITION := Vector3(1.7, 0.0, -6.0)
 const FAR_BUILDING_POSITION := Vector3(7.6, 0.0, -8.4)
-const TREE_POSITION := Vector3(-7.2, 0.0, 2.6)
+const TREE_POSITION := Vector3(-8.9, 0.0, 0.6)
 const DOOR_POSITION := Vector3(-4.4, 1.32, -1.49)
 const DATA_TOKEN_POSITION := Vector3(-3.45, 0.45, -0.85)
 const CAMERA_POSITION := Vector3(20.0, 21.6, 20.0)
 const CAMERA_TARGET := Vector3(-0.8, 4.6, -1.2)
+const NAV_CELL_SIZE := 0.5
+const NAV_WORLD_HALF := 10.0
+const NAV_GRID_SIZE := 40
+const NAV_AGENT_RADIUS := 0.34
+const NAV_NO_GOAL := Vector3(1.0e9, 1.0e9, 1.0e9)
 const SAVE_PATH := "user://saves/phase2_state.json"
 const TRACE_PATH := "user://logs/phase2_smoke.jsonl"
 const DATA_TEXT := "La licencia de obra está en el cajón 4 del archivo municipal."
@@ -114,6 +125,11 @@ var _pc_ui_timer: float = 0.0
 var _pc_last_backend: String = ""
 var _pc_last_action: String = ""
 var _pc_last_dialogue: String = ""
+var _colliders: Array[Dictionary] = []
+var _collision_bodies: Dictionary = {}
+var _nav_astar: AStarGrid2D
+var _nav_path: PackedVector3Array = PackedVector3Array()
+var _nav_goal: Vector3 = NAV_NO_GOAL
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--dialogue-spike"):
@@ -302,8 +318,14 @@ func _build_world() -> void:
 			_instantiate_character(nieves_scene, "NPC_Nieves", NIEVES_POSITION, "Nieves", 2.1)
 		else:
 			_record_error("no se pudo cargar el GLB de Nieves")
+		var roque_scene := load(ROQUE_PATH) as PackedScene
+		if roque_scene != null:
+			_instantiate_character(roque_scene, "NPC_Roque", ROQUE_POSITION, "Roque", 2.15)
+		else:
+			_record_error("no se pudo cargar el GLB de Roque")
 	if _player != null:
 		_target = _player.position
+	_build_navigation()
 
 func _load_textures() -> void:
 	for key in TEXTURE_PATHS:
@@ -329,6 +351,7 @@ func _add_static_model(key: String, position: Vector3, rotation_y: float = 0.0) 
 	instance.rotation_degrees.y = rotation_y
 	add_child(instance)
 	_models[key] = instance
+	_add_mesh_collider(instance, "Col_%s" % key)
 	return instance
 
 func _add_advanced_props() -> void:
@@ -347,17 +370,100 @@ func _add_advanced_props() -> void:
 		instance.rotation_degrees.y = float(entry["rotation_y"])
 		add_child(instance)
 		_models[node_name] = instance
+		_add_mesh_collider(instance, "Col_%s" % node_name)
+
+func _combined_world_aabb(model: Node3D) -> AABB:
+	var result := AABB()
+	var initialized := false
+	var stack: Array[Node] = [model]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is MeshInstance3D:
+			var mesh_instance := node as MeshInstance3D
+			if mesh_instance.mesh != null:
+				var box := mesh_instance.global_transform * mesh_instance.get_aabb()
+				if not initialized:
+					result = box
+					initialized = true
+				else:
+					result = result.merge(box)
+		for child in node.get_children():
+			stack.append(child)
+	return result
+
+func _add_mesh_collider(model: Node3D, collider_name: String) -> void:
+	var aabb := _combined_world_aabb(model)
+	if aabb.size.x <= 0.001 or aabb.size.y <= 0.001 or aabb.size.z <= 0.001:
+		_record_error("AABB inválido para colisión de %s" % collider_name)
+		return
+	var body := StaticBody3D.new()
+	body.name = collider_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape_node := CollisionShape3D.new()
+	shape_node.name = "CollisionShape"
+	var box_shape := BoxShape3D.new()
+	box_shape.size = aabb.size
+	shape_node.shape = box_shape
+	body.add_child(shape_node)
+	body.position = aabb.get_center()
+	add_child(body)
+	_collision_bodies[collider_name] = body
+	_colliders.append({
+		"name": collider_name,
+		"kind": "box",
+		"center": aabb.get_center(),
+		"size": aabb.size,
+	})
+
+func _add_character_collider(character: Node3D, collider_name: String, radius: float = 0.36, height: float = 1.75) -> void:
+	var body := StaticBody3D.new()
+	body.name = collider_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape_node := CollisionShape3D.new()
+	shape_node.name = "CollisionShape"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = radius
+	capsule.height = height
+	shape_node.shape = capsule
+	shape_node.position = Vector3(0.0, height * 0.5, 0.0)
+	body.add_child(shape_node)
+	character.add_child(body)
+	_collision_bodies[collider_name] = body
+	_colliders.append({
+		"name": collider_name,
+		"kind": "capsule",
+		"center": Vector3(character.position.x, height * 0.5, character.position.z),
+		"radius": radius,
+	})
 
 func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
-	var instance := scene.instantiate() as Node3D
-	if instance == null:
+	if scene == null:
 		_record_error("no se pudo instanciar el peón %s" % node_name)
 		return null
-	instance.name = node_name
-	instance.position = position
-	add_child(instance)
-	_add_name_label(instance, label_text, 2.4)
-	return instance
+	var visual := scene.instantiate() as Node3D
+	if visual == null:
+		_record_error("no se pudo instanciar el peón %s" % node_name)
+		return null
+	var body := CharacterBody3D.new()
+	body.name = node_name
+	body.position = position
+	body.collision_layer = 2
+	body.collision_mask = 1
+	add_child(body)
+	body.add_child(visual)
+	visual.position = Vector3.ZERO
+	var shape_node := CollisionShape3D.new()
+	shape_node.name = "PlayerCollision"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.7
+	shape_node.shape = capsule
+	shape_node.position = Vector3(0.0, 0.85, 0.0)
+	body.add_child(shape_node)
+	_add_name_label(body, label_text, 2.4)
+	return body
 
 func _add_name_label(parent: Node3D, label_text: String, height: float) -> void:
 	var label := Label3D.new()
@@ -378,6 +484,7 @@ func _instantiate_character(scene: PackedScene, node_name: String, position: Vec
 	instance.name = node_name
 	instance.position = position
 	add_child(instance)
+	_add_character_collider(instance, "Col_%s" % node_name)
 	_add_name_label(instance, label_text, label_height)
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
@@ -762,14 +869,118 @@ func set_target_from_screen(screen_position: Vector2) -> bool:
 	_target = hit
 	return true
 
+func _nav_cell_center(cell: Vector2i) -> Vector3:
+	return Vector3(
+		-NAV_WORLD_HALF + (float(cell.x) + 0.5) * NAV_CELL_SIZE,
+		0.0,
+		-NAV_WORLD_HALF + (float(cell.y) + 0.5) * NAV_CELL_SIZE
+	)
+
+func _nav_world_to_cell(position: Vector3) -> Vector2i:
+	var cell_x := clampi(int(floor((position.x + NAV_WORLD_HALF) / NAV_CELL_SIZE)), 0, NAV_GRID_SIZE - 1)
+	var cell_z := clampi(int(floor((position.z + NAV_WORLD_HALF) / NAV_CELL_SIZE)), 0, NAV_GRID_SIZE - 1)
+	return Vector2i(cell_x, cell_z)
+
+func _nav_cell_valid(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < NAV_GRID_SIZE and cell.y < NAV_GRID_SIZE
+
+func _nav_point_blocked(point: Vector3, collider: Dictionary) -> bool:
+	var center: Vector3 = collider["center"]
+	var dx := point.x - center.x
+	var dz := point.z - center.z
+	if str(collider["kind"]) == "capsule":
+		var radius := float(collider["radius"]) + NAV_AGENT_RADIUS
+		return dx * dx + dz * dz <= radius * radius
+	var size: Vector3 = collider["size"]
+	return absf(dx) <= size.x * 0.5 + NAV_AGENT_RADIUS and absf(dz) <= size.z * 0.5 + NAV_AGENT_RADIUS
+
+func _build_navigation() -> void:
+	_nav_astar = AStarGrid2D.new()
+	_nav_astar.region = Rect2i(0, 0, NAV_GRID_SIZE, NAV_GRID_SIZE)
+	_nav_astar.cell_size = Vector2(NAV_CELL_SIZE, NAV_CELL_SIZE)
+	_nav_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_nav_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav_astar.update()
+	var blocked := 0
+	for iz in range(NAV_GRID_SIZE):
+		for ix in range(NAV_GRID_SIZE):
+			var cell := Vector2i(ix, iz)
+			var center := _nav_cell_center(cell)
+			for collider in _colliders:
+				if _nav_point_blocked(center, collider):
+					_nav_astar.set_point_solid(cell, true)
+					blocked += 1
+					break
+	_nav_path = PackedVector3Array()
+	_nav_goal = NAV_NO_GOAL
+	_log_event("navigation_ready", "cells=%d blocked=%d colliders=%d" % [NAV_GRID_SIZE * NAV_GRID_SIZE, blocked, _colliders.size()])
+
+func _nav_nearest_walkable(cell: Vector2i) -> Vector2i:
+	if not _nav_cell_valid(cell):
+		return Vector2i(-1, -1)
+	if not _nav_astar.is_point_solid(cell):
+		return cell
+	for radius in range(1, 9):
+		for dz in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if absi(dx) != radius and absi(dz) != radius:
+					continue
+				var candidate := Vector2i(cell.x + dx, cell.y + dz)
+				if _nav_cell_valid(candidate) and not _nav_astar.is_point_solid(candidate):
+					return candidate
+	return Vector2i(-1, -1)
+
+func _compute_nav_path(from_position: Vector3, to_position: Vector3) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	if _nav_astar == null:
+		return path
+	var raw_from := _nav_world_to_cell(from_position)
+	var raw_to := _nav_world_to_cell(to_position)
+	var from_cell := _nav_nearest_walkable(raw_from)
+	var to_cell := _nav_nearest_walkable(raw_to)
+	if from_cell.x < 0 or to_cell.x < 0:
+		return path
+	var ids := _nav_astar.get_id_path(from_cell, to_cell)
+	for cell in ids:
+		path.append(_nav_cell_center(cell))
+	if not path.is_empty() and raw_to == to_cell:
+		path[path.size() - 1] = Vector3(to_position.x, 0.0, to_position.z)
+	return path
+
 func _advance_player(delta: float) -> void:
 	if _player == null:
 		return
 	var current := _player.position
-	var target := Vector3(_target.x, current.y, _target.z)
-	if current.distance_to(target) < 0.001:
+	var target := Vector3(_target.x, 0.0, _target.z)
+	if _nav_astar == null:
+		if current.distance_to(target) < 0.001:
+			return
+		_player.position = current.move_toward(target, MOVE_SPEED * delta)
 		return
-	_player.position = current.move_toward(target, MOVE_SPEED * delta)
+	if current.distance_to(target) < 0.001:
+		_nav_path.clear()
+		return
+	if _nav_goal.distance_to(target) > 0.01:
+		_nav_goal = target
+		_nav_path = _compute_nav_path(current, target)
+	if _nav_path.is_empty():
+		return
+	var waypoint := _nav_path[0]
+	waypoint.y = 0.0
+	var to_point := waypoint - Vector3(current.x, 0.0, current.z)
+	var distance := to_point.length()
+	if distance < 0.06:
+		_nav_path.remove_at(0)
+		return
+	var step := to_point.normalized() * minf(MOVE_SPEED * delta, distance)
+	if _player is CharacterBody3D:
+		var collision := (_player as CharacterBody3D).move_and_collide(step)
+		if collision != null:
+			_nav_goal = NAV_NO_GOAL
+			_nav_path.clear()
+	else:
+		_player.position = current + step
 
 func _local_frame_ms() -> int:
 	if _frames_sampled <= 0 or _frame_seconds_total <= 0.0:
@@ -810,12 +1021,32 @@ func _run_autotest() -> void:
 		_record_error("el menú de interacción debe empezar cerrado")
 	if _rule != null and int(_rule.call("get_favor")) != 0:
 		_record_error("el favor inicial debe ser 0")
+	if _nav_astar == null or _colliders.size() < 24 or _collision_bodies.size() < 24:
+		_record_error("colisiones/navegación incompletas: colliders=%d cuerpos=%d" % [_colliders.size(), _collision_bodies.size()])
+	if _nav_astar != null:
+		var blocked_path := _compute_nav_path(PLAYER_START, Vector3(BUILDING_POSITION.x, 0.0, -1.3))
+		if blocked_path.is_empty():
+			_record_error("no hay ruta alternativa hacia el edificio")
+		else:
+			var blocked_target := blocked_path[blocked_path.size() - 1]
+			if blocked_target.x > -7.0 and blocked_target.x < -1.8 and blocked_target.z > -5.3 and blocked_target.z < -1.05:
+				_record_error("la rejilla de navegación permite entrar en el edificio: %s" % str(blocked_target))
+	if _player is CharacterBody3D and _collision_bodies.has("Col_building"):
+		var test_body := _player as CharacterBody3D
+		test_body.position = Vector3(BUILDING_POSITION.x, 0.0, 0.1)
+		var collision := test_body.move_and_collide(Vector3(0.0, 0.0, -1.5))
+		if collision == null or test_body.position.z < -0.6:
+			_record_error("el jugador atravesó la colisión del edificio: z=%.2f" % test_body.position.z)
+		test_body.position = PLAYER_START
+		_target = PLAYER_START
+		_nav_goal = NAV_NO_GOAL
+		_nav_path.clear()
 	if _player != null and _npc != null:
 		var start := _player.position
 		var viewport_size := get_viewport().get_visible_rect().size
 		if not set_target_from_screen(Vector2(viewport_size.x * 0.62, viewport_size.y * 0.68)):
 			_record_error("el raycast de movimiento falló")
-		_target = _npc.position + Vector3(1.4, 0.0, -0.9)
+		_target = _npc.position + Vector3(1.5, 0.0, 0.5)
 		for _step in range(80):
 			_advance_player(0.1)
 		if _player.position.distance_to(start) < 0.5:
