@@ -93,6 +93,36 @@ func run(scene: Node, simulator: PlayerInputSimulator) -> Dictionary:
 			if panel_after_close != null and panel_after_close.visible:
 				_fail("CloseButton no cerró InteractionPanel")
 
+	await simulator.click_control(talk_button)
+	await scene.get_tree().process_frame
+	var dialogue_button := _find_control(scene, "DialogueButton") as Button
+	if dialogue_button == null:
+		_fail("falta DialogueButton")
+	else:
+		await simulator.click_control(dialogue_button)
+		await scene.get_tree().process_frame
+		var dialogue_panel := _find_control(scene, "DialoguePanel")
+		if dialogue_panel == null or not dialogue_panel.visible:
+			_fail("DialogueButton no abrió DialoguePanel")
+		else:
+			var options_box := _find_node(scene, "DialogueOptions") as VBoxContainer
+			if options_box == null or options_box.get_child_count() == 0:
+				_fail("DialoguePanel sin opciones")
+			else:
+				var first_option := options_box.get_child(0) as Button
+				if first_option != null:
+					await simulator.click_control(first_option)
+					await scene.get_tree().process_frame
+				var transcript := _find_control(scene, "DialogueTranscript") as RichTextLabel
+				if transcript == null or transcript.text.find("Tú:") < 0:
+					_fail("el diálogo no registró la opción elegida")
+			var dialogue_close := _find_control(scene, "DialogueCloseButton") as Button
+			if dialogue_close != null:
+				await simulator.click_control(dialogue_close)
+				await scene.get_tree().process_frame
+				if dialogue_panel.visible:
+					_fail("DialogueCloseButton no cerró DialoguePanel")
+
 	var before_drag := player.global_position
 	var drag_from := camera.unproject_position(Vector3(0.0, 0.0, 1.8))
 	var drag_to := camera.unproject_position(Vector3(2.4, 0.0, 3.4))
@@ -126,7 +156,7 @@ func run(scene: Node, simulator: PlayerInputSimulator) -> Dictionary:
 
 
 func _result() -> Dictionary:
-	var marker := "PLAYER_SIM_OK actions=touch_move,mouse_move,click_talk,click_ask,click_close,drag_move,click_obstacle,f3_nav_overlay favor=1 door=open data=revelado"
+	var marker := "PLAYER_SIM_OK actions=touch_move,mouse_move,click_talk,click_ask,click_close,drag_move,click_obstacle,f3_nav_overlay,dialogue_ui favor=1 door=open data=revelado"
 	if not errors.is_empty():
 		marker = "PLAYER_SIM_FAIL: " + "; ".join(errors)
 	return {

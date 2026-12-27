@@ -5,9 +5,9 @@ const MODEL_PATHS := {
 	"building_neighbor": "res://assets/models/msh_bldg_euro_townhouse_lod01.glb",
 	"building_far": "res://assets/models/msh_bldg_euro_townhouse_lod02.glb",
 	"tree": "res://assets/models/msh_prop_street_planter_lod00.glb",
-	"pawn": "res://assets/models/msh_char_pawn_lod00.glb",
 }
 const MARCELINO_PATH := "res://assets/models/msh_char_marcelino_lod00.glb"
+const PROTAGONIST_PATH := "res://assets/models/msh_char_protagonist_lod00.glb"
 const NIEVES_PATH := "res://assets/models/msh_char_nieves_lod00.glb"
 const ROQUE_PATH := "res://assets/models/msh_char_roque_lod00.glb"
 const MARCELINO_ANIMATION_PATH := "res://assets/animations/res_anim_humanoid_core.tres"
@@ -35,7 +35,12 @@ const ADVANCED_PROPS := [
 const TEXTURE_PATHS := {
 	"icon": "res://assets/textures/tex_ui_icon_town_256.png",
 	"portrait": "res://assets/textures/tex_ui_portrait_npc_256.png",
-	"tile": "res://assets/textures/tex_town_ground_tile_256.png",
+	"tile": "res://assets/textures/tex_town_ground_tile_512.png",
+}
+const TEXTURE_SIZES := {
+	"icon": Vector2i(256, 256),
+	"portrait": Vector2i(256, 256),
+	"tile": Vector2i(512, 512),
 }
 const CAMERA_FOV := 32.0
 const MOVE_SPEED := 4.0
@@ -57,6 +62,7 @@ const NAV_WORLD_HALF := 10.0
 const NAV_GRID_SIZE := 40
 const NAV_AGENT_RADIUS := 0.34
 const NAV_NO_GOAL := Vector3(1.0e9, 1.0e9, 1.0e9)
+const TRIMESH_COLLIDER_KEYS := ["building", "building_neighbor", "building_far"]
 const SAVE_PATH := "user://saves/phase2_state.json"
 const TRACE_PATH := "user://logs/phase2_smoke.jsonl"
 const DATA_TEXT := "La licencia de obra está en el cajón 4 del archivo municipal."
@@ -77,6 +83,7 @@ var _metrics_label: Label
 var _interaction_panel: PanelContainer
 var _talk_button: Button
 var _ask_button: Button
+var _dialogue_button: Button
 var _save_button: Button
 var _load_button: Button
 var _close_button: Button
@@ -131,6 +138,19 @@ var _nav_astar: AStarGrid2D
 var _nav_path: PackedVector3Array = PackedVector3Array()
 var _nav_goal: Vector3 = NAV_NO_GOAL
 var _nav_debug_overlay: MeshInstance3D
+var _player_animation: AnimationPlayer
+var _dialogue_engine: DialogueSpikeEngine
+var _dialogue_panel: PanelContainer
+var _dialogue_title_label: Label
+var _dialogue_scene_label: Label
+var _dialogue_transcript: RichTextLabel
+var _dialogue_options_box: VBoxContainer
+var _dialogue_close_button: Button
+var _lore_profiles: Array[CharacterProfile] = []
+var _lore_button: Button
+var _lore_panel: PanelContainer
+var _lore_list: VBoxContainer
+var _lore_close_button: Button
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--dialogue-spike"):
@@ -147,8 +167,12 @@ func _ready() -> void:
 	_pc_mode = _is_pc_mode()
 	_pc_screenshot_path = OS.get_environment("RP_PC_SCREENSHOT")
 	_autotest_running = _is_autotest() and not _pc_autotest_running
+	_dialogue_engine = DialogueSpikeEngine.new()
 	_build_rule()
 	_initialize_logger()
+	_lore_profiles = NpcLoreLoader.load_directory("res://data/lore_npcs")
+	if _lore_profiles.size() != 12:
+		_record_error("el lore debe cargar 12 NPCs; cargados=%d" % _lore_profiles.size())
 	_build_world()
 	_build_ui()
 	if _pc_mode:
@@ -157,7 +181,7 @@ func _ready() -> void:
 	_update_status_ui()
 	_update_proximity_ui()
 	var load_ms := Time.get_ticks_msec() - _load_started_ms
-	_log_event("scene_loaded", "load_ms=%d" % load_ms, load_ms)
+	_log_event("scene_loaded", "load_ms=%d lore_npcs=%d" % [load_ms, _lore_profiles.size()], load_ms)
 	if _autotest_running:
 		call_deferred("_run_autotest")
 	elif _pc_autotest_running:
@@ -194,6 +218,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _nav_debug_overlay != null:
 			_nav_debug_overlay.visible = not _nav_debug_overlay.visible
 			get_viewport().set_input_as_handled()
+		return
+	if _dialogue_panel != null and _dialogue_panel.visible:
+		return
+	if _lore_panel != null and _lore_panel.visible:
 		return
 	if _interaction_panel != null and _interaction_panel.visible:
 		return
@@ -262,7 +290,7 @@ func _build_world() -> void:
 	ground_material.albedo_color = Color("8da06b")
 	if _textures.get("tile") is Texture2D:
 		ground_material.albedo_texture = _textures["tile"]
-		ground_material.uv1_scale = Vector3(6.0, 6.0, 1.0)
+		ground_material.uv1_scale = Vector3(10.0, 10.0, 1.0)
 	ground.material_override = ground_material
 	add_child(ground)
 
@@ -308,17 +336,17 @@ func _build_world() -> void:
 	_data_token.add_child(token_label)
 	add_child(_data_token)
 
-	var pawn_scene := load(MODEL_PATHS["pawn"]) as PackedScene
-	if pawn_scene == null:
-		_record_error("no se pudo cargar el GLB del peón")
+	var player_scene := load(PROTAGONIST_PATH) as PackedScene
+	if player_scene == null:
+		_record_error("no se pudo cargar el GLB del protagonista")
 	else:
-		_player = _instantiate_pawn(pawn_scene, "Player", PLAYER_START, "Tú")
+		_player = _instantiate_pawn(player_scene, "Player", PLAYER_START, "Tú", true)
 		var marcelino_scene := load(MARCELINO_PATH) as PackedScene
 		if marcelino_scene != null:
 			_npc = _instantiate_character(marcelino_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino", 2.25)
 		else:
-			_record_error("no se pudo cargar el GLB de Marcelino; usando peón de reserva")
-			_npc = _instantiate_pawn(pawn_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+			_record_error("no se pudo cargar el GLB de Marcelino; usando protagonista de reserva")
+			_npc = _instantiate_pawn(player_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
 		var nieves_scene := load(NIEVES_PATH) as PackedScene
 		if nieves_scene != null:
 			_instantiate_character(nieves_scene, "NPC_Nieves", NIEVES_POSITION, "Nieves", 2.1)
@@ -340,7 +368,8 @@ func _load_textures() -> void:
 			_record_error("textura no cargada: %s" % key)
 			continue
 		_textures[key] = texture
-		if texture.get_width() != 256 or texture.get_height() != 256:
+		var expected: Vector2i = TEXTURE_SIZES[key]
+		if texture.get_width() != expected.x or texture.get_height() != expected.y:
 			_record_error("tamaño inesperado en textura %s: %dx%d" % [key, texture.get_width(), texture.get_height()])
 
 func _add_static_model(key: String, position: Vector3, rotation_y: float = 0.0) -> Node3D:
@@ -357,7 +386,7 @@ func _add_static_model(key: String, position: Vector3, rotation_y: float = 0.0) 
 	instance.rotation_degrees.y = rotation_y
 	add_child(instance)
 	_models[key] = instance
-	_add_mesh_collider(instance, "Col_%s" % key)
+	_add_mesh_collider(instance, "Col_%s" % key, TRIMESH_COLLIDER_KEYS.has(key))
 	return instance
 
 func _add_advanced_props() -> void:
@@ -457,7 +486,7 @@ func _register_nav_polygon(collider_name: String, world_points: PackedVector3Arr
 		"points": hull,
 	})
 
-func _add_mesh_collider(model: Node3D, collider_name: String) -> void:
+func _add_mesh_collider(model: Node3D, collider_name: String, use_trimesh: bool = false) -> void:
 	var body := StaticBody3D.new()
 	body.name = collider_name
 	body.collision_layer = 1
@@ -468,21 +497,30 @@ func _add_mesh_collider(model: Node3D, collider_name: String) -> void:
 	for mesh_instance in _collect_mesh_instances(model):
 		if mesh_instance.mesh == null:
 			continue
-		var convex := mesh_instance.mesh.create_convex_shape(true, false)
-		if convex == null or convex.points.is_empty():
+		var collision_shape: Shape3D = null
+		var local_points := PackedVector3Array()
+		if use_trimesh:
+			collision_shape = mesh_instance.mesh.create_trimesh_shape()
+			local_points = mesh_instance.mesh.get_faces()
+		else:
+			var convex := mesh_instance.mesh.create_convex_shape(true, false)
+			collision_shape = convex
+			if convex != null:
+				local_points = convex.points
+		if collision_shape == null or local_points.is_empty():
 			continue
 		var shape_node := CollisionShape3D.new()
-		shape_node.name = "Hull_%d" % shape_index
-		shape_node.shape = convex
+		shape_node.name = "MeshShape_%d" % shape_index
+		shape_node.shape = collision_shape
 		shape_node.transform = inverse_model * mesh_instance.global_transform
 		body.add_child(shape_node)
 		var world_points := PackedVector3Array()
-		for point in convex.points:
+		for point in local_points:
 			world_points.append(mesh_instance.global_transform * point)
 		_register_nav_polygon("%s_%d" % [collider_name, shape_index], world_points)
 		shape_index += 1
 	if shape_index == 0:
-		_record_error("sin geometría convexa para colisión de %s" % collider_name)
+		_record_error("sin geometría para colisión de %s" % collider_name)
 		body.queue_free()
 		return
 	_collision_bodies[collider_name] = body
@@ -509,13 +547,13 @@ func _add_character_collider(character: Node3D, collider_name: String, radius: f
 		"radius": radius,
 	})
 
-func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
+func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3, label_text: String, animated: bool = false) -> Node3D:
 	if scene == null:
-		_record_error("no se pudo instanciar el peón %s" % node_name)
+		_record_error("no se pudo instanciar el personaje %s" % node_name)
 		return null
 	var visual := scene.instantiate() as Node3D
 	if visual == null:
-		_record_error("no se pudo instanciar el peón %s" % node_name)
+		_record_error("no se pudo instanciar el personaje %s" % node_name)
 		return null
 	var body := CharacterBody3D.new()
 	body.name = node_name
@@ -534,6 +572,18 @@ func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3,
 	shape_node.position = Vector3(0.0, 0.85, 0.0)
 	body.add_child(shape_node)
 	_add_name_label(body, label_text, 2.4)
+	if animated:
+		var player := AnimationPlayer.new()
+		player.name = "AnimationPlayer"
+		visual.add_child(player)
+		player.root_node = NodePath("..")
+		var library := load(MARCELINO_ANIMATION_PATH) as AnimationLibrary
+		if library == null:
+			_record_error("no se pudo cargar la librería de animación del protagonista")
+		else:
+			player.add_animation_library("shared", library)
+			player.play("shared/idle")
+			_player_animation = player
 	return body
 
 func _add_name_label(parent: Node3D, label_text: String, height: float) -> void:
@@ -650,10 +700,19 @@ func _build_ui() -> void:
 	_style_button(_talk_button, true)
 	_talk_button.pressed.connect(_on_talk_pressed)
 
+	_lore_button = Button.new()
+	_lore_button.name = "LoreButton"
+	_lore_button.text = "NPCs del lore (%d)" % _lore_profiles.size()
+	_lore_button.position = Vector2(360.0, 628.0)
+	_lore_button.size = Vector2(260.0, 56.0)
+	root_control.add_child(_lore_button)
+	_style_button(_lore_button, false)
+	_lore_button.pressed.connect(_on_lore_pressed)
+
 	_interaction_panel = PanelContainer.new()
 	_interaction_panel.name = "InteractionPanel"
 	_interaction_panel.position = Vector2(752.0, 176.0)
-	_interaction_panel.size = Vector2(368.0, 334.0)
+	_interaction_panel.size = Vector2(368.0, 412.0)
 	_interaction_panel.visible = false
 	root_control.add_child(_interaction_panel)
 	var panel_margin := MarginContainer.new()
@@ -684,6 +743,13 @@ func _build_ui() -> void:
 	_style_button(_ask_button, true)
 	_ask_button.pressed.connect(_on_ask_pressed)
 
+	_dialogue_button = Button.new()
+	_dialogue_button.name = "DialogueButton"
+	_dialogue_button.text = "Diálogo de la trama (3 NPCs)"
+	panel_column.add_child(_dialogue_button)
+	_style_button(_dialogue_button, false)
+	_dialogue_button.pressed.connect(_on_dialogue_pressed)
+
 	_save_button = Button.new()
 	_save_button.name = "SaveButton"
 	_save_button.text = "Guardar partida (JSON)"
@@ -704,6 +770,123 @@ func _build_ui() -> void:
 	panel_column.add_child(_close_button)
 	_style_button(_close_button, false)
 	_close_button.pressed.connect(_on_close_pressed)
+	_build_dialogue_panel(root_control)
+	_build_lore_panel(root_control)
+
+func _build_lore_panel(root_control: Control) -> void:
+	_lore_panel = PanelContainer.new()
+	_lore_panel.name = "LorePanel"
+	_lore_panel.position = Vector2(430.0, 170.0)
+	_lore_panel.size = Vector2(430.0, 460.0)
+	_lore_panel.visible = false
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.06, 0.09, 0.13, 0.95)
+	panel_style.border_color = Color(0.42, 0.50, 0.60, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(4)
+	_lore_panel.add_theme_stylebox_override("panel", panel_style)
+	root_control.add_child(_lore_panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_lore_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	margin.add_child(column)
+
+	var title := Label.new()
+	title.name = "LoreTitle"
+	title.text = "NPCs del lore (%d)" % _lore_profiles.size()
+	title.add_theme_font_size_override("font_size", 20)
+	column.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(400.0, 350.0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	_lore_list = VBoxContainer.new()
+	_lore_list.name = "LoreList"
+	_lore_list.add_theme_constant_override("separation", 6)
+	_lore_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_lore_list)
+	var index := 0
+	for profile in _lore_profiles:
+		var row := Label.new()
+		row.name = "LoreRow_%d" % index
+		row.text = "%s — %s (%s)" % [profile.display_name, profile.public_role, profile.faction]
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_theme_font_size_override("font_size", 14)
+		_lore_list.add_child(row)
+		index += 1
+
+	_lore_close_button = Button.new()
+	_lore_close_button.name = "LoreCloseButton"
+	_lore_close_button.text = "Cerrar directorio"
+	column.add_child(_lore_close_button)
+	_style_button(_lore_close_button, false)
+	_lore_close_button.pressed.connect(_on_lore_close_pressed)
+
+func _build_dialogue_panel(root_control: Control) -> void:
+	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel.name = "DialoguePanel"
+	_dialogue_panel.position = Vector2(700.0, 164.0)
+	_dialogue_panel.size = Vector2(548.0, 548.0)
+	_dialogue_panel.visible = false
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.06, 0.09, 0.13, 0.95)
+	panel_style.border_color = Color(0.42, 0.50, 0.60, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(4)
+	_dialogue_panel.add_theme_stylebox_override("panel", panel_style)
+	root_control.add_child(_dialogue_panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	_dialogue_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	margin.add_child(column)
+
+	_dialogue_title_label = Label.new()
+	_dialogue_title_label.name = "DialogueTitle"
+	_dialogue_title_label.add_theme_font_size_override("font_size", 20)
+	column.add_child(_dialogue_title_label)
+
+	_dialogue_scene_label = Label.new()
+	_dialogue_scene_label.name = "DialogueSceneInfo"
+	_dialogue_scene_label.add_theme_font_size_override("font_size", 14)
+	_dialogue_scene_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_dialogue_scene_label)
+
+	_dialogue_transcript = RichTextLabel.new()
+	_dialogue_transcript.name = "DialogueTranscript"
+	_dialogue_transcript.bbcode_enabled = true
+	_dialogue_transcript.scroll_active = true
+	_dialogue_transcript.custom_minimum_size = Vector2(500.0, 180.0)
+	_dialogue_transcript.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_dialogue_transcript)
+
+	var options_scroll := ScrollContainer.new()
+	options_scroll.name = "DialogueOptionsScroll"
+	options_scroll.custom_minimum_size = Vector2(500.0, 130.0)
+	options_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(options_scroll)
+	_dialogue_options_box = VBoxContainer.new()
+	_dialogue_options_box.name = "DialogueOptions"
+	_dialogue_options_box.add_theme_constant_override("separation", 6)
+	_dialogue_options_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options_scroll.add_child(_dialogue_options_box)
+
+	_dialogue_close_button = Button.new()
+	_dialogue_close_button.name = "DialogueCloseButton"
+	_dialogue_close_button.text = "Cerrar diálogo"
+	column.add_child(_dialogue_close_button)
+	_style_button(_dialogue_close_button, false)
+	_dialogue_close_button.pressed.connect(_on_dialogue_close_pressed)
 
 func _make_button_style(fill_color: Color, border_color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -804,6 +987,99 @@ func _on_close_pressed() -> void:
 	if _interaction_panel != null:
 		_interaction_panel.visible = false
 
+func _on_dialogue_pressed() -> void:
+	_open_dialogue_panel()
+
+func _on_lore_pressed() -> void:
+	_open_lore_panel()
+
+func _open_lore_panel() -> void:
+	if _lore_panel == null:
+		return
+	if _interaction_panel != null:
+		_interaction_panel.visible = false
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
+	_lore_panel.visible = true
+
+func _close_lore_panel() -> void:
+	if _lore_panel != null:
+		_lore_panel.visible = false
+
+func _on_lore_close_pressed() -> void:
+	_close_lore_panel()
+
+func _open_dialogue_panel() -> void:
+	if _dialogue_engine == null or _dialogue_panel == null:
+		return
+	if _interaction_panel != null:
+		_interaction_panel.visible = false
+	_dialogue_panel.visible = true
+	_refresh_dialogue_panel()
+
+func _close_dialogue_panel() -> void:
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
+
+func _on_dialogue_close_pressed() -> void:
+	_close_dialogue_panel()
+
+func _on_dialogue_option_pressed(option_key: String) -> void:
+	if _dialogue_engine == null:
+		return
+	var result := _dialogue_engine.choose_option(option_key)
+	if result.is_empty():
+		return
+	_log_event("dialogue_choice", "option=%s location=%s ended=%s turn=%d" % [option_key, _dialogue_engine.current_location, str(_dialogue_engine.ended), _dialogue_engine.turn_count])
+	_refresh_dialogue_panel()
+
+func _refresh_dialogue_panel() -> void:
+	if _dialogue_engine == null or _dialogue_panel == null:
+		return
+	if _dialogue_title_label != null:
+		_dialogue_title_label.text = "Diálogo clásico · %s" % _dialogue_engine.scene_title()
+	if _dialogue_scene_label != null:
+		var names: Array[String] = []
+		for npc_id in _dialogue_engine.npcs_here():
+			names.append(str(_dialogue_engine.NPC_NAMES.get(npc_id, npc_id)))
+		_dialogue_scene_label.text = "Lugar: %s · Presentes: %s · Turnos: %d" % [_dialogue_engine.location_name(), ", ".join(names), _dialogue_engine.turn_count]
+	if _dialogue_transcript != null:
+		var lines: Array[String] = []
+		var first := maxi(0, _dialogue_engine.ledger.size() - 6)
+		for index in range(first, _dialogue_engine.ledger.size()):
+			var entry: Dictionary = _dialogue_engine.ledger[index]
+			var player_text := str(entry.get("player_text", entry.get("option_text", "")))
+			if player_text != "":
+				lines.append("[color=#9fb6cf]Tú:[/color] %s" % player_text)
+			var npc_text := str(entry.get("npc_text", entry.get("reply_text", "")))
+			if npc_text != "":
+				lines.append(npc_text)
+		if lines.is_empty():
+			lines.append("[color=#9fb6cf]Elige una opción para empezar.[/color]")
+		_dialogue_transcript.text = "
+".join(lines)
+	if _dialogue_options_box != null:
+		for child in _dialogue_options_box.get_children():
+			child.queue_free()
+		var options: Array[Dictionary] = _dialogue_engine.available_options()
+		if options.is_empty():
+			var end_label := Label.new()
+			end_label.name = "DialogueEndLabel"
+			end_label.text = "Fin del diálogo." if _dialogue_engine.ended else "No hay opciones disponibles."
+			_dialogue_options_box.add_child(end_label)
+		else:
+			var option_index := 0
+			for item in options:
+				var button := Button.new()
+				button.name = "DialogueOption_%d" % option_index
+				button.text = str(item.get("label", ""))
+				button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				button.custom_minimum_size = Vector2(470.0, 46.0)
+				button.pressed.connect(_on_dialogue_option_pressed.bind(str(item.get("id", ""))))
+				_style_button(button, false)
+				_dialogue_options_box.add_child(button)
+				option_index += 1
+
 func ask_favor() -> Dictionary:
 	if _rule == null:
 		_record_error("no se puede pedir favor sin NativeSocialRule")
@@ -849,6 +1125,7 @@ func save_game() -> bool:
 		},
 		"sim": {"day": _sim_day, "minute_float": _sim_minute_f},
 		"marcelino": _serialize_pc_profile(),
+		"dialogue": _dialogue_engine.to_dict() if _dialogue_engine != null else {},
 		"saved_at_unix": Time.get_unix_time_from_system(),
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -898,6 +1175,11 @@ func load_game() -> bool:
 	var marcelino_value: Variant = payload.get("marcelino", {})
 	if marcelino_value is Dictionary:
 		_restore_pc_profile(marcelino_value)
+	var dialogue_value: Variant = payload.get("dialogue", {})
+	if _dialogue_engine != null and dialogue_value is Dictionary and not (dialogue_value as Dictionary).is_empty():
+		_dialogue_engine.from_dict(dialogue_value)
+	if _dialogue_panel != null and _dialogue_panel.visible:
+		_refresh_dialogue_panel()
 	_apply_rule_visuals()
 	_update_status_ui()
 	_update_proximity_ui()
@@ -1069,6 +1351,14 @@ func _compute_nav_path(from_position: Vector3, to_position: Vector3) -> PackedVe
 		path[path.size() - 1] = Vector3(to_position.x, 0.0, to_position.z)
 	return path
 
+func _set_player_animation(animation_name: String) -> void:
+	if _player_animation == null:
+		return
+	if _player_animation.current_animation == animation_name:
+		return
+	if _player_animation.has_animation(animation_name):
+		_player_animation.play(animation_name)
+
 func _advance_player(delta: float) -> void:
 	if _player == null:
 		return
@@ -1076,16 +1366,20 @@ func _advance_player(delta: float) -> void:
 	var target := Vector3(_target.x, 0.0, _target.z)
 	if _nav_astar == null:
 		if current.distance_to(target) < 0.001:
+			_set_player_animation("shared/idle")
 			return
+		_set_player_animation("shared/walk")
 		_player.position = current.move_toward(target, MOVE_SPEED * delta)
 		return
 	if current.distance_to(target) < 0.001:
 		_nav_path.clear()
+		_set_player_animation("shared/idle")
 		return
 	if _nav_goal.distance_to(target) > 0.01:
 		_nav_goal = target
 		_nav_path = _compute_nav_path(current, target)
 	if _nav_path.is_empty():
+		_set_player_animation("shared/idle")
 		return
 	var waypoint := _nav_path[0]
 	waypoint.y = 0.0
@@ -1095,11 +1389,13 @@ func _advance_player(delta: float) -> void:
 		_nav_path.remove_at(0)
 		return
 	var step := to_point.normalized() * minf(MOVE_SPEED * delta, distance)
+	_set_player_animation("shared/walk")
 	if _player is CharacterBody3D:
 		var collision := (_player as CharacterBody3D).move_and_collide(step)
 		if collision != null:
 			_nav_goal = NAV_NO_GOAL
 			_nav_path.clear()
+			_set_player_animation("shared/idle")
 	else:
 		_player.position = current + step
 
@@ -1121,7 +1417,9 @@ func _log_event(event_id: String, message: String = "", frame_ms: int = 0, level
 		_errors.append("falló escritura JSONL (%s): %s" % [event_id, str(_logger.call("get_last_error"))])
 
 func _log_metrics(event_id: String) -> void:
-	_log_event(event_id, "fps_avg=%.2f frames=%d load_ms=%d" % [_average_fps(), _frames_sampled, Time.get_ticks_msec() - _load_started_ms], _local_frame_ms())
+	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var render_objects := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	_log_event(event_id, "fps_avg=%.2f frames=%d load_ms=%d draw_calls=%d render_objects=%d" % [_average_fps(), _frames_sampled, Time.get_ticks_msec() - _load_started_ms, draw_calls, render_objects], _local_frame_ms())
 
 func _record_error(message: String) -> void:
 	_errors.append(message)
@@ -1144,6 +1442,12 @@ func _run_autotest() -> void:
 		_record_error("el favor inicial debe ser 0")
 	if _nav_astar == null or _colliders.size() < 24 or _collision_bodies.size() < 24:
 		_record_error("colisiones/navegación incompletas: colliders=%d cuerpos=%d" % [_colliders.size(), _collision_bodies.size()])
+	if _lore_profiles.size() != 12 or _lore_list == null or _lore_list.get_child_count() != 12:
+		_record_error("directorio de lore incompleto: perfiles=%d filas=%d" % [_lore_profiles.size(), _lore_list.get_child_count() if _lore_list != null else -1])
+	_open_lore_panel()
+	if _lore_panel == null or not _lore_panel.visible:
+		_record_error("el directorio de NPCs no se abrió")
+	_close_lore_panel()
 	if _nav_astar != null:
 		var blocked_path := _compute_nav_path(PLAYER_START, Vector3(BUILDING_POSITION.x, 0.0, -1.3))
 		if blocked_path.is_empty():
@@ -1194,6 +1498,16 @@ func _run_autotest() -> void:
 				_record_error("el token de dato no se hizo visible")
 			if _door_mesh == null or absf(_door_mesh.rotation_degrees.y) < 1.0:
 				_record_error("la puerta no cambió de estado visual")
+			if _dialogue_engine == null:
+				_record_error("falta el motor de diálogo en la escena principal")
+			else:
+				var dialogue_result := _dialogue_engine.choose_option("marcelino:m_presentarse")
+				if dialogue_result.is_empty() or not bool(_dialogue_engine.flags.get("auditor", false)):
+					_record_error("el diálogo clásico no avanza en la escena principal")
+				_open_dialogue_panel()
+				if _dialogue_panel == null or not _dialogue_panel.visible or _dialogue_options_box == null or _dialogue_options_box.get_child_count() == 0:
+					_record_error("el panel de diálogo no se abrió con opciones")
+				_close_dialogue_panel()
 			if not save_game():
 				_record_error("save_game falló")
 			if not FileAccess.file_exists(SAVE_PATH):
@@ -1209,10 +1523,14 @@ func _run_autotest() -> void:
 				_record_error("el guardado/cargado no restauró favor e interacciones")
 			if not bool(_rule.call("is_data_unlocked")) or not bool(_rule.call("is_door_unlocked")):
 				_record_error("el guardado/cargado no restauró dato y puerta")
+			if _dialogue_engine == null or not bool(_dialogue_engine.flags.get("auditor", false)):
+				_record_error("el guardado/cargado no restauró el diálogo clásico")
 	for _frame in range(8):
 		await get_tree().process_frame
 	_log_metrics("fps")
-	_log_event("telemetry", "load_ms=%d fps_avg=%.2f frames=%d" % [Time.get_ticks_msec() - _load_started_ms, _average_fps(), _frames_sampled], _local_frame_ms())
+	var telemetry_draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var telemetry_objects := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	_log_event("telemetry", "load_ms=%d fps_avg=%.2f frames=%d draw_calls=%d render_objects=%d" % [Time.get_ticks_msec() - _load_started_ms, _average_fps(), _frames_sampled, telemetry_draw_calls, telemetry_objects], _local_frame_ms())
 	await get_tree().process_frame
 	var trace_text := ""
 	if FileAccess.file_exists(TRACE_PATH):
@@ -1224,6 +1542,14 @@ func _run_autotest() -> void:
 			_record_error("traza JSONL sin token requerido: %s" % required_token)
 	if _interaction_panel != null:
 		_interaction_panel.visible = false
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
+	if _lore_panel != null:
+		_lore_panel.visible = false
+	if OS.get_environment("RP_CAPTURE_DIALOGUE") == "1":
+		_open_dialogue_panel()
+	if OS.get_environment("RP_CAPTURE_LORE") == "1":
+		_open_lore_panel()
 	var screenshot_path := _screenshot_path()
 	if screenshot_path != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -1283,7 +1609,9 @@ func _is_pc_mode() -> bool:
 
 func _initialize_pc_app() -> void:
 	_pc_profile = _build_pc_profile()
-	_pc_lore_profiles = NpcLoreLoader.load_directory("res://data/lore_npcs")
+	_pc_lore_profiles = _lore_profiles.duplicate()
+	if _pc_lore_profiles.is_empty():
+		_pc_lore_profiles = NpcLoreLoader.load_directory("res://data/lore_npcs")
 	if _pc_lore_profiles.is_empty():
 		_record_error("no se cargaron NPCs del lore Markdown")
 	_pc_backend = NativeLLMBackend.new()

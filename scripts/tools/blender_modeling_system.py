@@ -68,6 +68,7 @@ SCULPTURE_STORYBOARD_FILE = "sb_sculpt_civic_monuments_v01.png"
 MACHINE_STORYBOARD_FILE = "sb_prop_civic_van_pump_v01.png"
 CHARACTER_STORYBOARD_FILE = "sb_char_nieves_v01.png"
 ROQUE_STORYBOARD_FILE = "sb_char_roque_v01.png"
+PROTAGONIST_STORYBOARD_FILE = "sb_char_protagonist_v01.png"
 STREET_STORYBOARD_FILE = "sb_props_street_nav_v01.png"
 EURO_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_bldg_eurotown_atlas_512.png"
 STREET_ATLAS_PATH = PROJECT / "assets" / "textures" / "tex_props_street_atlas_512.png"
@@ -78,6 +79,7 @@ SCULPTURE_STAGE = "sculptures"
 MACHINE_STAGE = "machines"
 CHARACTER_STAGE = "characters"
 ROQUE_STAGE = "character_roque"
+PROTAGONIST_STAGE = "character_protagonist"
 STREET_STAGE = "street"
 
 
@@ -85,7 +87,7 @@ def parse_args() -> argparse.Namespace:
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines", "characters", "character_roque", "street"], default="simple")
+    parser.add_argument("--phase", choices=["simple", "complex", "buildings", "sculptures", "machines", "characters", "character_roque", "character_protagonist", "street"], default="simple")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODELS)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW)
@@ -1566,6 +1568,212 @@ def build_roque(output_dir: Path, manifest_path: Path, preview_path: Path, skip_
     return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
 
 
+def build_character_protagonist(mats: dict[str, bpy.types.Material], collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    root = bpy.data.objects.new("GEO_Char_Protagonist", None)
+    collection.objects.link(root)
+    armature_data = bpy.data.armatures.new("ProtagonistRigData")
+    rig = bpy.data.objects.new("Rig", armature_data)
+    collection.objects.link(rig)
+    rig.parent = root
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit_bones = armature_data.edit_bones
+
+    def bone(name: str, head: tuple[float, float, float], tail: tuple[float, float, float], parent: str | None = None, connect: bool = False) -> None:
+        edit_bone = edit_bones.new(name)
+        edit_bone.head = head
+        edit_bone.tail = tail
+        if parent is not None:
+            edit_bone.parent = edit_bones[parent]
+            edit_bone.use_connect = connect
+
+    bone("root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.12))
+    bone("hips", (0.0, 0.0, 0.78), (0.0, 0.0, 0.92), "root")
+    bone("spine", (0.0, 0.0, 0.92), (0.0, 0.0, 1.10), "hips", True)
+    bone("chest", (0.0, 0.0, 1.10), (0.0, 0.0, 1.30), "spine", True)
+    bone("head", (0.0, 0.0, 1.30), (0.0, 0.0, 1.70), "chest", True)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        bone(f"upperarm.{side}", (0.20 * sign, 0.0, 1.20), (0.47 * sign, 0.0, 1.20), "chest")
+        bone(f"lowerarm.{side}", (0.47 * sign, 0.0, 1.20), (0.72 * sign, 0.0, 1.20), f"upperarm.{side}", True)
+        bone(f"wrist.{side}", (0.72 * sign, 0.0, 1.20), (0.88 * sign, 0.0, 1.20), f"lowerarm.{side}", True)
+        bone(f"upperleg.{side}", (0.125 * sign, 0.0, 0.78), (0.125 * sign, 0.0, 0.44), "hips")
+        bone(f"lowerleg.{side}", (0.125 * sign, 0.0, 0.44), (0.125 * sign, 0.0, 0.12), f"upperleg.{side}", True)
+        bone(f"foot.{side}", (0.125 * sign, 0.0, 0.12), (0.125 * sign, -0.20, 0.06), f"lowerleg.{side}", True)
+        bone(f"toes.{side}", (0.125 * sign, -0.20, 0.06), (0.125 * sign, -0.30, 0.04), f"foot.{side}", True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    parts: list[bpy.types.Object] = []
+
+    def add_part(name: str, kind: str, location: tuple[float, float, float], scale: tuple[float, float, float], mat: bpy.types.Material, bone_name: str, rotation: tuple[float, float, float] = (0.0, 0.0, 0.0), segments: int = 14, rings: int = 8) -> bpy.types.Object:
+        bpy.ops.object.select_all(action="DESELECT")
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1.0, location=location)
+        elif kind == "cube":
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=location)
+        else:
+            raise ValueError(kind)
+        obj = bpy.context.object
+        obj.name = name
+        obj.scale = scale
+        obj.rotation_euler = rotation
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if kind != "cube":
+            bpy.ops.object.shade_smooth()
+        obj.data.materials.append(mat)
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        modifier = obj.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+        base.move_to_collection(obj, collection)
+        obj.parent = rig
+        parts.append(obj)
+        return obj
+
+    add_part("GEO_Protagonist_CoatTorso", "sphere", (0.0, -0.01, 1.08), (0.255, 0.19, 0.27), mats["protagonist_coat"], "chest")
+    add_part("GEO_Protagonist_CoatWaist", "sphere", (0.0, 0.0, 0.91), (0.235, 0.18, 0.18), mats["protagonist_coat"], "spine")
+    add_part("GEO_Protagonist_ShirtFront", "sphere", (0.0, -0.185, 1.15), (0.095, 0.035, 0.19), mats["protagonist_shirt"], "chest")
+    add_part("GEO_Protagonist_LapelL", "cube", (0.095, -0.185, 1.20), (0.045, 0.03, 0.16), mats["protagonist_coat_dark"], "chest", (0.0, 0.25, 0.0))
+    add_part("GEO_Protagonist_LapelR", "cube", (-0.095, -0.185, 1.20), (0.045, 0.03, 0.16), mats["protagonist_coat_dark"], "chest", (0.0, -0.25, 0.0))
+    add_part("GEO_Protagonist_Belt", "sphere", (0.0, -0.185, 0.99), (0.18, 0.035, 0.035), mats["protagonist_coat_dark"], "spine")
+    add_part("GEO_Protagonist_Buckle", "cube", (0.0, -0.225, 0.99), (0.035, 0.012, 0.03), mats["protagonist_metal"], "spine")
+    add_part("GEO_Protagonist_CoatSkirt", "sphere", (0.0, 0.0, 0.79), (0.25, 0.19, 0.20), mats["protagonist_coat"], "hips")
+    for index, x in enumerate((-0.11, 0.11)):
+        add_part(f"GEO_Protagonist_CoatPanel_{index + 1}", "cube", (x, -0.19, 0.72), (0.095, 0.035, 0.19), mats["protagonist_coat"], "hips")
+    add_part("GEO_Protagonist_Neck", "sphere", (0.0, 0.0, 1.30), (0.085, 0.085, 0.075), mats["protagonist_skin"], "head")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Protagonist_CoatSleeve_{side}", "sphere", (0.38 * sign, 0.0, 1.19), (0.16, 0.11, 0.11), mats["protagonist_coat"], f"upperarm.{side}")
+        add_part(f"GEO_Protagonist_CoatCuff_{side}", "sphere", (0.60 * sign, 0.0, 1.19), (0.135, 0.09, 0.09), mats["protagonist_coat_dark"], f"lowerarm.{side}")
+        add_part(f"GEO_Protagonist_Hand_{side}", "sphere", (0.81 * sign, 0.0, 1.19), (0.075, 0.068, 0.065), mats["protagonist_skin"], f"wrist.{side}")
+        add_part(f"GEO_Protagonist_Thigh_{side}", "sphere", (0.105 * sign, 0.0, 0.58), (0.10, 0.105, 0.20), mats["protagonist_trousers"], f"upperleg.{side}")
+        add_part(f"GEO_Protagonist_Shin_{side}", "sphere", (0.105 * sign, 0.0, 0.27), (0.075, 0.08, 0.18), mats["protagonist_trousers"], f"lowerleg.{side}")
+        add_part(f"GEO_Protagonist_Shoe_{side}", "sphere", (0.105 * sign, -0.06, 0.055), (0.072, 0.14, 0.055), mats["protagonist_shoe"], f"foot.{side}")
+    add_part("GEO_Protagonist_Head", "sphere", (0.0, -0.015, 1.48), (0.20, 0.195, 0.205), mats["protagonist_skin"], "head", segments=20, rings=12)
+    add_part("GEO_Protagonist_HairBack", "sphere", (0.0, 0.05, 1.53), (0.205, 0.185, 0.18), mats["protagonist_hair"], "head", segments=18, rings=10)
+    add_part("GEO_Protagonist_HairTop", "sphere", (0.0, -0.02, 1.61), (0.195, 0.18, 0.11), mats["protagonist_hair"], "head")
+    add_part("GEO_Protagonist_HairFringe", "sphere", (0.04, -0.165, 1.59), (0.145, 0.075, 0.055), mats["protagonist_hair"], "head", (math.radians(-16.0), 0.0, 0.12))
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        add_part(f"GEO_Protagonist_HairSide_{side}", "sphere", (0.16 * sign, -0.05, 1.52), (0.06, 0.09, 0.09), mats["protagonist_hair"], "head")
+        add_part(f"GEO_Protagonist_Ear_{side}", "sphere", (0.20 * sign, -0.005, 1.46), (0.048, 0.04, 0.068), mats["protagonist_skin"], "head")
+        add_part(f"GEO_Protagonist_EyeWhite_{side}", "sphere", (0.08 * sign, -0.195, 1.50), (0.052, 0.04, 0.06), mats["protagonist_eye_white"], "head")
+        add_part(f"GEO_Protagonist_Iris_{side}", "sphere", (0.08 * sign, -0.23, 1.50), (0.027, 0.018, 0.033), mats["protagonist_iris"], "head")
+        add_part(f"GEO_Protagonist_Pupil_{side}", "sphere", (0.08 * sign, -0.242, 1.50), (0.014, 0.01, 0.02), mats["protagonist_pupil"], "head")
+        add_part(f"GEO_Protagonist_Glint_{side}", "sphere", (0.072 * sign, -0.25, 1.515), (0.007, 0.005, 0.008), mats["protagonist_eye_white"], "head")
+        add_part(f"GEO_Protagonist_Brow_{side}", "sphere", (0.08 * sign, -0.21, 1.575), (0.058, 0.02, 0.018), mats["protagonist_brow"], "head", (0.0, 0.16 * sign, 0.0))
+        add_part(f"GEO_Protagonist_GlassRim_{side}", "sphere", (0.08 * sign, -0.232, 1.50), (0.062, 0.018, 0.062), mats["protagonist_glass"], "head")
+        add_part(f"GEO_Protagonist_GlassLens_{side}", "sphere", (0.08 * sign, -0.242, 1.50), (0.052, 0.012, 0.052), mats["protagonist_lens"], "head")
+    add_part("GEO_Protagonist_GlassBridge", "cube", (0.0, -0.245, 1.505), (0.03, 0.012, 0.01), mats["protagonist_glass"], "head")
+    add_part("GEO_Protagonist_Nose", "sphere", (0.0, -0.222, 1.445), (0.048, 0.058, 0.05), mats["protagonist_skin_dark"], "head")
+    add_part("GEO_Protagonist_Mouth", "sphere", (0.0, -0.205, 1.36), (0.06, 0.018, 0.018), mats["protagonist_lips"], "head")
+    add_part("GEO_Protagonist_SatchelStrap", "cube", (0.0, -0.195, 1.10), (0.035, 0.025, 0.34), mats["protagonist_bag_dark"], "chest", (0.0, 0.0, math.radians(42.0)))
+    add_part("GEO_Protagonist_Satchel", "sphere", (0.28, -0.03, 0.82), (0.09, 0.16, 0.13), mats["protagonist_bag"], "hips")
+    add_part("GEO_Protagonist_SatchelFlap", "sphere", (0.30, -0.03, 0.89), (0.08, 0.15, 0.075), mats["protagonist_bag_dark"], "hips")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    body = bpy.context.object
+    body.name = "GEO_Protagonist_Body"
+    body.data.name = "GEO_Protagonist_Body"
+    body.parent = rig
+    for modifier in list(body.modifiers):
+        if modifier.type != "ARMATURE":
+            body.modifiers.remove(modifier)
+    if not any(modifier.type == "ARMATURE" for modifier in body.modifiers):
+        modifier = body.modifiers.new("Armature", "ARMATURE")
+        modifier.object = rig
+    return root, [rig, body]
+
+
+def build_protagonist(output_dir: Path, manifest_path: Path, preview_path: Path, skip_preview: bool) -> dict:
+    base.reset_scene()
+    collection = base.new_collection("COL_Modeling_Protagonist")
+    mats = build_materials()
+    mats["protagonist_skin"] = material("MAT_Protagonist_Skin", (0.86, 0.62, 0.47, 1.0), 0.62)
+    mats["protagonist_skin_dark"] = material("MAT_Protagonist_Skin_Dark", (0.78, 0.50, 0.38, 1.0), 0.64)
+    mats["protagonist_hair"] = material("MAT_Protagonist_Hair", (0.055, 0.035, 0.025, 1.0), 0.58)
+    mats["protagonist_coat"] = material("MAT_Protagonist_Coat", (0.56, 0.45, 0.29, 1.0), 0.76)
+    mats["protagonist_coat_dark"] = material("MAT_Protagonist_Coat_Dark", (0.37, 0.28, 0.17, 1.0), 0.78)
+    mats["protagonist_shirt"] = material("MAT_Protagonist_Shirt", (0.18, 0.31, 0.48, 1.0), 0.62)
+    mats["protagonist_trousers"] = material("MAT_Protagonist_Trousers", (0.055, 0.06, 0.075, 1.0), 0.68)
+    mats["protagonist_shoe"] = material("MAT_Protagonist_Shoe", (0.16, 0.075, 0.035, 1.0), 0.44)
+    mats["protagonist_bag"] = material("MAT_Protagonist_Satchel", (0.28, 0.13, 0.045, 1.0), 0.56)
+    mats["protagonist_bag_dark"] = material("MAT_Protagonist_Satchel_Dark", (0.12, 0.055, 0.025, 1.0), 0.60)
+    mats["protagonist_metal"] = material("MAT_Protagonist_Metal", (0.62, 0.48, 0.18, 1.0), 0.32, 0.7)
+    mats["protagonist_glass"] = material("MAT_Protagonist_GlassFrame", (0.09, 0.07, 0.045, 1.0), 0.36, 0.5)
+    mats["protagonist_lens"] = material("MAT_Protagonist_GlassLens", (0.72, 0.80, 0.82, 1.0), 0.18)
+    mats["protagonist_eye_white"] = material("MAT_Protagonist_Eye_White", (0.96, 0.95, 0.91, 1.0), 0.35)
+    mats["protagonist_iris"] = material("MAT_Protagonist_Iris", (0.13, 0.18, 0.11, 1.0), 0.32)
+    mats["protagonist_pupil"] = material("MAT_Protagonist_Pupil", (0.012, 0.012, 0.015, 1.0), 0.30)
+    mats["protagonist_brow"] = material("MAT_Protagonist_Brow", (0.045, 0.03, 0.02, 1.0), 0.75)
+    mats["protagonist_lips"] = material("MAT_Protagonist_Lips", (0.48, 0.20, 0.16, 1.0), 0.55)
+    root, char_objects = build_character_protagonist(mats, collection)
+    rig, body = char_objects[0], char_objects[1]
+    root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    low, high = mesh_bounds([body])
+    triangles = triangle_count([body])
+    mats_used = sorted({mat.name for mat in body.data.materials if mat is not None})
+    bones = ["root", "hips", "spine", "chest", "head"]
+    for side in ("l", "r"):
+        bones.extend([
+            f"upperarm.{side}", f"lowerarm.{side}", f"wrist.{side}",
+            f"upperleg.{side}", f"lowerleg.{side}", f"foot.{side}", f"toes.{side}",
+        ])
+    filename = "msh_char_protagonist_lod00.glb"
+    output = output_dir / filename
+    base.export_selected([root, rig, body], output, animations=False, apply=False)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(f"No se generó {output}")
+    entry = {
+        "name": "GEO_Char_Protagonist",
+        "file": filename,
+        "phase": PROTAGONIST_STAGE,
+        "output": str(output.relative_to(ROOT)).replace("\\", "/"),
+        "sha256": sha256_file(output),
+        "bytes": output.stat().st_size,
+        "triangles": triangles,
+        "mesh_parts": 1,
+        "source_parts": [body.name],
+        "materials": mats_used,
+        "bounds_min": low,
+        "bounds_max": high,
+        "pivot": "root empty at (0,0,0); pies en z=0; huesos KayKit",
+        "root": "GEO_Char_Protagonist",
+        "armature": "Rig",
+        "body_mesh": "GEO_Protagonist_Body",
+        "bones": bones,
+        "animations_in_blender": False,
+        "retarget_bone_map": "res://assets/rigs/res_rig_kaykit_humanoid.tres",
+        "shared_animation_library": "res://assets/animations/res_anim_humanoid_core.tres",
+        "parts": [rig.name, body.name],
+        "reference": f"games/retro_rpg/assets_src/storyboards/{PROTAGONIST_STORYBOARD_FILE}",
+        "license": "Procedural asset generated by this repository; no third-party model",
+        "generator": "scripts/tools/blender_modeling_system.py",
+    }
+    entries = [entry]
+    preview_ok = False
+    if not skip_preview:
+        preview_ok = render_single_preview(collection, preview_path, Vector((0.0, 0.0, 0.95)), 2.5)
+    manifest = {
+        "tool": "blender_modeling_system",
+        "phase": PROTAGONIST_STAGE,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "blender_version": bpy.app.version_string,
+        "storyboards": [f"games/retro_rpg/assets_src/storyboards/{PROTAGONIST_STORYBOARD_FILE}"],
+        "style": "mid-poly caricaturizado; rig humanoid KayKit (19 huesos), pivote en pies, SIN keyframes en Blender; animación compartida por librería",
+        "preview": str(preview_path.relative_to(ROOT)).replace("\\", "/") if preview_ok else None,
+        "props": entries,
+    }
+    write_phase_manifest(manifest_path, PROTAGONIST_STAGE, manifest)
+    return {"manifest": manifest, "entries": entries, "preview_ok": preview_ok}
+
+
 def build_street_lamp(atlas: bpy.types.Material, collection: bpy.types.Collection) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
     root = new_prop_root("GEO_Prop_StreetLamp", collection)
     parts: list[bpy.types.Object] = []
@@ -1822,6 +2030,9 @@ def main() -> int:
     elif args.phase == "character_roque":
         result = build_roque(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = ROQUE_STAGE
+    elif args.phase == "character_protagonist":
+        result = build_protagonist(args.output_dir, args.manifest, args.preview, args.skip_preview)
+        phase = PROTAGONIST_STAGE
     else:
         result = build_simple(args.output_dir, args.manifest, args.preview, args.skip_preview)
         phase = STAGE

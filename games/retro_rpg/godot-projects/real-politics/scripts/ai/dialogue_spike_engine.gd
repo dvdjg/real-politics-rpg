@@ -55,6 +55,66 @@ func restart() -> void:
 	_build_dialogue()
 	_refresh_derived_flags()
 
+func to_dict() -> Dictionary:
+	return {
+		"version": 1,
+		"current_location": current_location,
+		"flags": flags.duplicate(true),
+		"npc_locations": npc_locations.duplicate(true),
+		"object_locations": object_locations.duplicate(true),
+		"visit_counts": visit_counts.duplicate(true),
+		"adc_variants": adc_variants.duplicate(true),
+		"adc_observations": adc_observations.duplicate(true),
+		"ledger": ledger.duplicate(true),
+		"turn_count": turn_count,
+		"stagnation_turns": stagnation_turns,
+		"staging_used": staging_used,
+		"ended": ended,
+		"options_by_npc": options_by_npc.duplicate(true),
+	}
+
+func from_dict(data: Dictionary) -> bool:
+	if int(data.get("version", 0)) != 1:
+		return false
+	var location := str(data.get("current_location", ""))
+	if not LOCATIONS.has(location):
+		return false
+	var saved_options: Variant = data.get("options_by_npc")
+	var saved_flags: Variant = data.get("flags")
+	var saved_npc_locations: Variant = data.get("npc_locations")
+	var saved_object_locations: Variant = data.get("object_locations")
+	if not (saved_options is Dictionary) or not (saved_flags is Dictionary) or not (saved_npc_locations is Dictionary) or not (saved_object_locations is Dictionary):
+		return false
+	var observations: Array[String] = []
+	var raw_observations: Variant = data.get("adc_observations", [])
+	if raw_observations is Array:
+		for item in raw_observations:
+			observations.append(str(item))
+	var loaded_ledger: Array[Dictionary] = []
+	var raw_ledger: Variant = data.get("ledger", [])
+	if raw_ledger is Array:
+		for item in raw_ledger:
+			if item is Dictionary:
+				loaded_ledger.append((item as Dictionary).duplicate(true))
+	restart()
+	current_location = location
+	flags = (saved_flags as Dictionary).duplicate(true)
+	npc_locations = (saved_npc_locations as Dictionary).duplicate(true)
+	object_locations = (saved_object_locations as Dictionary).duplicate(true)
+	options_by_npc = (saved_options as Dictionary).duplicate(true)
+	var saved_visits: Variant = data.get("visit_counts", {})
+	visit_counts = (saved_visits as Dictionary).duplicate(true) if saved_visits is Dictionary else {}
+	var saved_variants: Variant = data.get("adc_variants", {})
+	adc_variants = (saved_variants as Dictionary).duplicate(true) if saved_variants is Dictionary else {}
+	adc_observations = observations
+	ledger = loaded_ledger
+	turn_count = int(data.get("turn_count", 0))
+	stagnation_turns = int(data.get("stagnation_turns", 0))
+	staging_used = bool(data.get("staging_used", false))
+	ended = bool(data.get("ended", false))
+	_refresh_derived_flags()
+	return true
+
 func scene_title() -> String:
 	return SCENE_TITLE
 
