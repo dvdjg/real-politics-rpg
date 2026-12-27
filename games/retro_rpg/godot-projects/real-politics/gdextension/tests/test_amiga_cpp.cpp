@@ -2,7 +2,16 @@
 
 #include <eng/core/util/binary.hpp>
 #include <eng/core/util/pathfinding.hpp>
+#include <eng/ai/planning/goap.hpp>
 #include <eng/rpg/facts.hpp>
+#include <eng/rpg/quest.hpp>
+#include <eng/rpg/save.hpp>
+#include <eng/sim/domain.hpp>
+#include <eng/sim/inventory.hpp>
+#include <eng/sim/lifecycle.hpp>
+#include <eng/sim/object.hpp>
+#include <eng/sim/society.hpp>
+#include <eng/sim/world.hpp>
 
 TEST_CASE("amiga cpp binary cursor roundtrip and bounds") {
 	eng::u8 buffer[12] = {};
@@ -89,4 +98,74 @@ TEST_CASE("amiga cpp grid astar finds a path around an obstacle") {
 	CHECK(length >= 15u);
 	CHECK(path[0] == start);
 	CHECK(path[length - 1u] == goal);
+}
+
+TEST_CASE("amiga cpp rpg facts save roundtrip") {
+	eng::u8 buffer[64] = {};
+	eng::rpg::FactStore<16> facts;
+	CHECK(facts.set(2u, 42u));
+	CHECK(facts.set(7u, 1u));
+	eng::util::ByteWriter writer {eng::Span<eng::u8> {buffer, 64u}};
+	CHECK(eng::rpg::save_fact_store(facts, writer));
+	eng::util::ByteReader reader {eng::Span<const eng::u8> {buffer, 64u}};
+	eng::rpg::FactStore<16> loaded;
+	CHECK(eng::rpg::load_fact_store(loaded, reader));
+	CHECK(loaded.present_count() == 2u);
+	CHECK(loaded.value(2u) == 42u);
+	CHECK(loaded.value(7u) == 1u);
+}
+
+struct AmigaQuestItems {
+	[[nodiscard]] eng::u16 count(eng::u16, eng::u16) const noexcept { return 0u; }
+	bool consume(eng::u16, eng::u16, eng::u8) noexcept { return false; }
+};
+
+TEST_CASE("amiga cpp declarative quest advances on facts") {
+	eng::util::Array<eng::rpg::QuestCond, 1> conds {};
+	eng::util::Array<eng::rpg::QuestAct, 1> acts {};
+	eng::util::Array<eng::rpg::QuestStage, 1> stages {};
+	eng::util::Array<eng::rpg::QuestDef, 1> quests {};
+	conds[0] = eng::rpg::QuestCond {static_cast<eng::u8>(eng::rpg::CondKind::FactGe), 1u, 3u, 0u};
+	acts[0] = eng::rpg::QuestAct {static_cast<eng::u8>(eng::rpg::ActKind::SetFact), 2u, 1u, 0u};
+	stages[0] = eng::rpg::QuestStage {0u, 1u, 0u, 1u, true};
+	quests[0] = eng::rpg::QuestDef {0u, 1u};
+	eng::rpg::QuestBook book {};
+	book.quests = quests.span();
+	book.stages = stages.span();
+	book.conds = conds.span();
+	book.acts = acts.span();
+	eng::rpg::FactStore<8> facts;
+	eng::rpg::QuestRuntime<2> runtime {};
+	AmigaQuestItems items;
+	eng::rpg::quest_open(book, runtime, 0u);
+	CHECK(eng::rpg::quest_state(runtime, 0u) == eng::rpg::QuestState::Active);
+	CHECK(eng::rpg::quest_tick(facts, book, runtime, items) == 0u);
+	CHECK(facts.set(1u, 3u));
+	CHECK(eng::rpg::quest_tick(facts, book, runtime, items) == 1u);
+	CHECK(eng::rpg::quest_state(runtime, 0u) == eng::rpg::QuestState::Done);
+	CHECK(facts.value(2u) == 1u);
+}
+
+TEST_CASE("amiga cpp goap plans a one-step action") {
+	using Domain = eng::ai::Goap<>;
+	eng::util::Array<Domain::Action, 1> actions {};
+	actions[0] = Domain::Builder {}.named("eat").cost(1u).produce(1u).build();
+	Domain::State start {};
+	Domain::Goal goal {};
+	goal.want_true.facts.set(1u);
+	Domain::Planner<16> planner;
+	eng::u16 plan[8] = {};
+	const eng::usize count = planner.plan(start, goal, actions.span(), eng::Span<eng::u16> {plan, 8u});
+	CHECK(planner.found());
+	CHECK(count == 1u);
+	CHECK(plan[0] == 0u);
+}
+
+TEST_CASE("amiga cpp sim world spawns and advances frame clock") {
+	eng::sim::SimWorld<eng::sim::SimTraits, 2, 2, 2, 2> world;
+	const eng::sim::EntityId entity = world.spawn(1u, 0u, 0u, 10, 20);
+	CHECK(entity != eng::sim::no_entity);
+	CHECK(world.creature_count() == 1u);
+	world.begin_frame();
+	CHECK(world.frame() == 1u);
 }
