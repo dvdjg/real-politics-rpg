@@ -1,12 +1,32 @@
 extends Node3D
 
 const MODEL_PATHS := {
-	"building": "res://assets/models/msh_bldg_placeholder_lod00.glb",
+	"building": "res://assets/models/msh_bldg_euro_townhouse_lod00.glb",
+	"building_neighbor": "res://assets/models/msh_bldg_euro_townhouse_lod01.glb",
+	"building_far": "res://assets/models/msh_bldg_euro_townhouse_lod02.glb",
 	"tree": "res://assets/models/msh_prop_tree_lod00.glb",
 	"pawn": "res://assets/models/msh_char_pawn_lod00.glb",
 }
 const MARCELINO_PATH := "res://assets/models/msh_char_marcelino_lod00.glb"
+const NIEVES_PATH := "res://assets/models/msh_char_nieves_lod00.glb"
 const MARCELINO_ANIMATION_PATH := "res://assets/animations/res_anim_humanoid_core.tres"
+const ADVANCED_PROPS := [
+	{"name": "Asset_MarketStall", "path": "res://assets/models/msh_prop_market_stall_lod00.glb", "position": Vector3(3.6, 0.0, -2.0), "rotation_y": -12.0},
+	{"name": "Asset_Shelf", "path": "res://assets/models/msh_prop_shelf_lod00.glb", "position": Vector3(-1.25, 0.0, -2.7), "rotation_y": 90.0},
+	{"name": "Asset_CafeTable", "path": "res://assets/models/msh_prop_cafe_table_lod00.glb", "position": Vector3(2.5, 0.0, 1.2), "rotation_y": 15.0},
+	{"name": "Asset_StoolA", "path": "res://assets/models/msh_prop_stool_lod00.glb", "position": Vector3(2.0, 0.0, 0.8), "rotation_y": 0.0},
+	{"name": "Asset_StoolB", "path": "res://assets/models/msh_prop_stool_lod00.glb", "position": Vector3(3.0, 0.0, 1.3), "rotation_y": 45.0},
+	{"name": "Asset_Bottle", "path": "res://assets/models/msh_prop_bottle_green_lod00.glb", "position": Vector3(2.43, 0.79, 1.14), "rotation_y": 20.0},
+	{"name": "Asset_Mug", "path": "res://assets/models/msh_prop_mug_trellis2_fast_lod00.glb", "position": Vector3(2.61, 0.79, 1.31), "rotation_y": -25.0},
+	{"name": "Asset_Crate", "path": "res://assets/models/msh_prop_crate_lod00.glb", "position": Vector3(4.95, 0.0, -1.35), "rotation_y": -15.0},
+	{"name": "Asset_CrateTrellis", "path": "res://assets/models/msh_prop_crate_trellis2_fast_lod00.glb", "position": Vector3(2.2, 0.0, -1.25), "rotation_y": 20.0},
+	{"name": "Asset_Lantern", "path": "res://assets/models/msh_prop_lantern_lod00.glb", "position": Vector3(4.95, 0.48, -1.35), "rotation_y": 25.0},
+	{"name": "Asset_Signpost", "path": "res://assets/models/msh_prop_signpost_lod00.glb", "position": Vector3(-0.2, 0.0, 3.15), "rotation_y": 10.0},
+	{"name": "Asset_Pump", "path": "res://assets/models/msh_prop_civic_pump_lod00.glb", "position": Vector3(4.9, 0.0, 1.6), "rotation_y": -15.0},
+	{"name": "Asset_Van", "path": "res://assets/models/msh_prop_delivery_van_lod00.glb", "position": Vector3(5.1, 0.0, -3.4), "rotation_y": 20.0},
+	{"name": "Asset_BustMayor", "path": "res://assets/models/msh_sculpt_bust_mayor_lod00.glb", "position": Vector3(0.2, 0.0, -2.9), "rotation_y": -10.0},
+	{"name": "Asset_Obelisk", "path": "res://assets/models/msh_sculpt_obelisk_memorial_lod00.glb", "position": Vector3(-8.4, 0.0, 0.4), "rotation_y": 0.0},
+]
 const TEXTURE_PATHS := {
 	"icon": "res://assets/textures/tex_ui_icon_town_256.png",
 	"portrait": "res://assets/textures/tex_ui_portrait_npc_256.png",
@@ -16,13 +36,16 @@ const CAMERA_FOV := 32.0
 const MOVE_SPEED := 4.0
 const INTERACTION_RANGE := 1.8
 const PLAYER_START := Vector3(1.2, 0.0, 2.4)
-const NPC_POSITION := Vector3(-2.15, 0.0, -0.8)
+const NPC_POSITION := Vector3(-3.0, 0.0, -0.65)
+const NIEVES_POSITION := Vector3(-0.7, 0.0, 0.6)
 const BUILDING_POSITION := Vector3(-4.4, 0.0, -3.2)
-const TREE_POSITION := Vector3(-7.2, 0.0, 1.5)
-const DOOR_POSITION := Vector3(-3.7, 0.9, -1.1)
-const DATA_TOKEN_POSITION := Vector3(-3.0, 0.45, 0.15)
-const CAMERA_POSITION := Vector3(12.2, 14.0, 12.2)
-const CAMERA_TARGET := Vector3(-1.0, 0.8, -0.5)
+const NEIGHBOR_BUILDING_POSITION := Vector3(1.7, 0.0, -6.0)
+const FAR_BUILDING_POSITION := Vector3(7.6, 0.0, -8.4)
+const TREE_POSITION := Vector3(-7.2, 0.0, 2.6)
+const DOOR_POSITION := Vector3(-4.4, 1.32, -1.49)
+const DATA_TOKEN_POSITION := Vector3(-3.45, 0.45, -0.85)
+const CAMERA_POSITION := Vector3(20.0, 21.6, 20.0)
+const CAMERA_TARGET := Vector3(-0.8, 4.6, -1.2)
 const SAVE_PATH := "user://saves/phase2_state.json"
 const TRACE_PATH := "user://logs/phase2_smoke.jsonl"
 const DATA_TEXT := "La licencia de obra está en el cajón 4 del archivo municipal."
@@ -222,7 +245,10 @@ func _build_world() -> void:
 	add_child(ground)
 
 	_add_static_model("building", BUILDING_POSITION)
+	_add_static_model("building_neighbor", NEIGHBOR_BUILDING_POSITION, -10.0)
+	_add_static_model("building_far", FAR_BUILDING_POSITION, -24.0)
 	_add_static_model("tree", TREE_POSITION)
+	_add_advanced_props()
 	_door_mesh = MeshInstance3D.new()
 	_door_mesh.name = "Door"
 	var door_box := BoxMesh.new()
@@ -267,10 +293,15 @@ func _build_world() -> void:
 		_player = _instantiate_pawn(pawn_scene, "Player", PLAYER_START, "Tú")
 		var marcelino_scene := load(MARCELINO_PATH) as PackedScene
 		if marcelino_scene != null:
-			_npc = _instantiate_marcelino(marcelino_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+			_npc = _instantiate_character(marcelino_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino", 2.25)
 		else:
 			_record_error("no se pudo cargar el GLB de Marcelino; usando peón de reserva")
 			_npc = _instantiate_pawn(pawn_scene, "NPC_Marcelino", NPC_POSITION, "Marcelino")
+		var nieves_scene := load(NIEVES_PATH) as PackedScene
+		if nieves_scene != null:
+			_instantiate_character(nieves_scene, "NPC_Nieves", NIEVES_POSITION, "Nieves", 2.1)
+		else:
+			_record_error("no se pudo cargar el GLB de Nieves")
 	if _player != null:
 		_target = _player.position
 
@@ -284,7 +315,7 @@ func _load_textures() -> void:
 		if texture.get_width() != 256 or texture.get_height() != 256:
 			_record_error("tamaño inesperado en textura %s: %dx%d" % [key, texture.get_width(), texture.get_height()])
 
-func _add_static_model(key: String, position: Vector3) -> Node3D:
+func _add_static_model(key: String, position: Vector3, rotation_y: float = 0.0) -> Node3D:
 	var scene := load(MODEL_PATHS[key]) as PackedScene
 	if scene == null:
 		_record_error("no se pudo cargar el modelo %s" % key)
@@ -295,9 +326,27 @@ func _add_static_model(key: String, position: Vector3) -> Node3D:
 		return null
 	instance.name = "Asset_%s" % key
 	instance.position = position
+	instance.rotation_degrees.y = rotation_y
 	add_child(instance)
 	_models[key] = instance
 	return instance
+
+func _add_advanced_props() -> void:
+	for entry in ADVANCED_PROPS:
+		var scene := load(str(entry["path"])) as PackedScene
+		var node_name := str(entry["name"])
+		if scene == null:
+			_record_error("no se pudo cargar el prop avanzado %s" % node_name)
+			continue
+		var instance := scene.instantiate() as Node3D
+		if instance == null:
+			_record_error("no se pudo instanciar el prop avanzado %s" % node_name)
+			continue
+		instance.name = node_name
+		instance.position = entry["position"] as Vector3
+		instance.rotation_degrees.y = float(entry["rotation_y"])
+		add_child(instance)
+		_models[node_name] = instance
 
 func _instantiate_pawn(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
 	var instance := scene.instantiate() as Node3D
@@ -321,22 +370,22 @@ func _add_name_label(parent: Node3D, label_text: String, height: float) -> void:
 	label.modulate = Color.WHITE
 	parent.add_child(label)
 
-func _instantiate_marcelino(scene: PackedScene, node_name: String, position: Vector3, label_text: String) -> Node3D:
+func _instantiate_character(scene: PackedScene, node_name: String, position: Vector3, label_text: String, label_height: float) -> Node3D:
 	var instance := scene.instantiate() as Node3D
 	if instance == null:
-		_record_error("no se pudo instanciar a Marcelino")
+		_record_error("no se pudo instanciar el personaje %s" % label_text)
 		return null
 	instance.name = node_name
 	instance.position = position
 	add_child(instance)
-	_add_name_label(instance, label_text, 2.25)
+	_add_name_label(instance, label_text, label_height)
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	instance.add_child(player)
 	player.root_node = NodePath("..")
 	var library := load(MARCELINO_ANIMATION_PATH) as AnimationLibrary
 	if library == null:
-		_record_error("no se pudo cargar la librería de animación de Marcelino")
+		_record_error("no se pudo cargar la librería de animación de %s" % label_text)
 	else:
 		player.add_animation_library("shared", library)
 		player.play("shared/idle")
@@ -821,6 +870,8 @@ func _run_autotest() -> void:
 	for required_token in ["\"event_id\":\"scene_loaded\"", "\"event_id\":\"interaction\"", "\"event_id\":\"save\"", "\"event_id\":\"load\"", "\"event_id\":\"fps\"", "\"event_id\":\"telemetry\"", "load_ms=", "\"ram_mb\":", "favor=1"]:
 		if trace_text.find(required_token) < 0:
 			_record_error("traza JSONL sin token requerido: %s" % required_token)
+	if _interaction_panel != null:
+		_interaction_panel.visible = false
 	var screenshot_path := _screenshot_path()
 	if screenshot_path != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw

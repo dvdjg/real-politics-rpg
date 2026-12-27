@@ -90,6 +90,12 @@ Fecha: 2026-12-27. Estado: **fases 0–6 con contenido**: investigación, 5 prop
 - **Verificación:** nuevo `scripts/dev/character_rig_check.gd` (SceneTree headless) devuelve `CHARACTER_RIG_CHECK_OK model=res://assets/models/msh_char_nieves_lod00.glb skeleton=GeneralSkeleton bones=19 clips=["idle", "talk", "walk"] min_y=0.0000 height=1.7750`: 19 huesos esperados, librería compartida `res://assets/animations/res_anim_humanoid_core.tres` con idle/talk/walk y pies a y=0. `gltf-transform validate` limpio; `asset_review.gd` ya renderiza 16 assets (Nieves 1 draw call incremental, captura `pbr_individual/pbr_char_nieves.png`).
 - **QA VLM:** reconoce silueta, ropa, moño, gafas y expresión; se corrigieron pies demasiado grandes y boca excesiva tras la primera revisión. Brazos en T-pose son la pose de reposo del rig (se animan con la librería compartida), no un defecto de malla. Las diferencias de proporción caricaturesca y simplificación de manos son deliberadas para el estilo mid-poly.
 
+## Integración en la escena principal (2026-12-27)
+
+- `games/retro_rpg/godot-projects/real-politics/scripts/phase2_scene.gd` consume ya los assets generados en la escena jugable principal (`scn_town_phase2_smoke`): edificio `msh_bldg_euro_townhouse_lod00/01/02.glb` como casa principal, vecina y lejana; `msh_char_nieves_lod00.glb` como `NPC_Nieves` con la librería compartida `res_anim_humanoid_core.tres`; y 14 props/esculturas/máquinas únicos mediante `ADVANCED_PROPS` (puesto de mercado, estantería, mesa de tasca, taburete, botella, taza TRELLIS.2, caja procedural y caja TRELLIS.2, farol, cartel, bomba, furgoneta, busto del alcalde y obelisco memorial).
+- La puerta interactiva superpuesta se alineó con la puerta del townhouse; el peón del jugador, el árbol y la textura `tex_town_ground_tile_256.png` siguen siendo provisionales. No existe todavía asset generado de Roque ni del protagonista.
+- Verificación: `PHASE2_SMOKE_OK favor=1 interactions=1 data=true door=true` en headless; captura visible con `visual_feedback.py` en `builds/reviews/phase2_advanced_assets_v3.png` y revisión VLM local (las quejas del VLM sobre recortes de personajes no coinciden con la captura; se contrastaron y descartaron). El coste de draw calls/memoria de la escena ampliada está pendiente de medir.
+
 ## Cómo se ejecutan las fases actuales
 
 ```text

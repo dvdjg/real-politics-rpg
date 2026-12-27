@@ -26,6 +26,7 @@ status: "active"
 ### 2. Vertical slice jugable
 
 - [ ] Integrar grafo de diálogo clásico, flags, staging y guardado en la app PC real (no solo `scn_dialogue_spike`), con Marcelino, Nieves y Roque en una escena de pueblo usando los assets ya generados.
+  - Avance (2026-12-27): la escena principal `scn_town_phase2_smoke` ya usa los assets generados — casas `eurotown` LOD0/1/2, `msh_char_nieves_lod00` como `NPC_Nieves` con la animación compartida y 14 props/esculturas/máquinas únicos (puesto, mesa, taburetes, estantería, cajas, botella, taza, farol, cartel, bomba, furgoneta, busto y obelisco). Se reencuadró la cámara y se alineó la puerta superpuesta con la del edificio; el peón del jugador, el árbol y la textura del suelo siguen siendo provisionales. Verificado con `PHASE2_SMOKE_OK` y captura visible + VLM (`builds/reviews/phase2_advanced_assets_v3.png`).
 - [ ] Cargar los 12 NPCs del lore en mundo/selector (hoy solo Marcelino está activo) y cerrar el bucle: hablar → descubrir → cambiar estado → guardar/cargar → final.
 - [ ] Añadir un smoke E2E y pruebas de persistencia; sin esto los avances de assets y ADC no son juego.
 
