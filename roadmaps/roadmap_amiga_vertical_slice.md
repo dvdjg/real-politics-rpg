@@ -1,0 +1,51 @@
+---
+id: "roadmap_amiga_vertical_slice"
+title: "Roadmap — integración Amiga-Cpp y vertical slice jugable"
+status: "active"
+---
+
+# Roadmap — integración Amiga-Cpp y vertical slice jugable
+
+## Estado de partida (2026-12-27)
+
+- **Real Politics:** núcleo y GDExtension en **C++23** (`SConstruct` usa `/std:c++23` con MSVC 14.52+ y `/std:c++latest` como fallback con 14.51; `-std=c++23` en Clang/GCC/NDK). Windows debug/release, tests C++ y Android debug verificados; Web/WASM pendiente de recompilar con C++23.
+- **Amiga-Cpp (repo externo):** referencia actual `C:\Users\David\Documents\Programa\Amiga\Amiga-Cpp`, rama local `master` en `5531cdbc72ccd4097dd681f88d817c528d773ce4` (posterior a `19cc6220`: incluye primitivas portables, builtins guardados, licencia GPL-3.0, fixes de reloj/navmesh/quest y tests de portabilidad). La integración debe tomar la versión actual del repo, no solo el commit inicial.
+- **Probe header-only ya añadido:** `gdextension/tests/test_amiga_cpp.cpp` cubre `ByteWriter/ByteReader`, `FactStore` y `astar` de rejilla. Se compila solo si existe `AMIGA_CPP_ROOT` o `gdextension/deps/Amiga-Cpp`; ejecutado contra la versión actual de Amiga-Cpp en Windows MSVC C++23 (fallback `/std:c++latest`): **9 tests / 104 asserts OK** (incluye los 6/65 previos). No se copian cabeceras de Amiga-Cpp al repo todavía.
+
+## Prioridades
+
+### 1. Integración de Amiga-Cpp como librería nativa (en curso)
+
+- [x] Probe mínimo header-only (`eng/core`: `ByteWriter/ByteReader`, `pathfinding`; `eng/rpg`: `FactStore`) compilando con Real Politics y tests doctest.
+- [ ] Fijar una dependencia reproducible (`deps/Amiga-Cpp` como submódulo o snapshot con commit/SHA) cuando el remoto contenga la versión de referencia; mantener `AMIGA_CPP_ROOT` para desarrollo local.
+- [ ] Ampliar el probe a `eng/rpg` (`Quest`/`Save`/`Inventory`), `eng/ai/planning` (GOAP/HTN/utility) y `eng/sim` en un TU aislado; comprobar MSVC 14.52+ con `/std:c++23`, GCC/Clang, Android NDK y CI.
+- [ ] Definir frontera C++↔GDScript: un único dueño del estado de personajes (`CharacterProfile`/`CharacterNeeds`/`CharacterRelation` de GDScript) y adaptador explícito para `eng/sim`; no duplicar estado.
+- [ ] Medir coste de compilación y tamaño de la GDExtension antes de adoptar más módulos.
+
+### 2. Vertical slice jugable
+
+- [ ] Integrar grafo de diálogo clásico, flags, staging y guardado en la app PC real (no solo `scn_dialogue_spike`), con Marcelino, Nieves y Roque en una escena de pueblo usando los assets ya generados.
+- [ ] Cargar los 12 NPCs del lore en mundo/selector (hoy solo Marcelino está activo) y cerrar el bucle: hablar → descubrir → cambiar estado → guardar/cargar → final.
+- [ ] Añadir un smoke E2E y pruebas de persistencia; sin esto los avances de assets y ADC no son juego.
+
+### 3. C++23 en todos los targets y CI
+
+- [ ] Verificar la build **Web/WASM** con `-std=c++23` (Emscripten 6.0.12) y regenerar/actualizar el Worker si procede; Android debug ya compiló con C++23.
+- [ ] Verificar el job Linux de CI con C++23 y actualizar el workflow si algún compilador necesita fallback.
+- [ ] Al actualizar a MSVC 14.52+, confirmar que `SConstruct` usa `/std:c++23` sin fallback y que todos los jobs pasan.
+
+### 4. Simulación de mundo y agentes
+
+- [ ] Tick de mundo determinista, planes diarios/objetivos, relaciones y facciones; usar Amiga-Cpp (`eng/core`, `eng/rpg`, `eng/ai`) para lo estructurado y dejar LLM/ADC como capa de excepciones.
+- [ ] Medir en PC low-spec, Steam Deck y Ayn Thor 8 GB: tiempo de tick, memoria, latencia del ADC y tamaño de guardado.
+
+### 5. Rendimiento y contenido de assets
+
+- [ ] Medir draw calls/memoria en una escena de pueblo con varios edificios y NPCs; aplicar compresión de texturas Android/Steam Deck y `visibility_range` para LODs.
+- [ ] Ampliar variedad (Roque, más tipologías con el atlas `eurotown`, interiores) solo cuando la escena real lo pida; no seguir iterando props simples.
+
+## Próximos pasos inmediatos
+
+1. Fijar dependencia reproducible de Amiga-Cpp en `gdextension/deps/` con la revisión actual y añadir el probe a `run_tests`/CI.
+2. Preparar la vertical slice con los tres NPCs y el guardado persistente.
+3. Recompilar Web/WASM con C++23 y verificar consola; después medir tick/ADC en hardware real.

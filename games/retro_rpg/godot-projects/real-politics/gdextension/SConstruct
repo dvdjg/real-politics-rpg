@@ -57,9 +57,20 @@ test_main_object = test_env.Object("_build/tests/test_jsonl_logger", "tests/test
 test_social_object = test_env.Object("_build/tests/test_social_rule", "tests/test_social_rule.cpp")
 test_logger_object = test_env.Object("_build/tests/jsonl_logger_test", "src/jsonl_logger.cpp")
 test_social_rule_object = test_env.Object("_build/tests/social_rule_test", "src/social_rule.cpp")
+extra_test_objects = []
+amiga_cpp_root = os.environ.get("AMIGA_CPP_ROOT", os.path.join("deps", "Amiga-Cpp"))
+if not os.path.isabs(amiga_cpp_root):
+	amiga_cpp_root = os.path.abspath(amiga_cpp_root)
+amiga_cpp_include = os.path.join(amiga_cpp_root, "engine", "include")
+if os.path.isdir(amiga_cpp_include):
+	print("Amiga-Cpp probe enabled: %s" % amiga_cpp_include)
+	test_env.Append(CPPPATH=[amiga_cpp_include])
+	extra_test_objects.append(test_env.Object("_build/tests/test_amiga_cpp", "tests/test_amiga_cpp.cpp"))
+else:
+	print("Amiga-Cpp probe omitted (set AMIGA_CPP_ROOT or add deps/Amiga-Cpp)")
 test_program = test_env.Program(
 	"_build/tests/jsonl_logger_tests",
-	[test_main_object, test_social_object, test_logger_object, test_social_rule_object],
+	[test_main_object, test_social_object, test_logger_object, test_social_rule_object, *extra_test_objects],
 )
 Alias("tests", test_program)
 

@@ -42,6 +42,7 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 | Línea | Estado | Roadmap |
 |---|---|---|
 | Juego `retro_rpg`: MVP de simulación social con IA y multiplataforma low-spec | Base técnica y arquitectura definidas | [[../games/retro_rpg/docs/roadmaps/roadmap_mvp_simulacion_ia\|roadmap_mvp_simulacion_ia]] |
+| Integración de Amiga-Cpp, vertical slice jugable y C++23 en todos los targets | Foco actual; probe header-only compilado y tests pasando | [[roadmap_amiga_vertical_slice\|roadmap_amiga_vertical_slice]] |
 | IA generativa local compartida para PC/Steam Deck con Android preparada (llama.cpp + GGUF, Vulkan/CPU y Hexagon/OpenCL/CPU) | Foco actual PC; toolchain C++ y entorno Android instalados | [[roadmap_motor_ia_local_android_steamdeck\|roadmap_motor_ia_local_android_steamdeck]] |
 | IA generativa en navegador (WebGPU) | Pospuesta; referencia técnica conservada | [[roadmap_ia_generativa_web_android\|roadmap_ia_generativa_web_android]] |
 | Voz local, minijuegos comunitarios, editor PC y online | Diseño inicial y roadmap | [[roadmap_online_minijuegos_editor\|roadmap_online_minijuegos_editor]] |
@@ -85,7 +86,8 @@ Este repositorio agrupa el CRPG `retro_rpg` (con su proyecto Godot en `games/ret
 
 ## Próximos pasos
 
-1. Reiniciar OpenCode/Godot/Blender y validar los MCP en escena real; cerrar el alcance del MVP del juego y empezar el orquestador de mundo en C++/GDExtension.
-2. Descargar un GGUF Q4 pequeño y probar `NativeLLMBackend`/`AgentDecisionCycle` en PC/Steam Deck; medir tokens/s, latencia, RAM pico y consumo.
-3. Extender llama.cpp a Steam Deck/Linux y Android (CPU/OpenCL y, después, Hexagon), empaquetar el `.so` con Gradle y conectar un dispositivo Android real cuando se retome.
-4. Registrar en `roadmaps/` cualquier nuevo roadmap general o transversal que surja.
+1. Seguir [[roadmap_amiga_vertical_slice]]: fijar la dependencia de Amiga-Cpp a la revisión actual, integrar el probe en `run_tests`/CI y avanzar la vertical slice jugable.
+2. Reiniciar OpenCode/Godot/Blender y validar los MCP en escena real; cerrar el alcance del MVP del juego y empezar el orquestador de mundo en C++/GDExtension.
+3. Descargar un GGUF Q4 pequeño y probar `NativeLLMBackend`/`AgentDecisionCycle` en PC/Steam Deck; medir tokens/s, latencia, RAM pico y consumo.
+4. Extender llama.cpp a Steam Deck/Linux y Android (CPU/OpenCL y, después, Hexagon), empaquetar el `.so` con Gradle y conectar un dispositivo Android real cuando se retome.
+5. Registrar en `roadmaps/` cualquier nuevo roadmap general o transversal que surja.
