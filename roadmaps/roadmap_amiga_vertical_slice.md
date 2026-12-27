@@ -9,15 +9,16 @@ status: "active"
 ## Estado de partida (2026-12-27)
 
 - **Real Politics:** núcleo y GDExtension en **C++23** (`SConstruct` usa `/std:c++23` con MSVC 14.52+ y `/std:c++latest` como fallback con 14.51; `-std=c++23` en Clang/GCC/NDK). Windows debug/release, tests C++ y Android debug verificados; Web/WASM pendiente de recompilar con C++23.
-- **Amiga-Cpp (repo externo):** referencia actual `C:\Users\David\Documents\Programa\Amiga\Amiga-Cpp`, rama local `master` en `5531cdbc72ccd4097dd681f88d817c528d773ce4` (posterior a `19cc6220`: incluye primitivas portables, builtins guardados, licencia GPL-3.0, fixes de reloj/navmesh/quest y tests de portabilidad). La integración debe tomar la versión actual del repo, no solo el commit inicial.
-- **Probe header-only ya añadido:** `gdextension/tests/test_amiga_cpp.cpp` cubre `ByteWriter/ByteReader`, `FactStore` y `astar` de rejilla. Se compila solo si existe `AMIGA_CPP_ROOT` o `gdextension/deps/Amiga-Cpp`; ejecutado contra la versión actual de Amiga-Cpp en Windows MSVC C++23 (fallback `/std:c++latest`): **9 tests / 104 asserts OK** (incluye los 6/65 previos). No se copian cabeceras de Amiga-Cpp al repo todavía.
+- **Amiga-Cpp (repo externo):** referencia actual `C:\Users\David\Documents\Programa\Amiga\Amiga-Cpp`, rama local `master` en `0b7c69e30aa86f56925e66c94c58f20e44e5a20c` (posterior a `5531cdbc`/`19cc6220`). Incluye `header_only.json`, `CMakeLists.txt` con target `INTERFACE AmigaCpp::headers`, CI `.github/workflows/header-only.yml` y sweep estricto C++23; según el reporte de mantenimiento, 163/163 tests host en GCC/Clang estricto y MSVC 14.52 `/std:c++23`, además de 620 cabeceras públicas compiladas por separado. El remoto aún no expone ese commit (`ls-remote` HEAD `4da8be5a`), así que la dependencia reproducible queda pendiente de publicar.
+- **Probe header-only ya añadido:** `gdextension/tests/test_amiga_cpp.cpp` cubre `ByteWriter/ByteReader`, `FactStore` y `astar` de rejilla. Se compila solo si existe `AMIGA_CPP_ROOT` o `gdextension/deps/Amiga-Cpp`; ejecutado contra `0b7c69e3` en Windows MSVC C++23 (fallback `/std:c++latest`): **9 tests / 104 asserts OK** (incluye los 6/65 previos). No se copian cabeceras de Amiga-Cpp al repo todavía.
 
 ## Prioridades
 
 ### 1. Integración de Amiga-Cpp como librería nativa (en curso)
 
 - [x] Probe mínimo header-only (`eng/core`: `ByteWriter/ByteReader`, `pathfinding`; `eng/rpg`: `FactStore`) compilando con Real Politics y tests doctest.
-- [ ] Fijar una dependencia reproducible (`deps/Amiga-Cpp` como submódulo o snapshot con commit/SHA) cuando el remoto contenga la versión de referencia; mantener `AMIGA_CPP_ROOT` para desarrollo local.
+- [x] Empaquetado header-only y CI en Amiga-Cpp (`header_only.json`, `AmigaCpp::headers`, matriz GCC/Clang/MSVC y tests 544/163 según reporte de mantenimiento).
+- [ ] Fijar una dependencia reproducible (`deps/Amiga-Cpp` como submódulo o snapshot con commit/SHA) cuando el remoto contenga `0b7c69e3`; mantener `AMIGA_CPP_ROOT` para desarrollo local.
 - [ ] Ampliar el probe a `eng/rpg` (`Quest`/`Save`/`Inventory`), `eng/ai/planning` (GOAP/HTN/utility) y `eng/sim` en un TU aislado; comprobar MSVC 14.52+ con `/std:c++23`, GCC/Clang, Android NDK y CI.
 - [ ] Definir frontera C++↔GDScript: un único dueño del estado de personajes (`CharacterProfile`/`CharacterNeeds`/`CharacterRelation` de GDScript) y adaptador explícito para `eng/sim`; no duplicar estado.
 - [ ] Medir coste de compilación y tamaño de la GDExtension antes de adoptar más módulos.
