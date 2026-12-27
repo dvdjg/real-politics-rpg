@@ -10,7 +10,7 @@
 class JsonlLogger;
 
 /**
- * Para qué sirve: wrapper Godot del logger JSONL C++20 (inicializa, escribe eventos y cierra el archivo).
+ * Para qué sirve: wrapper Godot del logger JSONL C++23 (inicializa, escribe eventos y cierra el archivo).
  * Quién la usa: smoke tests, bucle de juego y scripts de telemetría vía ClassDB.
  * Necesita: ruta de archivo válida (admite user:// y res://) y llamadas desde cualquier hilo permitido por el logger.
  * No hace: no rota archivos, no sube trazas a red y no modifica estado de juego.

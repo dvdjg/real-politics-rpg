@@ -1,5 +1,5 @@
 extends SceneTree
-## Para qué sirve: spike aislado de Fase 5; carga un GGUF con llama.cpp, hace 10 peticiones con contrato JSON y valida en C++20.
+## Para qué sirve: spike aislado de Fase 5; carga un GGUF con llama.cpp, hace 10 peticiones con contrato JSON y valida en C++23.
 ## Quién la usa: `scripts/tools/phase5_llm_spike.py` y pruebas manuales; sin modelo termina con error explícito.
 ## Necesita: NativeLlamaBackend, NativeDecisionContract y un GGUF accesible; en Windows la extensión debe incluir llama.cpp.
 ## Límites: no toca el mundo ni guarda partida; usa plantilla ChatML de Qwen2.5 y un fallback determinista si el contrato falla.

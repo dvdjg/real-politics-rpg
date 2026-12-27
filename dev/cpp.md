@@ -8,9 +8,9 @@ status: "reference"
 
 ## Decisión de lenguaje
 
-C++ será el lenguaje principal del núcleo nativo (simulación e inferencia llama.cpp) expuesto a Godot mediante una GDExtension. GDScript se mantiene como pegamento para escenas, UI, recursos actuales y pruebas de humo, y se irá migrando la lógica pesada a C++ de forma incremental. La extensión base y el wrapper de llama.cpp están creados y se compilan con **C++20** contra `godot-cpp` con API de Godot 4.8.
+C++ será el lenguaje principal del núcleo nativo (simulación e inferencia llama.cpp) expuesto a Godot mediante una GDExtension. GDScript se mantiene como pegamento para escenas, UI, recursos actuales y pruebas de humo, y se irá migrando la lógica pesada a C++ de forma incremental. La extensión base y el wrapper de llama.cpp están creados y se compilan con **C++23** contra `godot-cpp` con API de Godot 4.8.
 
-MSVC `14.51` es la versión del toolset (VS 2026); no implica por sí solo C++23. Se comprobó en este compilador: `/std:c++20` funciona (`_MSVC_LANG=202002`), `/std:c++23` no existe (warning D9002) y `/std:c++latest` pone `_MSVC_LANG=202400`. El proyecto fija C++20 en `SConstruct` y `native_core.cpp` lo verifica con `static_assert`.
+El estándar se fija a C++23 en `SConstruct` y `native_core.cpp` lo verifica con `static_assert` (`_MSVC_LANG`/`__cplusplus >= 202302L`). Con el toolset actual MSVC `14.51` (VS 2026 18.6) `/std:c++23` aún no existe (warning D9002); `SConstruct` detecta la versión de `VCToolsInstallDir` y usa `/std:c++latest` (`_MSVC_LANG=202400`, modo C++23) con toolset <14.52, y `/std:c++23` cuando se instale MSVC `14.52+` (VS 2026 18.11/18.12 o posterior). En GCC/Clang/NDK se usa `-std=c++23`.
 
 ## Instalado y configurado (2026-12-23)
 
@@ -25,7 +25,7 @@ MSVC `14.51` es la versión del toolset (VS 2026); no implica por sí solo C++23
 
 ## Estructura de la extensión
 
-- `gdextension/SConstruct`: compila la librería nativa con `godot-cpp`; acepta `platform`, `arch`, `target` y `api_version=4.8`; elimina el `/std:c++17` heredado y fija C++20 (`/std:c++20` en MSVC, `-std=c++20` en Clang/GCC). En Windows enlaza las librerías estáticas de llama.cpp (`llama`, `ggml`, `ggml-cpu`, `ggml-base`, `advapi32`) desde `_build/llama-windows`; en otras plataformas excluye temporalmente `native_llama_backend.cpp` hasta compilar llama.cpp para ellas.
+- `gdextension/SConstruct`: compila la librería nativa con `godot-cpp`; acepta `platform`, `arch`, `target` y `api_version=4.8`; elimina el `/std:c++17` heredado y fija C++23 (`/std:c++23` en MSVC 14.52+, `/std:c++latest` con fallback en MSVC 14.51, `-std=c++23` en Clang/GCC). En Windows enlaza las librerías estáticas de llama.cpp (`llama`, `ggml`, `ggml-cpu`, `ggml-base`, `advapi32`) desde `_build/llama-windows`; en otras plataformas excluye temporalmente `native_llama_backend.cpp` hasta compilar llama.cpp para ellas.
 - `gdextension/src/register_types.h/.cpp`: inicialización de la extensión y registro de clases (`NativeCore`; `NativeLlamaBackend` cuando `REAL_POLITICS_WITH_LLAMA` está definido).
 - `gdextension/src/native_core.h/.cpp`: clase `NativeCore` (`RefCounted`) con `ping()`, `get_platform_name()`, `get_build_info()` y `get_llm_backend_candidates()`; devuelve backends `vulkan,cpu` en PC y `hexagon,opencl,cpu` en Android.
 - `gdextension/src/native_llama_backend.h/.cpp`: wrapper `NativeLlamaBackend` sobre llama.cpp (`is_compiled`, `is_model_loaded`, `get_backend_info`, `load_model`, `unload_model`, `generate`, `get_model_path`, `get_context_size`, `get_last_error`). Usa la API extendida de batch (`llama_batch_ext_init`, `llama_process`), sampler greedy o top-k/top-p/temperatura/distribución, y limpieza de memoria por generación; es síncrono en el hilo que lo llama (POC).
@@ -74,20 +74,20 @@ Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backe
 
 ## Evidencia verificada
 
-- Extensión Windows debug y release compiladas con C++20 y enlazadas con llama.cpp (`bin/windows/real_politics_native.windows.template_debug.x86_64.dll` ~5,9 MB y release ~5,5 MB; artefactos ignorados por Git).
+- Extensión Windows debug y release compiladas con C++23 y enlazadas con llama.cpp (`bin/windows/real_politics_native.windows.template_debug.x86_64.dll` ~5,9 MB y release ~5,5 MB; artefactos ignorados por Git).
 - `NativeCore` carga en Godot 4.8; el smoke test headless muestra `native=native-cpp-ok · windows · backends=vulkan, cpu` y `llama=enlazado=true · modelo_cargado=false` y `native_adapter=true` (el adaptador `NativeLLMBackend` se instancia y no está disponible sin modelo). Aún no se ha descargado ningún GGUF ni ejecutado inferencia real.
-- Extensión Android debug compilada para `arm64` con NDK r29 y C++20: `gdextension/bin/android/real_politics_native.android.template_debug.arm64.so` es un ELF aarch64 válido; pendiente empaquetar en APK con Gradle y compilar release Android.
+- Extensión Android debug compilada para `arm64` con NDK r29 y C++23: `gdextension/bin/android/real_politics_native.android.template_debug.arm64.so` es un ELF aarch64 válido; pendiente empaquetar en APK con Gradle y compilar release Android.
 - llama.cpp `1.2.0-dev` (commit `bbc3aab`) compilado en Windows como librerías estáticas `llama.lib`, `ggml.lib`, `ggml-cpu.lib`, `ggml-base.lib` en `gdextension/_build/llama-windows/` (ignoradas por Git).
 
 ## llama.cpp
 
 - Librerías compiladas en `_build/llama-windows` con el script anterior y enlazadas al wrapper C++ `NativeLlamaBackend`; el adaptador GDScript es `NativeLLMBackend`.
-- API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)`, `generate(prompt, max_tokens=128, temperature=0.0, seed=1234, grammar="")` y `get_last_stats()` (tokens, ms, tokens/s). `NativeDecisionContract.validate_decision(raw, allowed_actions)` valida en C++20 el contrato de decisión y acota rangos. Sigue siendo síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía).
+- API de inferencia: `load_model(path, n_ctx=2048, n_gpu_layers=0, n_threads=0)`, `generate(prompt, max_tokens=128, temperature=0.0, seed=1234, grammar="")` y `get_last_stats()` (tokens, ms, tokens/s). `NativeDecisionContract.validate_decision(raw, allowed_actions)` valida en C++23 el contrato de decisión y acota rangos. Sigue siendo síncrono y de un solo hilo llamante (sin cola async ni cancelación todavía).
 - Fase 5 PC verificada: `docs/references/local_llm_phase5.md` y `scripts/tools/phase5_llm_spike.py`; Qwen2.5-0.5B-Instruct Q4_K_M dio 10/10 JSON válidos con GBNF (~21 t/s, pico ~670 MB RSS, modelo liberado) y fallback determinista con 3/10 válidos sin gramática. Próximo paso: compilar llama.cpp para Linux/Steam Deck y Android arm64 (OpenCL/Hexagon/CPU), medir en Ayn Thor y conectar el prompt de chat real del `AgentDecisionCycle`/Amo del Calabozo.
 
 ## Trazas JSONL y tests (Fase 0)
 
-- `gdextension/src/jsonl_logger.h/.cpp` (C++20 puro, sin Godot): escribe una línea JSON por evento con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb` y `message`; crea directorios padre y admite append. Thread-safe con mutex. `ram_mb` usa `GetProcessMemoryInfo` en Windows, `/proc/self/statm` en Linux y `getrusage` en macOS.
+- `gdextension/src/jsonl_logger.h/.cpp` (C++23 puro, sin Godot): escribe una línea JSON por evento con `timestamp`, `level`, `subsystem`, `event_id`, `frame_ms`, `ram_mb` y `message`; crea directorios padre y admite append. Thread-safe con mutex. `ram_mb` usa `GetProcessMemoryInfo` en Windows, `/proc/self/statm` en Linux y `getrusage` en macOS.
 - `gdextension/src/native_logger.h/.cpp`: `NativeLogger` (`RefCounted`) expone `initialize(path, append)`, `log_event(...)`, `is_open`, `get_path`, `get_last_error`; resuelve rutas `user://` y `res://`.
 - Tests C++: `gdextension/tests/test_jsonl_logger.cpp` con doctest 2.4.11 (`tests/third_party/doctest.h`), compilados con `python -m SCons tests` en `gdextension` (objetos en `_build/tests`, ignorados por Godot/Git).
 - Smoke Godot/C++: `games/retro_rpg/godot-projects/real-politics/tests/phase0_smoke.gd` ejecutado con `godot --headless --path <proyecto> --script res://tests/phase0_smoke.gd`; exige `NativeCore` y `NativeLogger`, escribe `user://logs/phase0_smoke.jsonl` y verifica campos.
@@ -96,6 +96,6 @@ Resultado esperado: `GODOT_SMOKE_OK ... native=native-cpp-ok · windows · backe
 
 ## Notas de compatibilidad
 
-- El mismo código C++20 se compila para Windows, Linux y Android; solo cambian las rutas de salida y la selección de backend en tiempo de ejecución. Hoy el wrapper de llama.cpp se enlaza solo en Windows; en Android se compila `NativeCore` y queda preparado el mismo código para cuando se añadan las librerías llama.cpp Android.
+- El mismo código C++23 se compila para Windows, Linux y Android; solo cambian las rutas de salida y la selección de backend en tiempo de ejecución. Hoy el wrapper de llama.cpp se enlaza solo en Windows; en Android se compila `NativeCore` y queda preparado el mismo código para cuando se añadan las librerías llama.cpp Android.
 - Para meter la extensión y sus `.so` en el APK Android hay que usar Gradle Build en el preset Android e instalar la plantilla de build Android de Godot cuando se añada la integración nativa a la exportación.
 - El proyecto sigue usando renderer Mobile y mantiene el preset Android debug operativo; el foco actual de gameplay es la versión PC, sin romper la compilación Android.

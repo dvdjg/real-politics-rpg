@@ -1,5 +1,5 @@
 extends SceneTree
-## Para qué sirve: smoke sin modelo del contrato JSON C++20 de Fase 5 (valida, rechaza y acota rangos).
+## Para qué sirve: smoke sin modelo del contrato JSON C++23 de Fase 5 (valida, rechaza y acota rangos).
 ## Quién la usa: `scripts/run_tests.ps1`/`.sh` y CI; comprueba `NativeDecisionContract` en cualquier plataforma.
 ## Necesita: clase nativa `NativeDecisionContract` registrada por la GDExtension.
 ## Límites: no carga llama.cpp ni prueba inferencia real; el spike con GGUF es `phase5_llm_spike.py`.

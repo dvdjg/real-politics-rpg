@@ -9,7 +9,7 @@
 using namespace godot;
 
 /**
- * Para qué sirve: expone información de compilación/plataforma y backends LLM candidatos desde C++20 a Godot.
+ * Para qué sirve: expone información de compilación/plataforma y backends LLM candidatos desde C++23 a Godot.
  * Quién la usa: smoke tests, UI de diagnóstico y futuros selectores de backend.
  * Necesita: GDExtension cargada con API 4.8; no requiere modelo cargado.
  * No hace: no carga modelos, no genera texto y no modifica estado de simulación.

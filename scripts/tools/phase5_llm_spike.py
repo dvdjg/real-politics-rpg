@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spike aislado de Fase 5: descarga/verifica GGUF local, ejecuta 10 llamadas con contrato JSON en C++20 y mide RAM.
+"""Spike aislado de Fase 5: descarga/verifica GGUF local, ejecuta 10 llamadas con contrato JSON en C++23 y mide RAM.
 
 Uso:
   python scripts/tools/phase5_llm_spike.py --download-only

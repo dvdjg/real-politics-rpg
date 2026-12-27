@@ -12,7 +12,7 @@ No crear `src_cpp/` ni `godot_project/` en la raíz: la estructura equivalente y
 
 | Propuesta genérica | Ruta real en este repo |
 |---|---|
-| `src_cpp/` (GDExtension C++20) | `games/retro_rpg/godot-projects/real-politics/gdextension/` (`src/`, `tests/`) |
+| `src_cpp/` (GDExtension C++23) | `games/retro_rpg/godot-projects/real-politics/gdextension/` (`src/`, `tests/`) |
 | `godot_project/` | `games/retro_rpg/godot-projects/real-politics/` (`scenes/`, `scripts/`, `addons/`, `tests/`) |
 | `assets_src/` | `games/retro_rpg/assets_src/` (fuentes `.blend`, workflows ComfyUI, scripts de exportación) |
 | assets importados | `games/retro_rpg/godot-projects/real-politics/assets/` |
@@ -21,7 +21,7 @@ No crear `src_cpp/` ni `godot_project/` en la raíz: la estructura equivalente y
 | Lore | `games/retro_rpg/{world,characters,quests,mechanics,templates}/` |
 | Skills locales | `.opencode/skills/` |
 
-## C++20
+## C++23
 
 - **Clases/structs/enums**: `PascalCase` (`NativeLogger`, `JsonlLogger`).
 - **Métodos, funciones libres y variables locales**: `snake_case`.
@@ -29,7 +29,7 @@ No crear `src_cpp/` ni `godot_project/` en la raíz: la estructura equivalente y
 - **Variables estáticas/globales**: prefijo `s_` y globales `g_` explícito; evitar globales mutables.
 - **Miembros privados**: sufijo `_` (`logger_`, `last_error_`).
 - **Tipos y cabeceras**: usar `std::string` en API pura C++ y `godot::String` en la frontera Godot; convertir en un único punto (`to_utf8`).
-- **Estándar**: C++20 (`/std:c++20` en MSVC, `-std=c++20` en Clang/GCC). `native_core.cpp` verifica el estándar con `static_assert`.
+- **Estándar**: C++23. En MSVC se usa `/std:c++23` con toolset 14.52+ y `/std:c++latest` como fallback en 14.51; en Clang/GCC `-std=c++23`. `native_core.cpp` exige `_MSVC_LANG`/`__cplusplus >= 202302L`.
 - **Errores**: devolver `false`/valor vacío y guardar `last_error` en APIs de runtime; no lanzar excepciones a través de la frontera Godot.
 - **Hilos**: documentar si una API es síncrona, thread-safe o debe llamarse desde el hilo principal. El logger es thread-safe; `NativeLlamaBackend::generate` es síncrono.
 - **Memoria**: preferir RAII (`std::unique_ptr`, `std::vector`); documentar propiedad en cabeceras que devuelvan/retengan punteros.

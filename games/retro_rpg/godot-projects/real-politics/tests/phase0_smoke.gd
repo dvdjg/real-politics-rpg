@@ -22,7 +22,7 @@ func _init() -> void:
 		quit(1)
 		return
 
-	var written := bool(logger.call("log_event", "INFO", "phase0_smoke", "godot_native_trace", "Godot calls C++20 logger", 7))
+	var written := bool(logger.call("log_event", "INFO", "phase0_smoke", "godot_native_trace", "Godot calls C++23 logger", 7))
 	var resolved_path := str(logger.call("get_path"))
 	var open_state := bool(logger.call("is_open"))
 	logger.call("shutdown")

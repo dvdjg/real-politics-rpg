@@ -7,7 +7,7 @@
 #include <godot_cpp/variant/string.hpp>
 
 /**
- * Para qué sirve: valida en C++20 la respuesta JSON de decisión de un NPC contra el contrato de acciones permitidas.
+ * Para qué sirve: valida en C++23 la respuesta JSON de decisión de un NPC contra el contrato de acciones permitidas.
  * Quién la usa: NativeLLMBackend y la prueba aislada de Fase 5; evita aceptar acciones fuera de la lista blanca o tipos inválidos.
  * Necesita: texto JSON y la lista de ids de acciones disponibles; no llama al modelo ni aplica cambios al mundo.
  * No hace: no valida las acciones del Amo del Calabozo ni sustituye el fallback determinista del ciclo de decisión.

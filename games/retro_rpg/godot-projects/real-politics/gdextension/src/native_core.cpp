@@ -3,9 +3,9 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #if defined(_MSVC_LANG)
-static_assert(_MSVC_LANG >= 202002L, "Real Politics native code requires C++20 or newer");
+static_assert(_MSVC_LANG >= 202302L, "Real Politics native code requires C++23 or newer");
 #else
-static_assert(__cplusplus >= 202002L, "Real Politics native code requires C++20 or newer");
+static_assert(__cplusplus >= 202302L, "Real Politics native code requires C++23 or newer");
 #endif
 
 void NativeCore::_bind_methods() {

@@ -445,7 +445,7 @@ func _build_ui() -> void:
 	panel_column.add_child(panel_title)
 
 	var panel_description := Label.new()
-	panel_description.text = "Conserje del ayuntamiento: «Pídeme el favor con educación; si acepto, te abro la puerta y te doy el dato». La regla se ejecuta en C++20."
+	panel_description.text = "Conserje del ayuntamiento: «Pídeme el favor con educación; si acepto, te abro la puerta y te doy el dato». La regla se ejecuta en C++23."
 	panel_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel_description.custom_minimum_size = Vector2(328.0, 0.0)
 	panel_column.add_child(panel_description)
