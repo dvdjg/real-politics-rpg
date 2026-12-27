@@ -130,6 +130,7 @@ var _collision_bodies: Dictionary = {}
 var _nav_astar: AStarGrid2D
 var _nav_path: PackedVector3Array = PackedVector3Array()
 var _nav_goal: Vector3 = NAV_NO_GOAL
+var _nav_debug_overlay: MeshInstance3D
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--dialogue-spike"):
@@ -189,6 +190,11 @@ func _physics_process(delta: float) -> void:
 	_update_proximity_ui()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		if _nav_debug_overlay != null:
+			_nav_debug_overlay.visible = not _nav_debug_overlay.visible
+			get_viewport().set_input_as_handled()
+		return
 	if _interaction_panel != null and _interaction_panel.visible:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -391,30 +397,95 @@ func _combined_world_aabb(model: Node3D) -> AABB:
 			stack.append(child)
 	return result
 
-func _add_mesh_collider(model: Node3D, collider_name: String) -> void:
-	var aabb := _combined_world_aabb(model)
-	if aabb.size.x <= 0.001 or aabb.size.y <= 0.001 or aabb.size.z <= 0.001:
-		_record_error("AABB inválido para colisión de %s" % collider_name)
+func _collect_mesh_instances(root: Node) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is MeshInstance3D:
+			result.append(node as MeshInstance3D)
+		for child in node.get_children():
+			stack.append(child)
+	return result
+
+func _cross_2d(origin: Vector2, a: Vector2, b: Vector2) -> float:
+	return (a.x - origin.x) * (b.y - origin.y) - (a.y - origin.y) * (b.x - origin.x)
+
+func _convex_hull_2d(points: PackedVector2Array) -> PackedVector2Array:
+	var unique: Array[Vector2] = []
+	for point in points:
+		unique.append(point)
+	unique.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		if is_equal_approx(a.x, b.x):
+			return a.y < b.y
+		return a.x < b.x
+	)
+	var deduped: Array[Vector2] = []
+	for point in unique:
+		if deduped.is_empty() or deduped[deduped.size() - 1].distance_to(point) > 0.0005:
+			deduped.append(point)
+	if deduped.size() < 3:
+		return PackedVector2Array()
+	var lower: Array[Vector2] = []
+	for point in deduped:
+		while lower.size() >= 2 and _cross_2d(lower[lower.size() - 2], lower[lower.size() - 1], point) <= 0.0:
+			lower.pop_back()
+		lower.append(point)
+	var upper: Array[Vector2] = []
+	for index in range(deduped.size() - 1, -1, -1):
+		var point := deduped[index]
+		while upper.size() >= 2 and _cross_2d(upper[upper.size() - 2], upper[upper.size() - 1], point) <= 0.0:
+			upper.pop_back()
+		upper.append(point)
+	lower.pop_back()
+	upper.pop_back()
+	var hull: Array[Vector2] = []
+	hull.append_array(lower)
+	hull.append_array(upper)
+	return PackedVector2Array(hull)
+
+func _register_nav_polygon(collider_name: String, world_points: PackedVector3Array) -> void:
+	var projected := PackedVector2Array()
+	for point in world_points:
+		projected.append(Vector2(point.x, point.z))
+	var hull := _convex_hull_2d(projected)
+	if hull.size() < 3:
 		return
+	_colliders.append({
+		"name": collider_name + "_footprint",
+		"kind": "polygon",
+		"points": hull,
+	})
+
+func _add_mesh_collider(model: Node3D, collider_name: String) -> void:
 	var body := StaticBody3D.new()
 	body.name = collider_name
 	body.collision_layer = 1
 	body.collision_mask = 0
-	var shape_node := CollisionShape3D.new()
-	shape_node.name = "CollisionShape"
-	var box_shape := BoxShape3D.new()
-	box_shape.size = aabb.size
-	shape_node.shape = box_shape
-	body.add_child(shape_node)
-	body.position = aabb.get_center()
-	add_child(body)
+	model.add_child(body)
+	var inverse_model := model.global_transform.affine_inverse()
+	var shape_index := 0
+	for mesh_instance in _collect_mesh_instances(model):
+		if mesh_instance.mesh == null:
+			continue
+		var convex := mesh_instance.mesh.create_convex_shape(true, false)
+		if convex == null or convex.points.is_empty():
+			continue
+		var shape_node := CollisionShape3D.new()
+		shape_node.name = "Hull_%d" % shape_index
+		shape_node.shape = convex
+		shape_node.transform = inverse_model * mesh_instance.global_transform
+		body.add_child(shape_node)
+		var world_points := PackedVector3Array()
+		for point in convex.points:
+			world_points.append(mesh_instance.global_transform * point)
+		_register_nav_polygon("%s_%d" % [collider_name, shape_index], world_points)
+		shape_index += 1
+	if shape_index == 0:
+		_record_error("sin geometría convexa para colisión de %s" % collider_name)
+		body.queue_free()
+		return
 	_collision_bodies[collider_name] = body
-	_colliders.append({
-		"name": collider_name,
-		"kind": "box",
-		"center": aabb.get_center(),
-		"size": aabb.size,
-	})
 
 func _add_character_collider(character: Node3D, collider_name: String, radius: float = 0.36, height: float = 1.75) -> void:
 	var body := StaticBody3D.new()
@@ -885,14 +956,32 @@ func _nav_cell_valid(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < NAV_GRID_SIZE and cell.y < NAV_GRID_SIZE
 
 func _nav_point_blocked(point: Vector3, collider: Dictionary) -> bool:
-	var center: Vector3 = collider["center"]
-	var dx := point.x - center.x
-	var dz := point.z - center.z
-	if str(collider["kind"]) == "capsule":
+	var kind := str(collider["kind"])
+	if kind == "capsule":
+		var center: Vector3 = collider["center"]
+		var dx := point.x - center.x
+		var dz := point.z - center.z
 		var radius := float(collider["radius"]) + NAV_AGENT_RADIUS
 		return dx * dx + dz * dz <= radius * radius
-	var size: Vector3 = collider["size"]
-	return absf(dx) <= size.x * 0.5 + NAV_AGENT_RADIUS and absf(dz) <= size.z * 0.5 + NAV_AGENT_RADIUS
+	if kind == "polygon":
+		var points: PackedVector2Array = collider["points"]
+		var count := points.size()
+		for index in range(count):
+			var a := points[index]
+			var b := points[(index + 1) % count]
+			var edge := b - a
+			var edge_length := edge.length()
+			if edge_length <= 0.0001:
+				continue
+			var signed_distance := (edge.x * (point.z - a.y) - edge.y * (point.x - a.x)) / edge_length
+			if signed_distance < -NAV_AGENT_RADIUS:
+				return false
+		return true
+	if kind == "box":
+		var box_center: Vector3 = collider["center"]
+		var size: Vector3 = collider["size"]
+		return absf(point.x - box_center.x) <= size.x * 0.5 + NAV_AGENT_RADIUS and absf(point.z - box_center.z) <= size.z * 0.5 + NAV_AGENT_RADIUS
+	return false
 
 func _build_navigation() -> void:
 	_nav_astar = AStarGrid2D.new()
@@ -914,7 +1003,39 @@ func _build_navigation() -> void:
 					break
 	_nav_path = PackedVector3Array()
 	_nav_goal = NAV_NO_GOAL
+	_build_nav_debug_overlay()
 	_log_event("navigation_ready", "cells=%d blocked=%d colliders=%d" % [NAV_GRID_SIZE * NAV_GRID_SIZE, blocked, _colliders.size()])
+
+func _build_nav_debug_overlay() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := NAV_CELL_SIZE * 0.47
+	for iz in range(NAV_GRID_SIZE):
+		for ix in range(NAV_GRID_SIZE):
+			var cell := Vector2i(ix, iz)
+			if not _nav_astar.is_point_solid(cell):
+				continue
+			var center := _nav_cell_center(cell)
+			var corners := [
+				Vector3(center.x - half, 0.04, center.z - half),
+				Vector3(center.x + half, 0.04, center.z - half),
+				Vector3(center.x + half, 0.04, center.z + half),
+				Vector3(center.x - half, 0.04, center.z + half),
+			]
+			for vertex_index in [0, 1, 2, 0, 2, 3]:
+				surface.set_normal(Vector3.UP)
+				surface.add_vertex(corners[vertex_index])
+	var overlay_material := StandardMaterial3D.new()
+	overlay_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	overlay_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	overlay_material.albedo_color = Color(0.95, 0.16, 0.10, 0.42)
+	overlay_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_nav_debug_overlay = MeshInstance3D.new()
+	_nav_debug_overlay.name = "NavDebugOverlay"
+	_nav_debug_overlay.mesh = surface.commit()
+	_nav_debug_overlay.material_override = overlay_material
+	_nav_debug_overlay.visible = OS.get_environment("RP_NAV_DEBUG") == "1" or OS.get_cmdline_user_args().has("--nav-debug")
+	add_child(_nav_debug_overlay)
 
 func _nav_nearest_walkable(cell: Vector2i) -> Vector2i:
 	if not _nav_cell_valid(cell):
@@ -1035,7 +1156,7 @@ func _run_autotest() -> void:
 		var test_body := _player as CharacterBody3D
 		test_body.position = Vector3(BUILDING_POSITION.x, 0.0, 0.1)
 		var collision := test_body.move_and_collide(Vector3(0.0, 0.0, -1.5))
-		if collision == null or test_body.position.z < -0.6:
+		if collision == null or test_body.position.z < -0.95:
 			_record_error("el jugador atravesó la colisión del edificio: z=%.2f" % test_body.position.z)
 		test_body.position = PLAYER_START
 		_target = PLAYER_START

@@ -49,7 +49,7 @@ func run(scene: Node, simulator: PlayerInputSimulator) -> Dictionary:
 	if player.global_position.distance_to(start_position) < 0.15:
 		_fail("el toque sintético no movió al jugador")
 
-	var npc_click_world := npc.global_position + Vector3(1.4, 0.0, -0.9)
+	var npc_click_world := npc.global_position + Vector3(1.5, 0.0, 0.5)
 	var npc_screen := camera.unproject_position(npc_click_world)
 	await simulator.click_mouse(npc_screen)
 	await _wait_physics_frames(scene, 110)
@@ -100,11 +100,33 @@ func run(scene: Node, simulator: PlayerInputSimulator) -> Dictionary:
 	await _wait_physics_frames(scene, 40)
 	if player.global_position.distance_to(before_drag) < 0.15:
 		_fail("el arrastre táctil no movió al jugador")
+
+	var blocking_target := Vector3(-4.4, 0.0, -1.3)
+	await simulator.click_mouse(camera.unproject_position(blocking_target))
+	await _wait_physics_frames(scene, 120)
+	var blocked_position := player.global_position
+	if blocked_position.x > -7.0 and blocked_position.x < -1.8 and blocked_position.z > -5.3 and blocked_position.z < -1.05:
+		_fail("el clic dentro del edificio metió al jugador en su huella: %s" % str(blocked_position))
+
+	var overlay := _find_node(scene, "NavDebugOverlay") as Node3D
+	if overlay == null:
+		_fail("falta NavDebugOverlay")
+	else:
+		if overlay.visible:
+			_fail("NavDebugOverlay debe empezar oculto")
+		await simulator.tap_key(KEY_F3)
+		await scene.get_tree().process_frame
+		if not overlay.visible:
+			_fail("F3 no mostró NavDebugOverlay")
+		await simulator.tap_key(KEY_F3)
+		await scene.get_tree().process_frame
+		if overlay.visible:
+			_fail("F3 no ocultó NavDebugOverlay")
 	return _result()
 
 
 func _result() -> Dictionary:
-	var marker := "PLAYER_SIM_OK actions=touch_move,mouse_move,click_talk,click_ask,click_close,drag_move favor=1 door=open data=revelado"
+	var marker := "PLAYER_SIM_OK actions=touch_move,mouse_move,click_talk,click_ask,click_close,drag_move,click_obstacle,f3_nav_overlay favor=1 door=open data=revelado"
 	if not errors.is_empty():
 		marker = "PLAYER_SIM_FAIL: " + "; ".join(errors)
 	return {
