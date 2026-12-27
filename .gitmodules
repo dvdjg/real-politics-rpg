@@ -4,3 +4,6 @@
 [submodule "games/retro_rpg/godot-projects/real-politics/gdextension/third_party/llama.cpp"]
 	path = games/retro_rpg/godot-projects/real-politics/gdextension/deps/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "games/retro_rpg/godot-projects/real-politics/gdextension/deps/Amiga-Cpp"]
+	path = games/retro_rpg/godot-projects/real-politics/gdextension/deps/Amiga-Cpp
+	url = https://github.com/dvdjg/Amiga-Cpp.git
